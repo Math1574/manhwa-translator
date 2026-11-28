@@ -911,6 +911,18 @@ val MASCOT_SIZE: Dp = 58.dp
 /** De combien la pelote est posée au-dessus du centre de son nid (assise dedans, pas enfoncée). */
 val MASCOT_PERCH: Dp = 5.dp
 
+/** Relevés pour les tests automatiques (écrits dans l'état par TestHooks) : la pelote a-t-elle été saisie, glissée, lancée, touchée, et jusqu'où est-elle allée. */
+object MascotProbe {
+    @Volatile var grabs = 0
+    @Volatile var drags = 0
+    @Volatile var throws = 0
+    @Volatile var taps = 0
+    /** Vitesse du dernier lancer (px/s). */
+    @Volatile var lastSpeed = 0
+    /** Plus grande distance au nid (px) depuis le dernier relevé. */
+    @Volatile var maxAway = 0
+}
+
 /**
  * Attente (ms) jusqu'au prochain multiple de [periodMs] de l'horloge des images : les pelotes à l'écran (barre et en-tête) se redessinent dans les mêmes images
  * au lieu d'en ajouter chacune à son rythme.
@@ -956,6 +968,8 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
             val ty = if (d != null) d.y - geo[1] - perchPx else h - marginPx - sizePx / 2f
             val m = R * 1.05f
             sim.step(dt, tx, ty, m, m, max(m, w - m), max(m, h - m), feed)
+            val away = hypot(sim.x - tx, sim.y - ty).toInt()
+            if (away > MascotProbe.maxAway) MascotProbe.maxAway = away
             if (sim.hapticBounce) { sim.hapticBounce = false; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
             if (sim.hapticDock) { sim.hapticDock = false; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
             val nowShown = sim.presence > 0.02f
@@ -1006,6 +1020,7 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
                             // une pelote qui file ou revient de loin est rattrapée : l'appui court ne déclenche alors rien
                             val catching = sim.inFlight
                             sim.grab(start.x, start.y)
+                            MascotProbe.grabs++
                             val tracker = VelocityTracker()
                             tracker.addPosition(down.uptimeMillis, start)
                             val deadline = down.uptimeMillis + longMs
@@ -1025,15 +1040,19 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
                                     tracker.addPosition(ch.uptimeMillis, pos)
                                     if (!dragging && !longDone && (pos - start).getDistance() > slop) {
                                         dragging = true
+                                        MascotProbe.drags++
                                         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                                     }
                                     if (dragging || catching) sim.dragTo(pos.x, pos.y)
                                     ch.consume()
                                     if (!ch.pressed) {
                                         when {
-                                            dragging || catching -> { val v = tracker.calculateVelocity(); sim.release(v.x, v.y, true) }
+                                            dragging || catching -> {
+                                                val v = tracker.calculateVelocity(); sim.release(v.x, v.y, true)
+                                                MascotProbe.throws++; MascotProbe.lastSpeed = hypot(v.x, v.y).toInt()
+                                            }
                                             longDone -> sim.release(0f, 0f, false)
-                                            else -> { sim.tapBounce(); view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); tap() }
+                                            else -> { MascotProbe.taps++; sim.tapBounce(); view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); tap() }
                                         }
                                         break
                                     }
