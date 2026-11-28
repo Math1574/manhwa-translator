@@ -540,8 +540,15 @@ class MascotSim {
     var busy = true; private set
     /** Pendant la lecture (barre rangée), la pelote se fait discrète : plus petite, presque immobile. */
     var calm = false; private set
-    /** Secondes avant le prochain clignement (pour espacer les images quand rien d'autre ne bouge). */
-    val nextBlinkIn: Float get() = if (blink >= 0f) 0f else blinkT
+    /**
+     * Une traduction est en cours : la pelote se concentre (ni respiration, ni duvet qui ondule, ni balancement) et lit en saccades, des sauts d'yeux nets d'une image chacun ;
+     * l'écran ne la redessine qu'à ces sauts, aux clignements et quand son ventre se remplit, pour laisser le processeur et la carte graphique à la traduction.
+     */
+    var working = false; private set
+    /** Lecture en saccades : temps avant le prochain saut d'yeux, et position dans les trois lignes de quatre arrêts. */
+    private var readT = 0f; private var readIdx = -1; private var sweeping = false
+    /** Secondes avant le prochain changement visible quand rien d'autre ne bouge : clignement, ou saut d'yeux pendant la lecture (pour espacer les images). */
+    val nextBlinkIn: Float get() = if (blink >= 0f) 0f else if (sweeping) min(blinkT, readT) else blinkT
 
     private fun speed() = hypot(vx, vy)
 
@@ -617,6 +624,7 @@ class MascotSim {
         clock += dt
         if (x.isNaN() || y.isNaN()) { x = tx; y = ty }
         calm = visible && !barShown
+        working = running
 
         // apparition et disparition (plein écran, panneaux) : petite bulle qui gonfle ; plus petite pendant la lecture
         val pT = if (!visible) 0f else if (calm) 0.88f else 1f
@@ -736,7 +744,7 @@ class MascotSim {
         // touffes : elles traînent derrière l'accélération, puis se balancent ; elles s'affaissent quand la pelote dort ou se fait discrète
         if (prevVx.isNaN()) prevVx = vx
         accX += (((vx - prevVx) / dt.coerceAtLeast(1e-3f)) - accX) * min(1f, dt * 12f); prevVx = vx
-        val sway = if (reduced || calm) 0f else sin(clock * 2.3f) * (if (asleep) 5f else 3f)
+        val sway = if (reduced || calm || working) 0f else sin(clock * 2.3f) * (if (asleep) 5f else 3f)
         val swT = (-accX / u * 0.25f).coerceIn(-28f, 28f) + sway
         val sdt = dt.coerceAtMost(1f / 30f)
         val sw = 14f; val sz = if (reduced) 1f else 0.30f
@@ -766,12 +774,20 @@ class MascotSim {
         }
 
         // regard : là où elle file, les lignes qu'elle lit pendant le travail, un coup d'œil de temps en temps
+        sweeping = shown == MascotMood.FOCUS && !calm && !reduced && sp <= 5f * u
+        if (!sweeping) readIdx = -1
         when {
             sp > 5f * u -> { lookTX = (vx / sp) * 0.9f; lookTY = (vy / sp) * 0.9f }
-            shown == MascotMood.FOCUS && !calm && !reduced -> {
-                val ph = (clock * 0.75f) % 1f; val line = (clock * 0.75f).toInt() % 3
-                lookTX = if (ph < 0.85f) -0.85f + 1.7f * (ph / 0.85f) else 0.85f - 1.7f * ((ph - 0.85f) / 0.15f)
-                lookTY = -0.1f + line * 0.35f
+            sweeping -> {
+                // lecture en saccades, comme un vrai lecteur : quatre arrêts par ligne, puis retour au début de la ligne suivante ; chaque saut est net (une seule image)
+                readT -= dt
+                if (readT <= 0f || readIdx < 0) {
+                    readIdx = (readIdx + 1) % 12
+                    val col = readIdx % 4; val line = readIdx / 4
+                    lookTX = -0.75f + col * 0.5f; lookTY = -0.1f + line * 0.35f
+                    lookX = lookTX; lookY = lookTY
+                    readT = 0.28f + (sin(clock * 3.1f) + 1f) * 0.07f + (if (col == 3) 0.14f else 0f)
+                }
             }
             shown == MascotMood.FOCUS -> { lookTX = -0.2f; lookTY = 0.5f }
             asleep || calm || reduced -> { lookTX = 0f; lookTY = 0f }
@@ -810,18 +826,19 @@ class MascotSim {
         bellyAlpha += (baT - bellyAlpha) * min(1f, dt * 3f)
         if (abs(bellyAlpha - baT) < 0.005f) bellyAlpha = baT
         val pr = progress.coerceIn(0f, 1f)
-        bellyLevel += (pr - bellyLevel) * min(1f, dt * 4f)
+        bellyLevel += (pr - bellyLevel) * min(1f, dt * 5f)
         if (abs(bellyLevel - pr) < 0.002f) bellyLevel = pr
         val liftT = if (held) 0.6f else if (free) 0.45f else if (calm) 0.3f else 0f
         lift += (liftT - lift) * min(1f, dt * 8f)
         if (abs(lift - liftT) < 0.004f) lift = liftT
 
-        // respiration (lente et profonde en dormant ; arrêtée pendant la lecture), duvet qui ondule (plus vite en mouvement)
-        val bT = if (reduced || calm) 0f else if (asleep) 1.3f else 0.8f
+        // respiration (lente et profonde en dormant ; arrêtée pendant la lecture et pendant le travail, où elle se concentre), duvet qui ondule (plus vite en mouvement)
+        val still = (calm || reduced || (working && sp <= 0.6f * u && !held)) && shown != MascotMood.DIZZY   // le tournis garde ses spirales qui tournent
+        val bT = if (reduced || calm || working) 0f else if (asleep) 1.3f else 0.8f
         breathAmp += (bT - breathAmp) * min(1f, dt * 2f)
         if (abs(breathAmp - bT) < 0.01f) breathAmp = bT
         breathPhase += dt * (if (asleep) 0.55f else 1f) * TAU / 3.4f
-        if (!calm && !reduced) { furPhase += dt * (0.5f + sp / (24f * u)); animClock += dt }
+        if (!still) { furPhase += dt * (0.5f + sp / (24f * u)); animClock += dt }
 
         val p = pose
         p.t = animClock
@@ -840,10 +857,12 @@ class MascotSim {
         p.scale = presence
         p.zs = if (asleep && !calm && !reduced) 1f else 0f
 
+        // pleine cadence seulement pour ce qui bouge vite ou peu de temps (lancer, rebond, saut, clignement, lunettes, ventre qui monte d'un cran…) : rien de tout cela
+        // ne dure pendant une traduction, où l'écran n'est redessiné qu'aux sauts d'yeux (sinon il le serait à chaque image pendant des minutes)
         busy = held || free || sp > 0.6f * u || abs(jellyV) > 0.05f || abs(jelly - jellyTarget) > 0.004f || stretch > 0.004f ||
             abs(swing - swT) > 1f || abs(presenceV) > 0.02f || abs(presence - pT) > 0.005f || blink >= 0f || glint > -1f || glasses != gT || glassesAlpha != gaT ||
-            lookX != lookTX || lookY != lookTY || bellyAlpha != baT || bellyLevel != pr || lift != liftT || abs(droop - droopT) > 0.3f || breathAmp != bT ||
-            shown == MascotMood.DIZZY
+            lookX != lookTX || lookY != lookTY || bellyAlpha != baT || bellyLevel != pr || lift != liftT ||
+            abs(droop - droopT) > 0.3f || breathAmp != bT || shown == MascotMood.DIZZY
     }
 
     private fun impact(speedN: Float, axis: Float) {
@@ -871,6 +890,12 @@ val MASCOT_SIZE: Dp = 58.dp
 val MASCOT_PERCH: Dp = 5.dp
 
 /**
+ * Attente (ms) jusqu'au prochain multiple de [periodMs] de l'horloge des images : les pelotes à l'écran (barre et en-tête) se redessinent dans les mêmes images
+ * au lieu d'en ajouter chacune à son rythme.
+ */
+private fun alignedPause(frameNanos: Long, periodMs: Long): Long = periodMs - (frameNanos / 1_000_000L) % periodMs
+
+/**
  * La pelote de la barre d'onglets, au-dessus de toute l'application : posée dans son nid, flottante quand la barre se range, cachée en plein écran et sous les panneaux.
  * Un appui court : [onTap] (Original | Traduit) ; un glissement la déplace ou la lance et ne déclenche jamais rien ; un appui long (0,3 s de plus que celui du système) :
  * [onLongPress] (vrai s'il a servi). Un appui court sur une pelote en plein vol la rattrape sans rien déclencher. Seule la pelote reçoit le toucher : le reste de la couche
@@ -884,6 +909,7 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
     val painter = remember { MascotPainter() }
     val pal = remember(kind, hue) { mascotPalette(kind, hue) }
     val tick = remember { mutableLongStateOf(0L) }
+    val layerX = remember { mutableFloatStateOf(0f) }; val layerY = remember { mutableFloatStateOf(0f) }
     var shown by remember { mutableStateOf(false) }
     val geo = remember { FloatArray(4) }     // origine de la couche dans la racine (x, y), largeur, hauteur
     val sizePx = with(density) { MASCOT_SIZE.toPx() }
@@ -913,14 +939,18 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
             val nowShown = sim.presence > 0.02f
             if (nowShown != shown) shown = nowShown
             if (!nowShown) { delay(150); continue }
+            // la position (lue par la couche) n'est écrite que si elle change : une pelote posée ne remet pas sa couche à jour à chaque image,
+            // et l'accessibilité (qui suit les déplacements des éléments) n'est prévenue que lorsqu'elle bouge vraiment
+            layerX.floatValue = sim.x - sizePx / 2f; layerY.floatValue = sim.y - sizePx / 2f
             val sig = sim.pose.signature(sim.x, sim.y)
             if (sig != lastSig) { lastSig = sig; tick.longValue = now }
-            // cadence : pleine quand quelque chose bouge ; sinon une vingtaine d'images par seconde (respiration) ; pendant la lecture, seulement aux clignements
+            // cadence : pleine quand quelque chose bouge vite ; sinon une vingtaine d'images par seconde (respiration) ;
+            // pendant la lecture (barre rangée) et pendant une traduction, seulement aux clignements et aux sauts d'yeux
             val pause = when {
                 sim.busy -> 0L
-                sim.calm || red -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L)
-                sim.asleep -> 90L
-                else -> 40L
+                sim.calm || red || sim.working -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L)
+                sim.asleep -> alignedPause(now, 90L)
+                else -> alignedPause(now, 40L)
             }
             if (pause > 0L) delay(pause)
         }
@@ -931,7 +961,7 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
             val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
             Canvas(
                 Modifier
-                    .graphicsLayer { tick.longValue; translationX = sim.x - sizePx / 2f; translationY = sim.y - sizePx / 2f }
+                    .graphicsLayer { translationX = layerX.floatValue; translationY = layerY.floatValue }
                     .size(MASCOT_SIZE)
                     .onPlaced { coords[0] = it }
                     .semantics {
@@ -1050,7 +1080,7 @@ fun MascotFigure(size: Dp, kind: MascotKind, hue: Float, modifier: Modifier = Mo
             sim.step(dt, w, h, -1e6f, -1e6f, 1e6f, 1e6f, true, true, false, false, false, 0f, 0, 0)
             val sig = sim.pose.signature(sim.x, sim.y)
             if (sig != lastSig) { lastSig = sig; tick.longValue = now }
-            val pause = when { sim.busy -> 0L; red -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L); sim.asleep -> 90L; else -> 45L }
+            val pause = when { sim.busy -> 0L; red -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L); sim.asleep -> alignedPause(now, 90L); else -> alignedPause(now, 40L) }
             if (pause > 0L) delay(pause)
         }
     }
