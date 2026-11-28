@@ -27,10 +27,10 @@ w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kot
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/SettingsScreens.kt:256:27 'val Icons.Filled.KeyboardArrowRight: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.KeyboardArrowRight.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/SettingsScreens.kt:387:35 'val Icons.Filled.KeyboardArrowRight: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.KeyboardArrowRight.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/SettingsScreens.kt:407:31 'val Icons.Filled.KeyboardArrowRight: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.KeyboardArrowRight.
-BUILD SUCCESSFUL in 2m 5s
-BUILD SUCCESSFUL in 15s
-total 162120
-drwxr-xr-x 2 runner runner      4096 Nov 28 17:40 .
-drwxr-xr-x 3 runner runner      4096 Nov 28 17:40 ..
--rw-r--r-- 1 runner runner 165997242 Nov 28 17:40 app-debug.apk
--rw-r--r-- 1 runner runner       405 Nov 28 17:40 output-metadata.json
+BUILD SUCCESSFUL in 1m 30s
+BUILD SUCCESSFUL in 10s
+total 162084
+drwxr-xr-x 2 runner runner      4096 Nov 28 17:58 .
+drwxr-xr-x 3 runner runner      4096 Nov 28 17:58 ..
+-rw-r--r-- 1 runner runner 165958166 Nov 28 17:58 app-debug.apk
+-rw-r--r-- 1 runner runner       405 Nov 28 17:58 output-metadata.json
