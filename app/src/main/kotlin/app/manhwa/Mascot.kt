@@ -560,7 +560,12 @@ class MascotSim {
     /** Lecture en saccades : temps avant le prochain saut d'yeux, et position dans les trois lignes de quatre arrêts. */
     private var readT = 0f; private var readIdx = -1; private var sweeping = false
     /** Secondes avant le prochain changement visible quand rien d'autre ne bouge : clignement, ou saut d'yeux pendant la lecture (pour espacer les images). */
-    val nextBlinkIn: Float get() = if (blink >= 0f) 0f else if (sweeping) min(blinkT, readT) else blinkT
+    val nextBlinkIn: Float get() = when {
+        blink >= 0f -> if (snapBlink) (1f - blink) * 0.16f else 0f
+        sweeping -> min(blinkT, readT)
+        else -> blinkT
+    }
+    private var snapBlink = false
 
     private fun speed() = hypot(vx, vy)
 
@@ -798,7 +803,7 @@ class MascotSim {
                     val col = readIdx % 4; val line = readIdx / 4
                     lookTX = -0.75f + col * 0.5f; lookTY = -0.1f + line * 0.35f
                     lookX = lookTX; lookY = lookTY
-                    readT = 0.28f + (sin(clock * 3.1f) + 1f) * 0.07f + (if (col == 3) 0.14f else 0f)
+                    readT = 0.6f + (sin(clock * 3.1f) + 1f) * 0.1f + (if (col == 3) 0.4f else 0f)
                 }
             }
             shown == MascotMood.FOCUS -> { lookTX = -0.2f; lookTY = 0.5f }
@@ -809,6 +814,8 @@ class MascotSim {
                     glancing = !glancing
                     if (glancing) { lookTX = sin(clock * 7.31f) * 0.8f; lookTY = sin(clock * 3.7f) * 0.5f; glanceT = 1.3f }
                     else { lookTX = 0f; lookTY = 0f; glanceT = 3f + (sin(clock * 1.3f) + 1f) * 2.5f }
+                    // un coup d'œil est un saut net, comme un vrai regard (une seule image)
+                    lookX = lookTX; lookY = lookTY
                 }
             }
         }
@@ -817,10 +824,13 @@ class MascotSim {
         if (abs(lookTX - lookX) < 0.004f) lookX = lookTX
         if (abs(lookTY - lookY) < 0.004f) lookY = lookTY
 
+        // discrète (lecture), au travail ou animations réduites : changements nets, en une image (clignement, ventre qui monte d'un cran) au lieu de petites animations
+        val snap = (calm || working || reduced) && !held && !free
+        snapBlink = snap
         // clignements (pas en dormant)
         if (asleep) blink = -1f
         else if (blink >= 0f) { blink += dt / 0.16f; if (blink >= 1f) blink = -1f }
-        else { blinkT -= dt; if (blinkT <= 0f) { blink = 0f; blinkT = (2.4f + (sin(clock * 2.1f) + 1f) * 1.8f) * (if (calm) 1.6f else 1f) } }
+        else { blinkT -= dt; if (blinkT <= 0f) { blink = 0f; blinkT = (2.4f + (sin(clock * 2.1f) + 1f) * 1.8f) * (if (calm || working) 1.6f else 1f) } }
 
         // lunettes : sur les yeux si la page est traduite, sur le front si la traduction est seulement activée ; petit rebond en se posant
         val gT = if (active) 1f else 0f
@@ -835,10 +845,10 @@ class MascotSim {
 
         // ventre lumineux : avancement du travail
         val baT = if (running) 1f else 0f
-        bellyAlpha += (baT - bellyAlpha) * min(1f, dt * 3f)
+        bellyAlpha += (baT - bellyAlpha) * min(1f, dt * 6f)
         if (abs(bellyAlpha - baT) < 0.005f) bellyAlpha = baT
         val pr = progress.coerceIn(0f, 1f)
-        bellyLevel += (pr - bellyLevel) * min(1f, dt * 5f)
+        bellyLevel = if (snap) pr else bellyLevel + (pr - bellyLevel) * min(1f, dt * 5f)
         if (abs(bellyLevel - pr) < 0.002f) bellyLevel = pr
         val liftT = if (held) 0.6f else if (free) 0.45f else if (calm) 0.3f else 0f
         lift += (liftT - lift) * min(1f, dt * 8f)
@@ -847,7 +857,7 @@ class MascotSim {
         // respiration (lente et profonde en dormant ; arrêtée pendant la lecture et pendant le travail, où elle se concentre), duvet qui ondule (plus vite en mouvement)
         val still = (calm || reduced || (working && sp <= 0.6f * u && !held)) && shown != MascotMood.DIZZY   // le tournis garde ses spirales qui tournent
         val bT = if (reduced || calm || working) 0f else if (asleep) 1.3f else 0.8f
-        breathAmp += (bT - breathAmp) * min(1f, dt * 2f)
+        breathAmp = if (working && bT == 0f) 0f else breathAmp + (bT - breathAmp) * min(1f, dt * 2f)
         if (abs(breathAmp - bT) < 0.01f) breathAmp = bT
         breathPhase += dt * (if (asleep) 0.55f else 1f) * TAU / 3.4f
         if (!still) { furPhase += dt * (0.5f + sp / (24f * u)); animClock += dt }
@@ -859,7 +869,7 @@ class MascotSim {
         p.jelly = jelly; p.jellyAngle = jellyAngle
         p.swing = swing; p.droop = droop
         p.lookX = lookX; p.lookY = lookY
-        p.blink = if (blink >= 0f) sin(PI.toFloat() * blink) else 0f
+        p.blink = if (blink < 0f) 0f else if (snap) 1f else sin(PI.toFloat() * blink)
         p.mood = shown
         p.mouth = if (shown == MascotMood.WIDE) (sp / (40f * u)).coerceIn(0.35f, 1f) else 0f
         p.glasses = glasses; p.glassesAlpha = glassesAlpha; p.glint = glint
@@ -869,12 +879,12 @@ class MascotSim {
         p.scale = presence
         p.zs = if (asleep && !calm && !reduced) 1f else 0f
 
-        // pleine cadence seulement pour ce qui bouge vite ou peu de temps (lancer, rebond, saut, clignement, lunettes, ventre qui monte d'un cran…) : rien de tout cela
-        // ne dure pendant une traduction, où l'écran n'est redessiné qu'aux sauts d'yeux (sinon il le serait à chaque image pendant des minutes)
+        // pleine cadence seulement pour ce qui bouge vite et peu de temps (lancer, rebond, saut, lunettes, clignement doux…) ; les mouvements lents (respiration qui
+        // reprend, touffes qui s'affaissent) se contentent de la cadence de repos, et rien ne dure pendant une traduction, où l'écran n'est redessiné qu'aux sauts d'yeux :
+        // chaque image de la pelote fait redessiner toute la fenêtre, page web comprise
         busy = held || free || sp > 0.6f * u || abs(jellyV) > 0.05f || abs(jelly - jellyTarget) > 0.004f || stretch > 0.004f ||
-            abs(swing - swT) > 1f || abs(presenceV) > 0.02f || abs(presence - pT) > 0.005f || blink >= 0f || glint > -1f || glasses != gT || glassesAlpha != gaT ||
-            lookX != lookTX || lookY != lookTY || bellyAlpha != baT || bellyLevel != pr || lift != liftT ||
-            abs(droop - droopT) > 0.3f || breathAmp != bT || shown == MascotMood.DIZZY
+            abs(swing - swT) > 1f || abs(presenceV) > 0.02f || abs(presence - pT) > 0.005f || (blink >= 0f && !snap) || glint > -1f || glasses != gT || glassesAlpha != gaT ||
+            lookX != lookTX || lookY != lookTY || bellyAlpha != baT || bellyLevel != pr || lift != liftT || shown == MascotMood.DIZZY
     }
 
     private fun impact(speedN: Float, axis: Float) {
@@ -956,13 +966,13 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
             layerX.floatValue = sim.x - sizePx / 2f; layerY.floatValue = sim.y - sizePx / 2f
             val sig = sim.pose.signature(sim.x, sim.y)
             if (sig != lastSig) { lastSig = sig; tick.longValue = now }
-            // cadence : pleine quand quelque chose bouge vite ; sinon une vingtaine d'images par seconde (respiration) ;
+            // cadence : pleine quand quelque chose bouge vite ; sinon une douzaine d'images par seconde (respiration, duvet : moins d'un demi-pixel d'une image à l'autre) ;
             // pendant la lecture (barre rangée) et pendant une traduction, seulement aux clignements et aux sauts d'yeux
             val pause = when {
                 sim.busy -> 0L
                 sim.calm || red || sim.working -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L)
-                sim.asleep -> alignedPause(now, 90L)
-                else -> alignedPause(now, 40L)
+                sim.asleep -> alignedPause(now, 120L)
+                else -> alignedPause(now, 80L)
             }
             if (pause > 0L) delay(pause)
         }
@@ -1092,7 +1102,7 @@ fun MascotFigure(size: Dp, kind: MascotKind, hue: Float, modifier: Modifier = Mo
             sim.step(dt, w, h, -1e6f, -1e6f, 1e6f, 1e6f, true, true, false, false, false, 0f, 0, 0)
             val sig = sim.pose.signature(sim.x, sim.y)
             if (sig != lastSig) { lastSig = sig; tick.longValue = now }
-            val pause = when { sim.busy -> 0L; red -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L); sim.asleep -> alignedPause(now, 90L); else -> alignedPause(now, 40L) }
+            val pause = when { sim.busy -> 0L; red -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L); sim.asleep -> alignedPause(now, 120L); else -> alignedPause(now, 80L) }
             if (pause > 0L) delay(pause)
         }
     }
