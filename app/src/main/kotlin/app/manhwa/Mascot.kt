@@ -1006,6 +1006,7 @@ fun MascotNest(dock: MascotDock, lit: Boolean, modifier: Modifier = Modifier) {
     val glow by animateFloatAsState(if (lit) 1f else 0f, tween(420), label = "nestGlow")
     Canvas(modifier.fillMaxSize().onGloballyPositioned { c -> val p = c.positionInRoot(); dock.measured(Offset(p.x + c.size.width / 2f, p.y + c.size.height / 2f)) }) {
         val r = size.minDimension / 2f
+        if (r < 1f) return@Canvas
         drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.12f), Color.Transparent), center = center, radius = r), radius = r)
         drawCircle(Color.White.copy(alpha = 0.07f), radius = r * 0.93f, style = Stroke(r * 0.05f))
         if (glow > 0.01f) {
