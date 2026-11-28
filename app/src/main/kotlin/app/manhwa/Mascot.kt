@@ -166,6 +166,7 @@ class MascotPainter {
     private lateinit var cheekL: Brush; private lateinit var cheekR: Brush; private lateinit var cheekHappyL: Brush; private lateinit var cheekHappyR: Brush
     private var eyeStroke = Stroke(1f); private var thinStroke = Stroke(1f); private var mouthStroke = Stroke(1f); private var rimStroke = Stroke(1f)
     private var bridgeStroke = Stroke(1f); private var zStroke = Stroke(1f); private var veinStroke = Stroke(1f)
+    private var rimEdgeStroke = Stroke(1f); private var bridgeEdgeStroke = Stroke(1f)
 
     private fun prepare(R: Float, pal: MascotPalette) {
         if (R == cacheR && pal === cachePal) return
@@ -187,8 +188,10 @@ class MascotPainter {
         eyeStroke = Stroke(R * 0.055f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         thinStroke = Stroke(R * 0.040f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         mouthStroke = Stroke(R * 0.035f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        rimStroke = Stroke(R * 0.045f, cap = StrokeCap.Round)
-        bridgeStroke = Stroke(R * 0.040f, cap = StrokeCap.Round)
+        rimStroke = Stroke(R * 0.062f, cap = StrokeCap.Round)
+        bridgeStroke = Stroke(R * 0.055f, cap = StrokeCap.Round)
+        rimEdgeStroke = Stroke(R * 0.105f, cap = StrokeCap.Round)
+        bridgeEdgeStroke = Stroke(R * 0.095f, cap = StrokeCap.Round)
         zStroke = Stroke(R * 0.035f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         veinStroke = Stroke(R * 0.030f, cap = StrokeCap.Round)
         ellipse(bellyClip, 0f, R * 0.36f, R * 0.5f, R * 0.46f)
@@ -279,7 +282,7 @@ class MascotPainter {
         drawEye(this, -R * 0.34f, -R * 0.06f, R, pal, p, -1f)
         drawEye(this, R * 0.34f, -R * 0.06f, R, pal, p, 1f)
         drawMouth(this, R, kind, pal, p)
-        drawGlasses(this, R, p)
+        drawGlasses(this, R, pal, p)
         if (p.zs > 0.01f) drawZ(this, R, p.t, p.zs)
         cv.restore()
     }
@@ -412,19 +415,29 @@ class MascotPainter {
         }
     }
 
-    /** Lunettes de lecture : sur le front (0), sur les yeux (1) ; un reflet traverse les verres quand une page vient d'être traduite ([MascotPose.glint] de 0 à 1). */
-    private fun drawGlasses(ds: DrawScope, R: Float, p: MascotPose) = with(ds) {
+    /**
+     * Lunettes de lecture : sur le front (0), sur les yeux (1) ; un reflet traverse les verres quand une page vient d'être traduite ([MascotPose.glint] de 0 à 1).
+     * Monture dorée cernée de sombre : l'état Original | Traduit se lit d'un coup d'œil sur toutes les pelotes, même la blanche.
+     */
+    private fun drawGlasses(ds: DrawScope, R: Float, pal: MascotPalette, p: MascotPose) = with(ds) {
         val ga = p.glassesAlpha.coerceIn(0f, 1f)
         if (ga < 0.01f) return@with
         val g = p.glasses
         val gy = (-R * 0.68f) * (1f - g) + (-R * 0.06f) * g
         val gx = R * (0.25f * (1f - g) + 0.34f * g)
         val rr = R * 0.215f * (0.78f * (1f - g) + g)
-        val rim = hsv(42f, .32f, 1f, ga)
+        val rim = hsv(40f, .62f, 1f, ga)
+        val edge = pal.eye.copy(alpha = 0.55f * ga)
         val cv = drawContext.canvas
+        tmp.reset(); tmp.moveTo(-gx + rr, gy - rr * 0.15f); tmp.quadraticBezierTo(0f, gy - rr * 0.55f, gx - rr, gy - rr * 0.15f)
         repeat(2) { k ->
             val cx = if (k == 0) -gx else gx
-            drawCircle(White.copy(alpha = 0.10f * ga), radius = rr, center = Offset(cx, gy))
+            drawCircle(White.copy(alpha = 0.16f * ga), radius = rr, center = Offset(cx, gy))
+            drawCircle(edge, radius = rr, center = Offset(cx, gy), style = rimEdgeStroke)
+        }
+        drawPath(tmp, edge, style = bridgeEdgeStroke)
+        repeat(2) { k ->
+            val cx = if (k == 0) -gx else gx
             drawCircle(rim, radius = rr, center = Offset(cx, gy), style = rimStroke)
             if (p.glint in 0f..1f) {
                 cv.save()
@@ -435,7 +448,6 @@ class MascotPainter {
                 cv.restore()
             }
         }
-        tmp.reset(); tmp.moveTo(-gx + rr, gy - rr * 0.15f); tmp.quadraticBezierTo(0f, gy - rr * 0.55f, gx - rr, gy - rr * 0.15f)
         drawPath(tmp, rim, style = bridgeStroke)
     }
 
