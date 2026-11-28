@@ -80,8 +80,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Root(graph: AppGraph) {
-    val tabState = remember { mutableIntStateOf(0) }
-    var tab by tabState
+    var tab by remember { mutableIntStateOf(0) }
     val c = graph.controller
     val tabs = listOf(NavTab("Lecture", AppIcons.Book), NavTab("Bibliothèque", AppIcons.Library), NavTab("Réglages", Icons.Filled.Settings, badge = graph.updater.hasNews()))
 

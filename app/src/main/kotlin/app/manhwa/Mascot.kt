@@ -171,7 +171,7 @@ class MascotPainter {
         if (R == cacheR && pal === cachePal) return
         cacheR = R; cachePal = pal
         bodyBrush = Brush.radialGradient(0f to pal.light, 0.42f to pal.base, 1f to pal.deep, center = Offset(-R * 0.38f, -R * 0.52f), radius = R * 1.85f)
-        innerBrush = Brush.radialGradient(0f to pal.light.copy(alpha = 0.85f), 0.6f to pal.base.copy(alpha = 0.55f), 1f to pal.base.copy(alpha = 0f), center = Offset(-R * 0.32f, -R * 0.50f), radius = R * 1.40f)
+        innerBrush = Brush.radialGradient(0f to pal.light.copy(alpha = 0.85f), 0.6f to pal.base.copy(alpha = 0.55f), 1f to pal.base.copy(alpha = 0f), center = Offset(-R * 0.30f, -R * 0.45f), radius = R * 1.40f)
         occBrush = Brush.verticalGradient(listOf(pal.deep.copy(alpha = 0f), pal.deep.copy(alpha = 0.45f)), startY = R * 0.15f, endY = R * 1.05f)
         bellyBrush = Brush.radialGradient(0f to pal.belly.copy(alpha = 0.80f), 0.55f to pal.belly.copy(alpha = 0.55f), 1f to pal.belly.copy(alpha = 0f), center = Offset(0f, R * 0.36f), radius = R * 0.62f)
         glowBrush = Brush.verticalGradient(listOf(hsv(50f, .22f, 1f, .35f), hsv(40f, .45f, 1f, .62f)), startY = -R * 0.10f, endY = R * 0.82f)
@@ -249,11 +249,6 @@ class MascotPainter {
         cv.save()
         cv.clipPath(body, ClipOp.Intersect)
         drawRect(occBrush, topLeft = Offset(-R * 1.3f, -R * 1.3f), size = Size(R * 2.6f, R * 2.6f))
-        // deuxième couche de duvet, plus claire : le pourtour garde une couronne de touffes plus sombres
-        cv.save(); cv.translate(-R * 0.02f, -R * 0.05f)
-        bodyPath(inner, R * 0.86f, p.fur + 1.7f, fur * 1.1f)
-        drawPath(inner, innerBrush)
-        cv.restore()
         // ventre plus clair ; pendant la traduction, il se remplit de lumière (avancement)
         drawOval(bellyBrush, topLeft = Offset(-R * 0.62f, -R * 0.26f), size = Size(R * 1.24f, R * 1.24f))
         if (p.bellyAlpha > 0.01f) {
@@ -266,6 +261,11 @@ class MascotPainter {
             drawPath(tmp, glowBrush, alpha = p.bellyAlpha.coerceIn(0f, 1f))
             cv.restore()
         }
+        // deuxième couche de duvet, plus claire : le pourtour garde une couronne de touffes plus sombres
+        cv.save(); cv.translate(-R * 0.02f, -R * 0.05f)
+        bodyPath(inner, R * 0.86f, p.fur + 1.7f, fur * 1.1f)
+        drawPath(inner, innerBrush)
+        cv.restore()
         drawCircle(highlight, radius = R * 0.42f, center = Offset(-R * 0.30f, -R * 0.50f))
         cv.restore()
 

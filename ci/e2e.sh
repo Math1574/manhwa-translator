@@ -419,6 +419,21 @@ else
   chk "réglages rapides : l'appui long ne bascule pas la traduction (même état du bouton avant et après)" 0
   chk "réglages rapides : le retour referme le panneau, la page reste affichée" 0
 fi
+# mascotte : un glissement rapide la lance (capture en plein vol) sans jamais basculer la traduction ; elle revient ensuite d'elle-même dans son nid de la barre d'onglets
+sleep 1; uidump mz0; mz_on=$(has mz0 'Traduction activ')
+mz_xy=$(python3 ci/ui_tap.py "$OUT/reports/ui_mz0.xml" "Traduction activ" 1 || python3 ci/ui_tap.py "$OUT/reports/ui_mz0.xml" "Traduire" 1)
+if [ -n "$mz_xy" ]; then
+  set -- $mz_xy; mzx=$1; mzy=$2
+  dismiss_anr; adb shell input swipe $mzx $mzy $((mzx - 450)) $((mzy - 900)) 110; shot ui 80; sleep 0.6; shot ui 81
+  sleep 5; uidump mz1; shot ui 82
+  chk "mascotte : un glissement la lance sans basculer la traduction" $([ "$(has mz1 'Traduction activ')" = "$mz_on" ] && echo 1 || echo 0)
+  mz_back=$(python3 ci/ui_tap.py "$OUT/reports/ui_mz1.xml" "Traduction activ" 1 || python3 ci/ui_tap.py "$OUT/reports/ui_mz1.xml" "Traduire" 1)
+  set -- $mz_back
+  chk "mascotte : revenue dans son nid après un lancer" $([ -n "$mz_back" ] && [ $(( ($1 - mzx) * ($1 - mzx) + ($2 - mzy) * ($2 - mzy) )) -lt 64 ] && echo 1 || echo 0)
+else
+  chk "mascotte : un glissement la lance sans basculer la traduction" 0
+  chk "mascotte : revenue dans son nid après un lancer" 0
+fi
 appcmd "synfr off"      # synopsis laissés dans la langue du site : les vérifications qui suivent comparent son texte (la traduction française a ses propres vérifications plus bas)
 tapt nav "=Bibliothèque" 1; sleep 2; uidump lib; shot ui 2
 chk "bibliothèque : l'œuvre est listée, sans carte « Continuer la lecture » (la reprise est sur l'accueil)" $([ "$(has lib 'Test Series')" = 1 ] && [ "$(hasnot lib 'Continuer la lecture')" = 1 ] && echo 1 || echo 0)
