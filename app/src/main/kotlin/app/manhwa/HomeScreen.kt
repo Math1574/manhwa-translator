@@ -132,7 +132,7 @@ private fun HomeHeader(source: SourceLang, target: TargetLang) {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        MascotImage(64.dp)
+        MascotPortrait(64.dp)
     }
 }
 
@@ -145,7 +145,7 @@ private fun Welcome(graph: AppGraph) {
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("1. Entrez l'adresse du site que vous lisez.", style = MaterialTheme.typography.bodyMedium)
-            Text("2. Ouvrez un chapitre, puis touchez le bouton rond Original | Traduit pour le traduire.", style = MaterialTheme.typography.bodyMedium)
+            Text("2. Ouvrez un chapitre, puis touchez la mascotte au bout de la barre du bas pour le traduire (un second appui revient à l'original).", style = MaterialTheme.typography.bodyMedium)
             Text("3. Avant la première traduction, téléchargez les modèles dans Réglages › Modèles de traduction.", style = MaterialTheme.typography.bodyMedium)
             Text("Vos œuvres, votre avancement et vos sites s'afficheront ici tout seuls.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }

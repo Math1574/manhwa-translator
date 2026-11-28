@@ -1,18 +1,12 @@
 package app.manhwa
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +46,6 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -131,27 +124,6 @@ fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     ) { Text(text, color = if (enabled) cs.primary else cs.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
 }
 
-/** Illustration d'une mascotte : esprit-feuille, chat lofi, hibou savant, bébé dragon ou nuage rêveur. */
-fun mascotRes(name: String): Int = when (name) {
-    "chat" -> R.drawable.mascot_chat
-    "hibou" -> R.drawable.mascot_hibou
-    "dragon" -> R.drawable.mascot_dragon
-    "nuage" -> R.drawable.mascot_nuage
-    else -> R.drawable.mascot_feuille
-}
-
-/**
- * La mascotte choisie dans les réglages, qui flotte doucement (immobile si les animations sont réduites ; absente si la mascotte est masquée).
- * [name] et [always] servent à l'aperçu des choix dans les réglages, qui montre chaque mascotte même masquée, sans la faire bouger.
- */
-@Composable
-fun MascotImage(size: Dp, modifier: Modifier = Modifier, name: String? = null, always: Boolean = false, animated: Boolean = true) {
-    val look = LocalLook.current
-    if (!look.mascot && !always) return
-    val dy = if (look.reducedMotion || !animated) 0f else rememberInfiniteTransition(label = "mascot").animateFloat(-3f, 3f, infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bob").value
-    Image(painterResource(mascotRes(name ?: look.mascotName)), contentDescription = null, modifier = modifier.size(size).graphicsLayer { translationY = dy * density })
-}
-
 /** En-tête d'écran : grand titre arrondi, sous-titre et mascotte. */
 @Composable
 fun ScreenHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
@@ -160,7 +132,7 @@ fun ScreenHeader(title: String, subtitle: String? = null, modifier: Modifier = M
             Text(title, style = MaterialTheme.typography.headlineMedium)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        MascotImage(78.dp)
+        MascotPortrait(78.dp)
     }
 }
 
@@ -187,7 +159,7 @@ fun Entrance(key: Any, index: Int, seen: MutableSet<Any>, content: @Composable (
     ) { content() }
 }
 
-/** Délai ajouté à la durée d'appui long du système (celle d'avant) pour ouvrir les réglages rapides depuis le bouton Original | Traduit ou le bouton rond : 0,3 s de plus, pour ne pas les ouvrir sans le vouloir sans casser le rythme. */
+/** Délai ajouté à la durée d'appui long du système (celle d'avant) pour ouvrir les réglages rapides depuis la mascotte ou l'interrupteur Original | Traduit du plein écran : 0,3 s de plus, pour ne pas les ouvrir sans le vouloir sans casser le rythme. */
 const val PANEL_LONG_PRESS_EXTRA_MS = 300L
 
 /** Les appuis longs du contenu attendent [extraMs] millisecondes de plus que la durée du système, qui reste la base (le reste de la configuration des gestes est inchangé). */

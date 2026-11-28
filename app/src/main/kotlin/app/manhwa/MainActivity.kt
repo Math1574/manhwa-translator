@@ -42,6 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 
 class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
@@ -77,7 +80,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun Root(graph: AppGraph) {
-    var tab by remember { mutableIntStateOf(0) }
+    val tabState = remember { mutableIntStateOf(0) }
+    var tab by tabState
     val c = graph.controller
     val tabs = listOf(NavTab("Lecture", AppIcons.Book), NavTab("Bibliothèque", AppIcons.Library), NavTab("Réglages", Icons.Filled.Settings, badge = graph.updater.hasNews()))
 
@@ -138,13 +142,47 @@ private fun Root(graph: AppGraph) {
     val shownTab = if (tab != 0) tab else lastOther
     SideEffect { if (tab != 0) lastOther = tab }
 
+    // Mascotte : nid au bout de la barre d'onglets, pelote dessinée au-dessus de toute l'application (elle flotte quand la barre se range)
+    val dock = remember { MascotDock() }
+    val barVisible = !c.fullscreen && !readingFree
+    SideEffect { dock.barShown = barVisible }
+    val mascotFeed = remember(c) {
+        object : MascotFeed {
+            override val visible get() = !c.fullscreen && !c.quickOpen && c.editTarget == null
+            override val barShown get() = dock.barShown
+            override val translateOn get() = c.translateOn
+            override val active get() = c.active
+            override val running get() = c.active && c.done + c.failed < c.total
+            override val progress get() = if (c.total > 0) (c.done + c.failed).toFloat() / c.total else 0f
+            override val pageKey get() = c.currentUrl.hashCode()
+            override val bounce get() = graph.settingsStore.settings.mascotBounce
+            override val pokes get() = dock.pokes
+        }
+    }
+    val pageOpen = c.currentUrl.isNotEmpty()
+    val mascotDescription = when {
+        tab != 0 -> "Mascotte : revenir à la lecture"
+        !pageOpen -> if (c.translateOn) "Mascotte : traduction des chapitres en marche (toucher pour l'arrêter)" else "Mascotte : traduction des chapitres à l'arrêt (toucher pour la mettre en marche)"
+        c.active -> "Traduction activée : toucher pour revenir à l'original"
+        c.translateOn -> "Traduire cette page"
+        else -> "Traduire"
+    }
+
     AppBackground(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize()) {
+    // tout toucher de l'écran est vu au passage (sans rien intercepter) : la mascotte ne s'endort pas pendant qu'on lit
+    Box(Modifier.fillMaxSize().pointerInput(dock) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                if (e.changes.any { it.changedToDownIgnoreConsumed() }) dock.poke()
+            }
+        }
+    }) {
     Scaffold(
         containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             AnimatedVisibility(visible = !c.fullscreen && !readingFree, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                GlowNavBar(tabs, tab, onReselect = reselect) { tab = it }
+                GlowNavBar(tabs, tab, onReselect = reselect, nest = { MascotNest(dock, lit = c.translateOn && c.active) }) { tab = it }
             }
         },
     ) { pad ->
@@ -165,6 +203,19 @@ private fun Root(graph: AppGraph) {
             }
         }
     }
+    // la mascotte : un appui court = Original | Traduit (ou retour à la lecture depuis un autre onglet) ; un glissement la lance ; un appui long = réglages rapides
+    MascotLayer(
+        dock, mascotFeed, MascotKind.of(look.mascotName), look.hue, look.reducedMotion, mascotDescription,
+        onTap = {
+            when {
+                tab != 0 -> tab = 0
+                c.currentUrl.isNotEmpty() -> c.onTranslateButton()
+                // accueil : aucune page à traduire ; la mascotte met en marche (ou arrête) la traduction des chapitres qu'on ouvrira
+                else -> graph.settingsStore.update { it.copy(readTranslate = !it.readTranslate) }
+            }
+        },
+        onLongPress = { if (c.currentUrl.isNotEmpty()) { tab = 0; c.quickOpen = true; true } else false },
+    )
     // correction d'un texte traduit : éditeur plein écran posé sur toute l'application (zone, texte, position, police, glossaire)
     c.editTarget?.let { et -> BlockEditor(graph, et) { c.dismissEdit() } }
     // nouveautés de la version qui vient d'être installée (une seule fois)

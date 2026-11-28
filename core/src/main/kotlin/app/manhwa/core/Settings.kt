@@ -39,17 +39,14 @@ data class AppSettings(
      * les autres pages du site (accueil, listes d'œuvres) ne le sont pas. Mémorisé entre les lancements.
      */
     val readTranslate: Boolean = false,
-    /** Position du bouton Original | Traduit : bord (droit ou gauche) et hauteur (0 = en haut, 1 = en bas). Il se déplace au doigt. */
-    val orbRight: Boolean = true,
-    val orbY: Float = 0.42f,
     /** Masque la barre d'adresse et la barre d'onglets quand on lit en descendant ; elles reviennent en remontant ou d'un appui sur la page. */
     val hideBarsWhileReading: Boolean = true,
-    /** Apparence : couleur d'accent (violet, indigo, rose, emeraude, ambre), fond (crepuscule, nuit, noir) ; animations réduites ; illustrations de la mascotte. */
+    /** Apparence : couleur d'accent (violet, indigo, rose, emeraude, ambre), fond (crepuscule, nuit, noir) ; animations réduites ; mascotte dans les en-têtes (celle de la barre d'onglets reste toujours). */
     val themeAccent: String = "violet",
     val themeBackground: String = "crepuscule",
     val reducedMotion: Boolean = false,
     val showMascot: Boolean = true,
-    /** Mascotte des en-têtes : esprit-feuille, chat lofi, hibou savant, bébé dragon ou nuage rêveur. */
+    /** Variante de la mascotte (barre d'onglets et en-têtes) : esprit-feuille, chat lofi, hibou savant, bébé dragon ou nuage rêveur. */
     val themeMascot: String = "feuille",
     /** Sites (domaines enregistrables, séparés par des virgules) sur lesquels le bloqueur est désactivé, et sites vers lesquels une page peut renvoyer sans confirmation. */
     val adAllowSites: String = "",
@@ -67,6 +64,8 @@ data class AppSettings(
     val aiErase: Boolean = true,
     /** Mode collecte (provisoire) : les chapitres sont traduits sans rien afficher ni effacer, pour remplir le journal de traduction (voir TranslationController). */
     val collectOnly: Boolean = false,
+    /** Mascotte de la barre d'onglets : énergie gardée à chaque rebond contre les bords de l'écran quand on la lance (0,2 souple … 0,9 élastique). */
+    val mascotBounce: Float = 0.62f,
 ) {
     val adAllowSiteSet: Set<String> get() = adAllowSites.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     val adAllowTargetSet: Set<String> get() = adAllowTargets.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
@@ -75,7 +74,7 @@ data class AppSettings(
         textScale = textScale.coerceIn(0.5f, 2.0f),
         maxPrefetchPages = maxPrefetchPages.coerceIn(0, 10),
         cacheMaxMb = cacheMaxMb.coerceIn(10, 500),
-        orbY = orbY.coerceIn(0.04f, 0.96f),
+        mascotBounce = mascotBounce.coerceIn(0.2f, 0.9f),
     )
 
     fun serialize(): String = Properties().also {
@@ -84,7 +83,7 @@ data class AppSettings(
         it["maxPrefetchPages"] = maxPrefetchPages.toString(); it["cacheMaxMb"] = cacheMaxMb.toString()
         it["schema"] = "2"; it["engine"] = engine.name; it["useGpu"] = useGpu.toString(); it["diagnostic"] = diagnostic.toString(); it["enhancedOcr"] = enhancedOcr.toString(); it["refinePass"] = refinePass.toString(); it["blockAds"] = blockAds.toString(); it["autoReread"] = autoReread.toString(); it["translateSfx"] = translateSfx.toString()
         it["themeAccent"] = themeAccent; it["themeBackground"] = themeBackground; it["reducedMotion"] = reducedMotion.toString(); it["showMascot"] = showMascot.toString(); it["themeMascot"] = themeMascot; it["adAllowSites"] = adAllowSites; it["adAllowTargets"] = adAllowTargets
-        it["readTranslate"] = readTranslate.toString(); it["orbRight"] = orbRight.toString(); it["orbY"] = orbY.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString()
+        it["readTranslate"] = readTranslate.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString(); it["mascotBounce"] = mascotBounce.toString()
     }.let { p -> java.io.StringWriter().also { w -> p.store(w, null) }.toString() }
 
     companion object {
@@ -110,8 +109,6 @@ data class AppSettings(
                 p.getProperty("autoReread")?.toBooleanStrictOrNull() ?: d.autoReread,
                 p.getProperty("translateSfx")?.toBooleanStrictOrNull() ?: d.translateSfx,
                 p.getProperty("readTranslate")?.toBooleanStrictOrNull() ?: d.readTranslate,
-                p.getProperty("orbRight")?.toBooleanStrictOrNull() ?: d.orbRight,
-                p.getProperty("orbY")?.toFloatOrNull() ?: d.orbY,
                 p.getProperty("hideBarsWhileReading")?.toBooleanStrictOrNull() ?: d.hideBarsWhileReading,
                 p.getProperty("themeAccent")?.takeIf { it in ThemeChoices.accents } ?: d.themeAccent,
                 p.getProperty("themeBackground")?.takeIf { it in ThemeChoices.backgrounds } ?: d.themeBackground,
@@ -127,6 +124,7 @@ data class AppSettings(
                 p.getProperty("synopsisFr")?.toBooleanStrictOrNull() ?: d.synopsisFr,
                 p.getProperty("aiErase")?.toBooleanStrictOrNull() ?: d.aiErase,
                 p.getProperty("collectOnly")?.toBooleanStrictOrNull() ?: d.collectOnly,
+                p.getProperty("mascotBounce")?.toFloatOrNull()?.takeIf { !it.isNaN() } ?: d.mascotBounce,
             ).sanitized()
         }
     }

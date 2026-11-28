@@ -101,13 +101,14 @@ private val searchIndex: List<Pair<SearchEntry, Target>> = listOf(
     SearchEntry("dst", "Traduire vers", "Traduction › Langues", "langue cible français anglais espagnol allemand") to Target(SettingsPage.TRANSLATION, "langues"),
     SearchEntry("engine", "Moteur de traduction", "Traduction › Moteur", "ML Kit Gemma E2B E4B qualité contexte rapide") to Target(SettingsPage.TRANSLATION, "moteur"),
     SearchEntry("sfx", "Traduire les onomatopées", "Traduction › Options", "bruitages sfx crack boom effets sonores") to Target(SettingsPage.TRANSLATION, "options"),
-    SearchEntry("orb", "Bouton Original | Traduit", "Lecture › Bouton rond", "replacer déplacer glisser position") to Target(SettingsPage.READING, "bouton"),
-    SearchEntry("quick", "Réglages rapides de lecture", "Lecture › Bouton rond", "appui long panneau langue taille onomatopées retraduire page") to Target(SettingsPage.READING, "bouton"),
+    SearchEntry("orb", "Mascotte : Original | Traduit", "Lecture › Mascotte", "bouton rond traduire original lunettes barre onglets lancer glisser") to Target(SettingsPage.READING, "mascotte"),
+    SearchEntry("bounce", "Rebond de la mascotte", "Lecture › Mascotte", "lancer bords élastique souple restitution énergie physique") to Target(SettingsPage.READING, "mascotte"),
+    SearchEntry("quick", "Réglages rapides de lecture", "Lecture › Mascotte", "appui long panneau langue taille onomatopées retraduire page") to Target(SettingsPage.READING, "mascotte"),
     SearchEntry("bars", "Masquer les barres en lisant", "Lecture › Affichage", "barre adresse onglets plein écran défilement") to Target(SettingsPage.READING, "affichage"),
     SearchEntry("size", "Taille du texte traduit", "Lecture › Affichage", "police agrandir réduire échelle") to Target(SettingsPage.READING, "affichage"),
     SearchEntry("prefetch", "Pages préparées en avance", "Lecture › Préparation en avance", "préchargement avance chauffe batterie anticiper") to Target(SettingsPage.READING, "avance"),
-    SearchEntry("mascot", "Mascotte", "Apparence › Mascotte", "chat lofi hibou savant dragon nuage esprit-feuille personnage") to Target(SettingsPage.APPEARANCE, "mascotte"),
-    SearchEntry("showmascot", "Afficher la mascotte", "Apparence › Mascotte", "masquer cacher illustration") to Target(SettingsPage.APPEARANCE, "mascotte"),
+    SearchEntry("mascot", "Mascotte", "Apparence › Mascotte", "chat lofi hibou savant dragon nuage esprit-feuille personnage pelote") to Target(SettingsPage.APPEARANCE, "mascotte"),
+    SearchEntry("showmascot", "Mascotte dans les en-têtes", "Apparence › Mascotte", "afficher masquer cacher illustration") to Target(SettingsPage.APPEARANCE, "mascotte"),
     SearchEntry("accent", "Couleur d'accent", "Apparence › Couleurs", "violet indigo rose émeraude ambre thème teinte") to Target(SettingsPage.APPEARANCE, "couleurs"),
     SearchEntry("bg", "Fond", "Apparence › Couleurs", "crépuscule nuit noir pur oled") to Target(SettingsPage.APPEARANCE, "couleurs"),
     SearchEntry("motion", "Animations réduites", "Apparence › Mouvement", "mouvement rebond flottement sobre économie") to Target(SettingsPage.APPEARANCE, "mouvement"),
@@ -411,11 +412,11 @@ private fun SectionRow(icon: ImageVector, title: String, summary: String, onClic
 
 private fun mascotName(m: String) = when (m) { "chat" -> "Chat lofi"; "hibou" -> "Hibou savant"; "dragon" -> "Bébé dragon"; "nuage" -> "Nuage rêveur"; else -> "Esprit-feuille" }
 private fun mascotBlurb(m: String) = when (m) {
-    "chat" -> "Chat lofi : il lit à la lueur de son livre, casque sur les oreilles, pendant que la nuit s'installe."
-    "hibou" -> "Hibou savant : il relit chaque virgule, lunettes sur le bec et crayon à la patte."
-    "dragon" -> "Bébé dragon : il fait des étincelles dès qu'un chapitre devient palpitant."
-    "nuage" -> "Nuage rêveur : il flotte doucement d'un chapitre à l'autre, bonnet de nuit sur la tête."
-    else -> "Esprit-feuille : un petit malin qui garde une pousse de lumière sur la tête."
+    "chat" -> "Chat lofi : une pelote aux oreilles de chat, qui s'endort volontiers entre deux chapitres."
+    "hibou" -> "Hibou savant : il relit chaque bulle derrière ses lunettes, aigrettes dressées."
+    "dragon" -> "Bébé dragon : petites cornes, queue dorée, et un saut de joie à chaque chapitre traduit."
+    "nuage" -> "Nuage rêveur : une pelote si légère qu'elle en devient nuage."
+    else -> "Esprit-feuille : une pelote de duvet coiffée de deux pousses, qui frémissent quand elle bouge."
 }
 
 private fun accentName(a: String) = when (a) { "indigo" -> "indigo"; "rose" -> "rose"; "emeraude" -> "émeraude"; "ambre" -> "ambre"; else -> "violet" }
@@ -474,14 +475,16 @@ private fun AppearanceSettings(graph: AppGraph, focus: String?) {
                             .clickable { store.update { it.copy(themeMascot = id, showMascot = true) } }.padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        MascotImage(68.dp, name = id, always = true, animated = false)
+                        // la mascotte choisie s'anime, les autres attendent
+                        MascotPortrait(68.dp, name = id, always = true, animated = sel)
                         Text(mascotName(id), style = MaterialTheme.typography.labelMedium, color = if (sel) cs.primary else cs.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
             Hint(mascotBlurb(s.themeMascot))
+            Hint("Elle vit dans la barre d'onglets et traduit d'un appui (Lecture › Mascotte). On peut la lancer : elle rebondit puis revient à sa place.")
             HorizontalDivider()
-            SwitchRow("Afficher la mascotte", null, s.showMascot) { v -> store.update { it.copy(showMascot = v) } }
+            SwitchRow("Mascotte dans les en-têtes", "Celle de la barre d'onglets reste : c'est elle qui traduit.", s.showMascot) { v -> store.update { it.copy(showMascot = v) } }
         }
         SettingsGroup("Couleurs", "couleurs") {
             SubTitle("Couleur d'accent")
@@ -522,7 +525,7 @@ private fun AppearanceSettings(graph: AppGraph, focus: String?) {
             }
         }
         SettingsGroup("Mouvement", "mouvement") {
-            SwitchRow("Animations réduites", "Supprime rebonds, glissements et flottement de la mascotte.", s.reducedMotion) { v -> store.update { it.copy(reducedMotion = v) } }
+            SwitchRow("Animations réduites", "Mascotte calme (ni respiration ni rebonds élastiques), sans fondus ni glissements.", s.reducedMotion) { v -> store.update { it.copy(reducedMotion = v) } }
         }
     }
 }
@@ -532,9 +535,13 @@ private fun ReadingSettings(graph: AppGraph, focus: String?) {
     val store = graph.settingsStore
     val s = store.settings
     PageScroll(focus) {
-        SettingsGroup("Bouton rond", "bouton") {
-            Hint("Un appui lance la traduction, un second revient à l'original. Un appui long ouvre les réglages rapides (langue, taille du texte, onomatopées, « Retraduire la page »). Pour écarter le bouton des boutons du site, glissez-le sans attendre.")
-            GhostButton("Replacer le bouton", { store.update { it.copy(orbRight = true, orbY = 0.42f) } })
+        SettingsGroup("Mascotte", "mascotte") {
+            Hint("Un appui sur la mascotte de la barre d'onglets traduit la page, un second revient à l'original. Lunettes sur les yeux : page traduite ; sur le front : traduction en marche, page pas encore traduite ; sans lunettes : original. Un appui long ouvre les réglages rapides (langue, taille du texte, onomatopées, « Retraduire la page »).")
+            Hint("Glissez-la pour la déplacer ou la lancer : elle rebondit sur les bords puis revient à sa place. Un glissement ne déclenche jamais la traduction.")
+            HorizontalDivider()
+            val bounceName = when { s.mascotBounce < 0.42f -> "souple"; s.mascotBounce < 0.74f -> "moyen"; else -> "élastique" }
+            Text("Rebond contre les bords : $bounceName", style = MaterialTheme.typography.titleMedium)
+            Slider(value = s.mascotBounce, onValueChange = { v -> store.update { it.copy(mascotBounce = v) } }, valueRange = 0.2f..0.9f)
         }
         SettingsGroup("Affichage", "affichage") {
             SwitchRow("Masquer les barres en lisant", "Les barres se rangent quand vous descendez dans la page.", s.hideBarsWhileReading) { v -> store.update { it.copy(hideBarsWhileReading = v) } }

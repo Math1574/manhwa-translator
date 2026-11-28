@@ -235,6 +235,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     var lastError by mutableStateOf<String?>(null)
 
     var editTarget by mutableStateOf<EditTarget?>(null)
+    /** Réglages rapides de la lecture ouverts (appui long sur la mascotte, ou sur Original | Traduit du menu plein écran). */
+    var quickOpen by mutableStateOf(false)
     /** Le téléphone chauffe (état thermique « modéré » ou pire) : plus aucune page n'est préparée en avance, seule la page lue est traitée. */
     var thermalHot by mutableStateOf(false)
     /** Ouverture demandée par le raccourci de l'icône avant que le navigateur existe : adresse et avancement à reprendre. */
@@ -741,7 +743,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 pageError = null
                 if (testing) android.util.Log.i("MT", "page : début $url (translateOn=$translateOn active=$active total=$total)")
                 resetSession()
-                view.evaluateJavascript(PageScript.INJECT, null)
+                view.evaluateJavascript(PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion), null)
             }
 
             override fun onPageFinished(view: WebView, reported: String) {
@@ -752,7 +754,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 loading = false
                 lastTitle = view.title ?: ""
                 if (url.startsWith("http")) graph.library.visit(url, view.title ?: "")
-                view.evaluateJavascript(PageScript.INJECT, null)
+                view.evaluateJavascript(PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion), null)
                 if (url.startsWith("http")) {
                     if (resumeTarget > 0 && BrowsingLibrary.normalize(url) == resumeUrl) {
                         view.evaluateJavascript("window.__mt&&window.__mt.resumeTo($resumeTarget)", null); resumeTarget = 0; resumeOffer = 0
@@ -1416,7 +1418,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         active = true
         if (graph.settingsStore.settings.collectOnly) { collectActive = true; collectNote = null; main.removeCallbacks(collectRun); main.postDelayed(collectRun, COLLECT_TICK_MS) }
         warmUp()
-        wv.evaluateJavascript(PageScript.INJECT, null)
+        wv.evaluateJavascript(PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion), null)
         // page de chapitre : seules les images de la colonne du chapitre sont données (pas les commentaires, vignettes et bandeaux du site sous le dernier chapitre) ;
         // page où la traduction a été demandée à la main : toutes les images assez grandes
         val strict = BrowsingLibrary.looksLikeChapter(currentUrl)
@@ -1595,7 +1597,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
     private fun showOverlays(visible: Boolean) {
         overlaysVisible = visible
-        webView?.evaluateJavascript("window.__mt&&window.__mt.setVisible($visible)", null)
+        webView?.evaluateJavascript("window.__mt&&(window.__mt.motion(${!graph.settingsStore.settings.reducedMotion}),window.__mt.setVisible($visible))", null)
     }
 
     /** Active ou désactive la traduction pendant la lecture. Désactivée : le travail en cours s'arrête et l'original réapparaît ; la page garde ses traductions en cache. */
