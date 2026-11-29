@@ -113,6 +113,8 @@ emu_alive() {
   ps -eo pid,rss,comm --sort=-rss 2>/dev/null | head -6 | sed 's/^/  [processus] /' | tee -a $OUT/run.log
   # arrêt sans trace dans le noyau : tueur de mémoire du système (systemd-oomd) ou autre service ? (journal du système, 15 dernières minutes)
   sudo -n journalctl --since "-15 min" --no-pager 2>/dev/null | grep -i -E "oomd|out of memory|killed|qemu|emulator|memory pressure|core dump|segfault" | tail -15 | sed 's/^/  [système] /' | tee -a $OUT/run.log
+  # plantage du programme de l'émulateur (qemu, signal 11 vu au run 291) : la pile d'appels enregistrée par systemd-coredump dit quelle partie a planté (rendu graphique ou autre)
+  sudo -n coredumpctl --no-pager -1 info 2>/dev/null | grep -E "Signal:|Executable:|Stack trace|^ +#[0-9]+ " | head -45 | cut -c1-220 | sed 's/^/  [plantage] /' | tee -a $OUT/run.log
   exit 3
 }
 uidump() { emu_alive; adb shell uiautomator dump /sdcard/ui_$1.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui_$1.xml > "$OUT/reports/ui_$1.xml" 2>/dev/null; }
