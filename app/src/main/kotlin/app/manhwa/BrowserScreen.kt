@@ -14,6 +14,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -145,8 +147,13 @@ fun BrowserScreen(graph: AppGraph, onLibrary: () -> Unit = {}) {
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-            // accueil : tant qu'aucune page n'est ouverte, il recouvre la page vide
-            if (c.currentUrl.isEmpty() && !c.fullscreen) { if (c.ninja) NinjaHome() else HomeScreen(graph, onLibrary) }
+            // accueil : tant qu'aucune page n'est ouverte, il recouvre la page vide ; quand une page s'ouvre il se soulève et s'efface, il revient en se posant
+            val motion = LocalMotion.current
+            androidx.compose.animation.AnimatedVisibility(
+                visible = c.currentUrl.isEmpty() && !c.fullscreen,
+                enter = if (motion.none) EnterTransition.None else fadeIn(motion.fade(200)) + scaleIn(motion.enter(), initialScale = motion.startScale(0.97f)),
+                exit = if (motion.none) ExitTransition.None else fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(1.04f)),
+            ) { if (c.ninja) NinjaHome() else HomeScreen(graph, onLibrary) }
             // traduction en cours : un fil d'accent en haut de la page (sans animation : la page se traduit, on ne la fait pas redessiner pour rien)
             if (running && !c.fullscreen && c.total > 0) WorkLine((c.done + c.failed).toFloat() / c.total, Modifier.align(Alignment.TopCenter))
             if (!c.fullscreen && c.collectMode && (c.collectActive || c.collectNote != null)) CollectBar(c, Modifier.align(Alignment.TopCenter))
@@ -300,8 +307,8 @@ private fun ChapterBubble(c: TranslationController, modifier: Modifier) {
         if (label != null && before != null && before != url && BrowsingLibrary.chapterLabel(before, "") != null && SeriesHint.fromUrl(before) == SeriesHint.fromUrl(url)) {
             bubble = label
             delay(1700)
-            bubble = null
         }
+        bubble = null
     }
     val shown = rememberLast(bubble)
     PopIn(bubble != null, modifier.padding(top = if (c.fullscreen) 22.dp else 12.dp).then(if (c.fullscreen) Modifier.displayCutoutPadding() else Modifier), origin = TransformOrigin(0.5f, 0f), grow = false) {

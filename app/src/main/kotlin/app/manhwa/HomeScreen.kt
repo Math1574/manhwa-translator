@@ -113,7 +113,7 @@ fun HomeScreen(graph: AppGraph, onLibrary: () -> Unit) {
                     item { SectionTitle("Favoris") }
                     item {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            saved.forEach { (f, t) -> MochiChip(t.main, selected = false, onClick = { c.load(f.url) }, leading = Icons.Filled.Favorite) }
+                            saved.forEach { (f, t) -> MochiChip(t.main, selected = false, onClick = { c.load(f.url) }, leading = Icons.Filled.Favorite, action = true) }
                         }
                     }
                 }

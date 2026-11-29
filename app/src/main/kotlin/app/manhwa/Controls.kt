@@ -415,7 +415,7 @@ fun Segmented(
 
 /** Pastille seule (sans groupe) : choisie, elle prend la pâte de sélection. */
 @Composable
-fun MochiChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, leading: ImageVector? = null) {
+fun MochiChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, leading: ImageVector? = null, action: Boolean = false) {
     val cs = MaterialTheme.colorScheme
     val m = LocalMatter.current
     val motion = LocalMotion.current
@@ -441,7 +441,11 @@ fun MochiChip(label: String, selected: Boolean, onClick: () -> Unit, modifier: M
                     if (p > 0.01f) drawOutline(outline, Color.White.copy(alpha = 0.08f * min(1f, p)))
                 }
             }
-            .selectable(selected = selected, enabled = enabled, interactionSource = src, indication = null, role = Role.Checkbox, onClick = onClick)
+            .then(
+                // pastille d'action (ouvrir un favori, reprendre un mot) : un simple bouton ; sinon un choix coché ou non
+                if (action) Modifier.combinedClickable(interactionSource = src, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+                else Modifier.selectable(selected = selected, enabled = enabled, interactionSource = src, indication = null, role = Role.Checkbox, onClick = onClick),
+            )
             .defaultMinSize(minHeight = 38.dp)
             .padding(horizontal = 15.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

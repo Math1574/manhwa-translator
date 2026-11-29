@@ -1197,7 +1197,7 @@ private fun GlossaryTab(graph: AppGraph, st: EditorState) {
                 MochiChip(w, false, {
                     val empty = st.terms.firstOrNull { it.src.isBlank() }
                     if (empty != null) empty.src = w else st.terms.add(TermRow(w, ""))
-                })
+                }, action = true)
             }
         }
     }
