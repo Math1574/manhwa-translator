@@ -47,7 +47,7 @@ private fun accentOf(name: String): Accent = when (name) {
 }
 
 /** Réglages visuels exposés aux écrans : fond choisi, mascotte, animations réduites, teinte de l'accent. */
-class Look(val background: String, val mascot: Boolean, val reducedMotion: Boolean, val hue: Float, val mascotName: String = "feuille")
+class Look(val background: String, val mascot: Boolean, val reducedMotion: Boolean, val hue: Float, val mascotName: String = "mochi")
 
 val LocalLook = compositionLocalOf { Look("crepuscule", true, false, 262f) }
 
