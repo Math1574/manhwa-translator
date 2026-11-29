@@ -242,9 +242,40 @@ object PageScript {
         d.appendChild(bx); d.appendChild(lb);
       }
     }
-    var e = (data.append && old) ? old : {img:im, div:d, w:data.w, h:data.h, key:''}; e.key = ''; S.entries[id] = e; place(e); return true;
+    var e = (data.append && old) ? old : {img:im, div:d, w:data.w, h:data.h, key:''}; e.key = ''; S.entries[id] = e; place(e);
+    if (!old && FADE.on && S.visible && d.style.display === 'block' && onScreen(im)) fadeIn(d);
+    return true;
   }
-  function setVisible(v){ S.visible = v; for (var id in S.entries){ S.entries[id].key = ''; place(S.entries[id]); } }
+  // Original | Traduit en fondu enchaîné : seules les images à l'écran passent en fondu (la transparence est gérée par la carte graphique) ; les autres basculent d'un coup.
+  // Une traduction qui arrive sur une image à l'écran apparaît aussi en fondu ; une traduction refaite (correction, retraduction) remplace l'ancienne sans fondu, pour ne pas laisser voir l'original.
+  var FADE = {on:true, t:null};
+  function motion(on){ FADE.on = !!on; }
+  function onScreen(im){ var r = im.getBoundingClientRect(); return r.width > 0 && r.bottom > -80 && r.top < window.innerHeight + 80; }
+  function fadeIn(d){
+    d.style.transition = 'none'; d.style.opacity = '0';
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){ d.style.transition = 'opacity 240ms ease-out'; d.style.opacity = '1'; }); });
+  }
+  function setVisible(v){
+    S.visible = v;
+    if (FADE.t) { clearTimeout(FADE.t); FADE.t = null; }
+    var out = [];
+    for (var id in S.entries){
+      var e = S.entries[id]; e.key = '';
+      if (!e.div) continue;
+      var was = e.div.style.display !== 'none';
+      if (!v && was && FADE.on && onScreen(e.img)) { out.push(e); continue; }
+      place(e);
+      if (v && !was && FADE.on && e.div.style.display === 'block' && onScreen(e.img)) fadeIn(e.div);
+      else { e.div.style.transition = ''; e.div.style.opacity = ''; }
+    }
+    if (out.length) {
+      for (var i=0;i<out.length;i++){ out[i].div.style.transition = 'opacity 190ms ease-in'; out[i].div.style.opacity = '0'; }
+      FADE.t = setTimeout(function(){
+        FADE.t = null;
+        for (var j=0;j<out.length;j++){ var e2 = out[j]; if (!S.visible) { e2.key = ''; place(e2); } e2.div.style.transition = ''; e2.div.style.opacity = ''; }
+      }, 210);
+    }
+  }
   function clear(){ for (var id in S.entries){ if (S.entries[id].div) S.entries[id].div.remove(); } S.entries = {}; S.seen = {}; }
   function getB64(id){
     var im = findImg(id);
@@ -616,7 +647,10 @@ object PageScript {
       setTimeout(tick, 400);
     })();
   }
-  window.__mt = {wake:wake, probe:probe, collect:collect, collectTail:collectTail, waiting:waiting, chainPending:chainPending, apply:apply, setVisible:setVisible, clear:clear, getB64:getB64, resumeTo:resumeTo, forget:forget, dropPatch:dropPatch, setErase:setErase, testErase:testErase, setDisc:setDisc, setDiscs:setDiscs, testDisc:testDisc};
+  window.__mt = {wake:wake, probe:probe, collect:collect, collectTail:collectTail, waiting:waiting, chainPending:chainPending, apply:apply, setVisible:setVisible, motion:motion, clear:clear, getB64:getB64, resumeTo:resumeTo, forget:forget, dropPatch:dropPatch, setErase:setErase, testErase:testErase, setDisc:setDisc, setDiscs:setDiscs, testDisc:testDisc};
 })();
 """
+
+    /** Fondus d'Original | Traduit et d'arrivée des traductions (coupés si les animations sont réduites). */
+    fun motion(on: Boolean): String = ";window.__mt&&window.__mt.motion($on)"
 }

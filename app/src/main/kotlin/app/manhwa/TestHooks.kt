@@ -196,6 +196,9 @@ object TestHooks {
             .put("works", ids.size).put("blocks", blocks).put("hidden", hidden).put("edits", edits).put("editTr", editTr)
             .put("ign", graph.ignored.rules.texts.size).put("ignImg", graph.ignored.rules.images.size).put("skipped", c.testSkippedCount()).put("banner", c.undoBanner?.message ?: "").put("eraser", c.eraser)
             .put("peekE", c.peekEmpty != null).put("peekT", c.peekTarget != null).put("discMode", c.discardMode).put("disc", discCounts.first).put("discKnown", discCounts.second)
+            // mascotte : gestes reçus et plus grande distance au nid depuis le relevé précédent (remise à zéro ici)
+            .put("mzGrabs", MascotProbe.grabs).put("mzDrags", MascotProbe.drags).put("mzThrows", MascotProbe.throws).put("mzTaps", MascotProbe.taps)
+            .put("mzSpeed", MascotProbe.lastSpeed).put("mzSamples", MascotProbe.samples).put("mzGap", MascotProbe.lastGapMs).put("mzAway", MascotProbe.maxAway).also { MascotProbe.maxAway = 0 }
             .put("coverOk", graph.covers.book.records.count { it.ok }).put("coverFail", graph.covers.book.records.count { !it.ok }).put("coverWhy", graph.coverFetcher.lastWhy).put("coverSrc", graph.coverFetcher.lastSource).put("libSeries", graph.library.library.series().size).put("libFinished", graph.library.library.series().count { it.finished }).put("libSort", graph.settingsStore.settings.librarySort)
             .put("home", c.currentUrl.isEmpty()).put("homeSites", app.manhwa.core.HomeView.sites(graph.library.library, app.manhwa.core.HomeView.pinned(graph.settingsStore.settings), app.manhwa.core.HomeView.hidden(graph.settingsStore.settings)).size)
             .put("homePinned", app.manhwa.core.HomeView.pinned(graph.settingsStore.settings).size).put("homeHidden", app.manhwa.core.HomeView.hidden(graph.settingsStore.settings).size)

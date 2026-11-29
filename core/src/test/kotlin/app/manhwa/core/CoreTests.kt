@@ -1724,13 +1724,15 @@ fun artEraseTests() {
         val one = NameSuggestions(); one.observe("s", "p1", listOf("CHEON CHEON CHEON CHEON"), lex); T.ok(one.suggestions("s", emptySet()).isEmpty(), "une seule page ne suffit pas")
     }
 
-    // ---------- traduction pendant la lecture, bouton flottant, barres ----------
-    T.test("réglages : traduction pendant la lecture désactivée par défaut, position du bouton et barres mémorisées") {
+    // ---------- traduction pendant la lecture, mascotte, barres ----------
+    T.test("réglages : traduction pendant la lecture désactivée par défaut, rebond de la mascotte et barres mémorisés") {
         val d = AppSettings()
-        T.ok(!d.readTranslate && d.orbRight && d.hideBarsWhileReading, "défauts")
-        val r = AppSettings.parse(AppSettings(readTranslate = true, orbRight = false, orbY = 0.7f, hideBarsWhileReading = false).serialize())
-        T.ok(r.readTranslate && !r.orbRight && !r.hideBarsWhileReading && Math.abs(r.orbY - 0.7f) < 0.001f, "aller-retour")
-        T.ok(AppSettings.parse("orbY=7.5\nschema=2\n").orbY <= 0.96f && AppSettings.parse("orbY=-3\n").orbY >= 0.04f, "position bornée")
+        T.ok(!d.readTranslate && d.hideBarsWhileReading && Math.abs(d.mascotBounce - 0.62f) < 0.001f, "défauts")
+        val r = AppSettings.parse(AppSettings(readTranslate = true, mascotBounce = 0.35f, hideBarsWhileReading = false).serialize())
+        T.ok(r.readTranslate && !r.hideBarsWhileReading && Math.abs(r.mascotBounce - 0.35f) < 0.001f, "aller-retour")
+        T.ok(AppSettings.parse("mascotBounce=7.5\nschema=2\n").mascotBounce <= 0.9f && AppSettings.parse("mascotBounce=-3\n").mascotBounce >= 0.2f, "rebond borné")
+        T.ok(Math.abs(AppSettings.parse("mascotBounce=NaN\n").mascotBounce - 0.62f) < 0.001f, "rebond illisible : défaut")
+        T.ok(AppSettings.parse("orbRight=false\norbY=0.7\nschema=2\n").hideBarsWhileReading, "anciens réglages du bouton rond : ignorés sans erreur")
         T.ok(!AppSettings.parse("schema=2\nautoTranslate=true\n").readTranslate, "anciens réglages (traduction automatique) : ne traduisent plus tout seuls")
     }
 

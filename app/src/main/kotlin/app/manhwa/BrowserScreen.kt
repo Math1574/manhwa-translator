@@ -96,8 +96,6 @@ fun BrowserScreen(graph: AppGraph, onLibrary: () -> Unit = {}) {
     val c = graph.controller
     val st = graph.settingsStore.settings
     val running = c.active && c.done + c.failed < c.total
-    // réglages rapides (appui long sur le bouton Original | Traduit, ou sur l'interrupteur du plein écran)
-    var quick by remember { mutableStateOf(false) }
     // choix « Ignorer ce texte… » (appui long sur une traduction)
     var ignoreDialog by remember { mutableStateOf(false) }
 
@@ -147,13 +145,7 @@ fun BrowserScreen(graph: AppGraph, onLibrary: () -> Unit = {}) {
             if (!c.fullscreen && c.currentUrl.isEmpty()) {
                 // accueil : pas de bouton de traduction, aucune page à traduire
             } else if (!c.fullscreen && !c.collectMode) {
-                // Bouton Original | Traduit : rond, déplaçable au doigt, rangé au bord de l'écran pour ne pas gêner les boutons des sites.
-                TranslateOrb(
-                    translateOn = c.translateOn, active = c.active, running = running, progress = if (c.total > 0) (c.done + c.failed).toFloat() / c.total else 0f,
-                    right = st.orbRight, yFrac = st.orbY, onTap = { c.onTranslateButton() },
-                    onMoved = { right, y -> graph.settingsStore.update { it.copy(orbRight = right, orbY = y) } },
-                    onLongPress = { quick = true },
-                )
+                // Original | Traduit : c'est la mascotte de la barre d'onglets (voir MascotLayer)
                 val nextUrl = if (c.nearBottom) ChapterNav.next(c.currentUrl) else null
                 if (nextUrl != null) {
                     ExtendedFloatingActionButton(
@@ -162,13 +154,15 @@ fun BrowserScreen(graph: AppGraph, onLibrary: () -> Unit = {}) {
                     ) { Text("Chapitre suivant") }
                 }
             } else {
-                ReaderOverlay(graph, onQuickSettings = { quick = true })
+                ReaderOverlay(graph, onQuickSettings = { c.quickOpen = true })
             }
             // propositions discrètes : reprendre le chapitre où l'on s'était arrêté ; corriger la traduction dont on regarde l'original
             // en bas de chapitre, le bouton « Chapitre suivant » occupe le bas de l'écran : les propositions se posent au-dessus
             val nextShown = !c.fullscreen && c.nearBottom && c.currentUrl.isNotEmpty() && ChapterNav.next(c.currentUrl) != null
             if (!(c.fullscreen && c.readerBar) && (c.resumeOffer > 0 || c.lateOffer || c.peekTarget != null || c.peekEmpty != null || c.navBlocked != null || c.undoBanner != null || c.eraser || c.discardMode)) {
-                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (c.fullscreen) 28.dp else if (nextShown) 84.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // barres rangées : la mascotte flotte en bas à droite, les propositions se resserrent au milieu pour qu'elle ne les recouvre pas
+                val mascotFloats = !c.fullscreen && c.barsHidden && st.hideBarsWhileReading
+                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = if (c.fullscreen) 28.dp else if (nextShown) 84.dp else 20.dp).padding(horizontal = if (mascotFloats) 76.dp else 0.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (c.resumeOffer > 0) {
                         LaunchedEffect(c.resumeOffer) { delay(9000); c.dismissResumeOffer() }
                         Pill("Reprendre à ${c.resumeOffer} %", onClick = { c.resumeNow() }, onClose = { c.dismissResumeOffer() })
@@ -212,7 +206,7 @@ fun BrowserScreen(graph: AppGraph, onLibrary: () -> Unit = {}) {
                     }
                 }
             }
-            if (quick) QuickSettings(graph) { quick = false }
+            if (c.quickOpen) QuickSettings(graph) { c.quickOpen = false }
             if (ignoreDialog) {
                 val target = c.peekTarget
                 if (target == null) LaunchedEffect(Unit) { ignoreDialog = false }      // la proposition a disparu entre-temps (autre page) : la fenêtre se referme
