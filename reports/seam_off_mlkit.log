@@ -1,0 +1,64 @@
+11-29 15:11:56.032 12029 12029 I MT      : page : début http://10.0.2.2:8000/seam_cut.html (translateOn=true active=false total=0)
+11-29 15:11:57.030 12029 12029 I MT      : page : fin http://10.0.2.2:8000/seam_cut.html (affichée : idem) (translateOn=true active=false total=0)
+11-29 15:11:57.054 12029 12029 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=0
+11-29 15:11:57.404 12029 12029 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=0
+11-29 15:11:57.429 12029 12063 I MTTEST  : compteurs total/traitées/échecs/chargement 0/0/0/false à 2 s
+11-29 15:11:57.431 12029 12029 I MT      : ordre : repérage i1(n=0,haut=75) i2(n=1,haut=762) i3(n=2,haut=1529) i4(n=3,haut=2216) ; vue 0/700 ; ajoutées 4
+11-29 15:11:57.437 12029 12053 I MT      : ordre : i1 démarre
+11-29 15:11:57.452 12029 12054 I MT      : ordre : i2 démarre
+11-29 15:11:57.452 12029 12055 I MT      : ordre : i4 démarre
+11-29 15:11:57.453 12029 12056 I MT      : ordre : i3 démarre
+11-29 15:11:59.430 12029 12063 I MTTEST  : compteurs total/traitées/échecs/chargement 4/0/0/false à 4 s
+11-29 15:11:59.548 12029 12056 I MT      : ordre : i3 arrive à la lecture du texte (priorité 200002)
+11-29 15:11:59.549 12029 12056 I MT      : ordre : lecture (priorité 200002) attend i1 ; en route : i1=téléchargement/50000 i2=téléchargement/200001 i3=attente de la lecture du texte/200002 i4=téléchargement/200003
+11-29 15:11:59.549 12029 12053 I MT      : ordre : i1 arrive à la lecture du texte (priorité 50000)
+11-29 15:11:59.550 12029 12053 I MT      : ordre : lecture (priorité 50000) passe ; en route : i1=attente de la lecture du texte/50000 i2=téléchargement/200001 i3=attente de la lecture du texte/200002 i4=téléchargement/200003
+11-29 15:11:59.550 12029 12053 I MT      : ordre : i1 lit le texte (attente 0 ms)
+11-29 15:11:59.553 12029 12054 I MT      : ordre : i2 arrive à la lecture du texte (priorité 200001)
+11-29 15:11:59.553 12029 12055 I MT      : ordre : i4 arrive à la lecture du texte (priorité 200003)
+11-29 15:12:11.296 12029 12054 I MT      : ordre : lecture (priorité 200001) passe ; en route : i1=lecture du texte/50000 i2=attente de la lecture du texte/200001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200003
+11-29 15:12:11.296 12029 12054 I MT      : ordre : i2 lit le texte (attente 11743 ms)
+11-29 15:12:12.414 12029 12053 I MT      : ordre : i1 arrive à l'affichage (priorité 50000)
+11-29 15:12:12.414 12029 12053 I MT      : ordre : i1 s'affiche (attente 1 ms)
+11-29 15:12:17.336 12029 12029 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=4
+11-29 15:12:17.437 12029 12063 I MTTEST  : compteurs total/traitées/échecs/chargement 4/1/0/false à 22 s
+11-29 15:12:23.569 12029 12056 I MT      : ordre : lecture (priorité 200002) passe ; en route : i2=lecture du texte/200001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200003
+11-29 15:12:23.569 12029 12056 I MT      : ordre : i3 lit le texte (attente 24021 ms)
+11-29 15:12:24.470 12029 12054 I MT      : ordre : i2 arrive à l'affichage (priorité 200001)
+11-29 15:12:24.470 12029 12054 I MT      : ordre : i2 s'affiche (attente 0 ms)
+11-29 15:12:31.439 12029 12063 I MTTEST  : compteurs total/traitées/échecs/chargement 4/2/0/false à 36 s
+11-29 15:12:31.460 12029 12029 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=4
+11-29 15:12:35.588 12029 12055 I MT      : ordre : lecture (priorité 200003) passe ; en route : i3=lecture du texte/200002 i4=attente de la lecture du texte/200003
+11-29 15:12:35.588 12029 12055 I MT      : ordre : i4 lit le texte (attente 36035 ms)
+11-29 15:12:36.492 12029 12056 I MT      : ordre : i3 arrive à l'affichage (priorité 200002)
+11-29 15:12:36.492 12029 12056 I MT      : ordre : i3 s'affiche (attente 1 ms)
+11-29 15:12:39.440 12029 12063 I MTTEST  : compteurs total/traitées/échecs/chargement 4/3/0/false à 44 s
+11-29 15:12:39.605 12029 12029 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=4
+11-29 15:12:42.145 12029 12055 I MT      : ordre : i4 arrive à l'affichage (priorité 200003)
+11-29 15:12:42.145 12029 12055 I MT      : ordre : i4 s'affiche (attente 0 ms)
+11-29 15:12:43.411 12029 12029 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=4
+11-29 15:12:43.441 12029 12063 I MTTEST  : compteurs total/traitées/échecs/chargement 4/4/0/false à 48 s
+11-29 15:12:51.558 12029 12063 I MTTEST  : REPORT_READY report.json
+11-29 15:11:56.637 12029 12157 I tflite  : Initialized TensorFlow Lite runtime.
+11-29 15:11:56.645 12029 12158 I native  : I0000 00:00:1795965116.645627   12158 tflite_lstm_client_base.cc:371] Resizing interpreter pool to 4
+11-29 15:11:56.648 12029 12165 I native  : I0000 00:00:1795965116.648579   12165 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+11-29 15:11:56.650 12029 12165 I native  : I0000 00:00:1795965116.650987   12165 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+11-29 15:11:56.653 12029 12165 I native  : I0000 00:00:1795965116.653493   12165 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 4
+11-29 15:11:56.656 12029 12158 I native  : I0000 00:00:1795965116.656277   12158 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+11-29 15:11:56.656 12029 12158 I native  : I0000 00:00:1795965116.656632   12158 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+11-29 15:11:56.656 12029 12158 I native  : I0000 00:00:1795965116.656966   12158 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+11-29 15:11:56.657 12029 12158 I native  : I0000 00:00:1795965116.657248   12158 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+11-29 15:11:56.675 12029 12157 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+11-29 15:11:56.676 12029 12157 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:11:56.681 12029 12157 I native  : I0000 00:00:1795965116.681137   12157 tflite_detector_client_with_shape_cache.cc:105] Caching size: 10
+11-29 15:11:56.696 12029 12158 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:11:58.055 12029 12158 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:11:58.207 12029 12158 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:11:58.723 12029 12158 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:11:59.729 12029 12157 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:12:00.295 12029 12157 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:12:00.692 12029 12157 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:12:01.113 12029 12157 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:12:01.474 12029 12157 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+11-29 15:12:12.071 12029 12154 I tflite  : Initialized TensorFlow Lite runtime.
+11-29 15:12:12.072 12029 12154 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.

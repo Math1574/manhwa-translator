@@ -1,0 +1,30 @@
+I/AndroidRuntime(23685): Using default boot image
+I/AndroidRuntime(23685): Leaving lock profiling enabled
+D/AndroidRuntime(23685): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(23685): Shutting down VM
+D/AndroidRuntime(23727): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(23727): Using default boot image
+I/AndroidRuntime(23727): Leaving lock profiling enabled
+D/AndroidRuntime(23727): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(23727): Shutting down VM
+D/AndroidRuntime(23870): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(23870): Using default boot image
+I/AndroidRuntime(23870): Leaving lock profiling enabled
+D/AndroidRuntime(23870): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(23870): Shutting down VM
+D/AndroidRuntime(23924): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(23924): Using default boot image
+I/AndroidRuntime(23924): Leaving lock profiling enabled
+D/AndroidRuntime(23924): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(23924): Shutting down VM
+D/AndroidRuntime(24072): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(24072): Using default boot image
+I/AndroidRuntime(24072): Leaving lock profiling enabled
+D/AndroidRuntime(24072): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(24072): Shutting down VM
+I/ActivityManager(  549): Process com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 (pid 16340) has died: fg  BTOP
+D/AndroidRuntime(24167): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+I/AndroidRuntime(24167): Using default boot image
+I/AndroidRuntime(24167): Leaving lock profiling enabled
+D/AndroidRuntime(24167): Calling main entry com.android.commands.uiautomator.Launcher
+D/AndroidRuntime(24167): Shutting down VM
