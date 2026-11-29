@@ -5,7 +5,14 @@ PKG=app.manhwa.translator
 OUT=/tmp/e2e; mkdir -p $OUT/shots $OUT/reports
 SUITE=${SUITE:-quick}
 EXTRA=()
-say() { echo "[e2e $(date +%H:%M:%S)] $*" | tee -a $OUT/run.log; }
+say() { echo "[e2e $(date +%H:%M:%S)] $*" | tee -a $OUT/run.log; case "$1" in "==="*) hostmem;; esac; }
+# mémoire de la machine de test (qui fait tourner l'émulateur) : relevée au début de chaque section, pour comprendre une éventuelle disparition de l'émulateur
+emurss() { local p; p=$(pgrep -d, -f qemu-system 2>/dev/null); [ -n "$p" ] && ps -o rss= -p "$p" 2>/dev/null | awk '{s+=$1} END {printf "%d", s/1024}'; }
+hostmem() { echo "  [machine] mémoire disponible $(free -m | awk '/^Mem:/ {print $7}') Mo ; émulateur $(emurss) Mo" | tee -a $OUT/run.log; }
+# relevé de fond toutes les 30 s (heure, mémoire disponible, mémoire de l'émulateur), dans reports/hostmem.txt
+( while true; do echo "$(date +%H:%M:%S) $(free -m | awk '/^Mem:/ {print $7}') $(emurss)" >> $OUT/reports/hostmem.txt; sleep 30; done ) >/dev/null 2>&1 &
+HOSTMEM_PID=$!
+trap 'kill $HOSTMEM_PID 2>/dev/null' EXIT
 
 adb wait-for-device
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard 2>/dev/null || true
@@ -156,6 +163,10 @@ emu_alive() {
   sleep 5; [ "$(adb get-state 2>/dev/null)" = device ] && return 0
   say "ÉMULATEUR PERDU : il ne répond plus à adb ; arrêt du scénario (les contrôles suivants ne sont pas joués)"
   adb devices -l 2>&1 | tee -a $OUT/run.log
+  hostmem
+  # arrêté par le système faute de mémoire ? (journal du noyau de la machine de test)
+  sudo -n dmesg -T 2>/dev/null | grep -i -E "out of memory|killed process|oom" | tail -8 | sed 's/^/  [noyau] /' | tee -a $OUT/run.log
+  ps -eo pid,rss,comm --sort=-rss 2>/dev/null | head -6 | sed 's/^/  [processus] /' | tee -a $OUT/run.log
   exit 3
 }
 uidump() { emu_alive; adb shell uiautomator dump /sdcard/ui_$1.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui_$1.xml > "$OUT/reports/ui_$1.xml" 2>/dev/null; }

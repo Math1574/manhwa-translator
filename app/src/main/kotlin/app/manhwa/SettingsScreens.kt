@@ -38,6 +38,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -649,7 +650,7 @@ private fun BackgroundChoice(id: String, label: String, sel: Boolean, h: Float, 
     val shape = Forms.tile
     Column(modifier.selectable(selected = sel, interactionSource = src, indication = null, role = Role.RadioButton) { if (!sel) haptics.tick(); onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.fillMaxWidth().height(66.dp).pressTransform(fx, PressStyle.TILE, motion).clip(shape).drawWithCache {
+            Modifier.fillMaxWidth().height(66.dp).pressTransform(fx, PressStyle.TILE, motion).drawWithCache {
                 val outline = shape.createOutline(size, layoutDirection, this)
                 val fill = when (id) {
                     "noir" -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
@@ -660,7 +661,7 @@ private fun BackgroundChoice(id: String, label: String, sel: Boolean, h: Float, 
                 val rim = Stroke(1.dp.toPx()); val ringStroke = Stroke(2.5.dp.toPx())
                 onDrawBehind {
                     drawOutline(outline, fill)
-                    if (id == "crepuscule") drawRect(moon)
+                    if (id == "crepuscule") drawOutline(outline, moon)
                     drawOutline(outline, Color.White.copy(alpha = 0.16f), style = rim)
                     val k = ring.value.coerceIn(0f, 1f)
                     if (k > 0.01f) drawOutline(outline, cs.primary.copy(alpha = k), style = ringStroke)
@@ -768,7 +769,7 @@ internal fun ignoredScopeLabel(scope: String): String {
 @Composable
 internal fun IgnoredThumb(file: java.io.File) {
     val bmp = remember(file.path, file.lastModified()) { try { BitmapFactory.decodeFile(file.path)?.asImageBitmap() } catch (_: Throwable) { null } }
-    Box(Modifier.size(width = 72.dp, height = 54.dp).clip(Squircle(10.dp)).drawBehind { drawRect(Color.White.copy(alpha = 0.06f)) }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(width = 72.dp, height = 54.dp).clip(RoundedCornerShape(10.dp)).drawBehind { drawRect(Color.White.copy(alpha = 0.06f)) }, contentAlignment = Alignment.Center) {
         if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
 }

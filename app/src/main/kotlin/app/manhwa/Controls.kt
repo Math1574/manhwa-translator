@@ -226,13 +226,13 @@ fun MochiIconButton(
 
 /**
  * Carte de pâte. Touchable ([onClick]) : elle se creuse un peu, penche vers le doigt (et le suit tant qu'il reste posé), prend un reflet là où l'on appuie, puis revient
- * avec un petit rebond. [tint] : lueur de couleur venue du coin haut gauche (la couleur d'une œuvre). [clipContent] : le contenu est découpé à la forme (images au bord).
+ * avec un petit rebond. [tint] : lueur de couleur venue du coin haut gauche (la couleur d'une œuvre).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MochiCard(
     modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, onLongClick: (() -> Unit)? = null, contentPadding: Dp = 16.dp,
-    shape: Shape = Forms.card, level: Pate = if (onClick != null) Pate.RAISED else Pate.FLAT, tint: Color = Color.Unspecified, clipContent: Boolean = false,
+    shape: Shape = Forms.card, level: Pate = if (onClick != null) Pate.RAISED else Pate.FLAT, tint: Color = Color.Unspecified,
     style: PressStyle = PressStyle.CARD, content: @Composable ColumnScope.() -> Unit,
 ) {
     val m = LocalMatter.current
@@ -241,13 +241,13 @@ fun MochiCard(
     if (onClick != null) {
         val src = remember { MutableInteractionSource() }
         val fx = rememberPressFx(src)
-        mod = mod.pressTransform(fx, style, motion).pate(m, shape, level, tint)
-        if (clipContent) mod = mod.clip(shape)
+        // l'ombre reste posée sous la carte ; seule la carte penche (dessinée à plat puis inclinée d'un bloc pendant l'appui, voir pressTransform)
+        if (level == Pate.RAISED) mod = mod.pateShadow(m, shape)
+        mod = mod.pressTransform(fx, style, motion, ownLayer = level != Pate.FLOATING).pate(m, shape, level, tint, shadow = false)
         mod = mod.pressLight(fx, shape, if (style == PressStyle.ROW) 0.09f else 0.11f).followFinger(fx)
             .combinedClickable(interactionSource = src, indication = null, onLongClick = onLongClick, onClick = onClick)
     } else {
         mod = mod.pate(m, shape, level, tint)
-        if (clipContent) mod = mod.clip(shape)
     }
     Column(mod.padding(contentPadding), content = content)
 }

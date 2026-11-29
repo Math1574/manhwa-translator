@@ -2,7 +2,6 @@ package app.manhwa
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -38,9 +38,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
@@ -114,10 +116,16 @@ fun BoxScope.QuickSettings(graph: AppGraph, onClose: () -> Unit) {
                 translationY = drag.value
             }
             .pate(m, shape, Pate.FLOATING)
-            .clip(shape).background(cs.background.copy(alpha = 0.55f))
+            // fond assombri dessiné dans la forme (pas de découpage selon les coins continus : il serait recalculé à chaque image de l'ouverture)
+            .drawWithCache {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                val veil = cs.background.copy(alpha = 0.55f)
+                onDrawBehind { drawOutline(outline, veil) }
+            }
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        Column(Modifier.heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // le contenu qui défile est découpé par un rectangle arrondi (découpage direct par la carte graphique), juste à l'intérieur des coins du panneau
+        Column(Modifier.clip(RoundedCornerShape(26.dp)).heightIn(max = maxHeight).verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // poignée et titre : on tire vers le bas pour fermer (le panneau suit le doigt ; vers le haut il résiste)
             Column(
                 Modifier.fillMaxWidth().draggable(
