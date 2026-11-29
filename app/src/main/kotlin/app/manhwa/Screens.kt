@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -94,18 +95,19 @@ fun ModelsScreen(graph: AppGraph) {
     DisposableEffect(anyDownload) { view.keepScreenOn = anyDownload; onDispose { view.keepScreenOn = false } }
 
     confirm?.let { spec ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Télécharger ${gemmaName(spec)} ?") },
-            text = {
-                Text(
-                    "Le fichier pèse ${gb(spec.sizeBytes)} Go. Utilisez le Wi-Fi et gardez l'application ouverte pendant le téléchargement ; " +
-                        "il peut être repris s'il est interrompu. Une fois téléchargé, la traduction fonctionne sans connexion.",
-                )
+        MochiDialog(
+            onDismissRequest = { confirm = null }, title = "Télécharger ${gemmaName(spec)} ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirm = null } })
+                PrimaryButton("Télécharger", { d.close { llm.download(spec); confirm = null } }, compact = true)
             },
-            confirmButton = { Button(onClick = { llm.download(spec); confirm = null }) { Text("Télécharger") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Annuler") } },
-        )
+        ) {
+            Text(
+                "Le fichier pèse ${gb(spec.sizeBytes)} Go. Utilisez le Wi-Fi et gardez l'application ouverte pendant le téléchargement ; " +
+                    "il peut être repris s'il est interrompu. Une fois téléchargé, la traduction fonctionne sans connexion.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SectionLabel("Gemma 4 · traduction de qualité")
@@ -129,7 +131,7 @@ fun ModelsScreen(graph: AppGraph) {
             "Chaque langue se télécharge une fois (≈ 30 Mo, via les serveurs de Google) ; ensuite tout fonctionne sans connexion. L'anglais est intégré ; le japonais → français passe par l'anglais.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
         )
-        GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+        MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
             Text("Reconnaissance du texte (OCR)", style = MaterialTheme.typography.titleMedium)
             Text("Prête : coréen, chinois, latin et japonais horizontal intégrés. Le japonais vertical est un module à part, ci-dessous.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
@@ -138,7 +140,7 @@ fun ModelsScreen(graph: AppGraph) {
         InpaintPackCard(graph)
         m.languages.forEach { (code, name) ->
             val st = m.status[code] ?: "absent"
-            GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+            MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(name, style = MaterialTheme.typography.titleMedium)
@@ -151,12 +153,12 @@ fun ModelsScreen(graph: AppGraph) {
                             },
                             color = if (st.startsWith("error:")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (st == "downloading") LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                        if (st == "downloading") MochiLoader(Modifier.padding(top = 6.dp))
                     }
                     when (st) {
-                        "ready" -> GhostButton("Supprimer", { m.delete(code) })
+                        "ready" -> SoftButton("Supprimer", { m.delete(code) }, compact = true)
                         "downloading" -> {}
-                        else -> GradientButton("Télécharger", { m.download(code) })
+                        else -> PrimaryButton("Télécharger", { m.download(code) }, compact = true)
                     }
                 }
             }
@@ -173,7 +175,7 @@ private fun GemmaCard(spec: ModelSpec, llm: LlmModelsManager, onAskDownload: () 
     val busy = llm.busy[spec.id] == true
     val pct = llm.progress[spec.id] ?: 0f
     val err = llm.error[spec.id]
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+    MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(gemmaName(spec), style = MaterialTheme.typography.titleMedium)
@@ -190,12 +192,12 @@ private fun GemmaCard(spec: ModelSpec, llm: LlmModelsManager, onAskDownload: () 
                     },
                     color = if (err != null && !busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
-                if (busy) LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                if (busy) MochiProgress(pct, Modifier.fillMaxWidth().padding(top = 8.dp), grow = false)
             }
             when {
-                busy -> GhostButton("Annuler", { llm.cancel(spec) })
-                ready -> GhostButton("Supprimer", { llm.delete(spec) })
-                else -> GradientButton(if (err != null) "Reprendre" else "Télécharger", onAskDownload)
+                busy -> SoftButton("Annuler", { llm.cancel(spec) }, compact = true)
+                ready -> SoftButton("Supprimer", { llm.delete(spec) }, compact = true)
+                else -> PrimaryButton(if (err != null) "Reprendre" else "Télécharger", onAskDownload, compact = true)
             }
         }
     }
@@ -207,15 +209,15 @@ private fun JapanesePackCard(graph: AppGraph) {
     var confirm by remember { mutableStateOf(false) }
     val size = String.format(Locale.FRANCE, "%.0f", pack.totalBytes / 1_048_576.0)
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Télécharger le lecteur de japonais vertical ?") },
-            text = { Text("Le module pèse environ $size Mo. Utilisez le Wi-Fi et gardez l'application ouverte ; le téléchargement reprend s'il est interrompu. Ensuite la lecture reste 100 % locale.") },
-            confirmButton = { Button(onClick = { pack.download(); confirm = false }) { Text("Télécharger") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } },
-        )
+        MochiDialog(
+            onDismissRequest = { confirm = false }, title = "Télécharger le lecteur de japonais vertical ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirm = false } })
+                PrimaryButton("Télécharger", { d.close { pack.download(); confirm = false } }, compact = true)
+            },
+        ) { Text("Le module pèse environ $size Mo. Utilisez le Wi-Fi et gardez l'application ouverte ; le téléchargement reprend s'il est interrompu. Ensuite la lecture reste 100 % locale.", style = MaterialTheme.typography.bodyMedium) }
     }
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+    MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text("Japonais vertical (manga-ocr)", style = MaterialTheme.typography.titleMedium)
@@ -234,13 +236,13 @@ private fun JapanesePackCard(graph: AppGraph) {
                     },
                     color = if (pack.error != null && !pack.busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
-                if (pack.busy) LinearProgressIndicator(progress = { pack.progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                if (pack.busy) MochiProgress(pack.progress, Modifier.fillMaxWidth().padding(top = 8.dp), grow = false)
             }
             when {
                 pack.bundled || !pack.offered -> {}
-                pack.busy -> GhostButton("Annuler", { pack.cancel() })
-                pack.ready -> GhostButton("Supprimer", { try { graph.paddleModels.manga.close() } catch (_: Throwable) {}; pack.delete() })
-                else -> GradientButton(if (pack.error != null) "Reprendre" else "Télécharger", { confirm = true })
+                pack.busy -> SoftButton("Annuler", { pack.cancel() }, compact = true)
+                pack.ready -> SoftButton("Supprimer", { try { graph.paddleModels.manga.close() } catch (_: Throwable) {}; pack.delete() }, compact = true)
+                else -> PrimaryButton(if (pack.error != null) "Reprendre" else "Télécharger", { confirm = true }, compact = true)
             }
         }
     }
@@ -254,15 +256,15 @@ private fun InpaintPackCard(graph: AppGraph) {
     var confirm by remember { mutableStateOf(false) }
     val size = String.format(Locale.FRANCE, "%.0f", pack.totalBytes / 1_048_576.0)
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Télécharger l'effacement par IA ?") },
-            text = { Text("Le module pèse environ $size Mo. Utilisez le Wi-Fi et gardez l'application ouverte ; le téléchargement reprend s'il est interrompu. Ensuite tout reste sur le téléphone.") },
-            confirmButton = { Button(onClick = { pack.download(); confirm = false }) { Text("Télécharger") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } },
-        )
+        MochiDialog(
+            onDismissRequest = { confirm = false }, title = "Télécharger l'effacement par IA ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirm = false } })
+                PrimaryButton("Télécharger", { d.close { pack.download(); confirm = false } }, compact = true)
+            },
+        ) { Text("Le module pèse environ $size Mo. Utilisez le Wi-Fi et gardez l'application ouverte ; le téléchargement reprend s'il est interrompu. Ensuite tout reste sur le téléphone.", style = MaterialTheme.typography.bodyMedium) }
     }
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+    MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text("Dessin sous le texte (LaMa manga)", style = MaterialTheme.typography.titleMedium)
@@ -282,20 +284,18 @@ private fun InpaintPackCard(graph: AppGraph) {
                     },
                     color = if (pack.error != null && !pack.busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                 )
-                if (pack.busy) LinearProgressIndicator(progress = { pack.progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                if (pack.busy) MochiProgress(pack.progress, Modifier.fillMaxWidth().padding(top = 8.dp), grow = false)
             }
             when {
                 !pack.offered -> {}
-                pack.busy -> GhostButton("Annuler", { pack.cancel() })
-                pack.ready -> GhostButton("Supprimer", { graph.lama.close(); pack.delete() })
-                else -> GradientButton(if (pack.error != null) "Reprendre" else "Télécharger", { confirm = true })
+                pack.busy -> SoftButton("Annuler", { pack.cancel() }, compact = true)
+                pack.ready -> SoftButton("Supprimer", { graph.lama.close(); pack.delete() }, compact = true)
+                else -> PrimaryButton(if (pack.error != null) "Reprendre" else "Télécharger", { confirm = true }, compact = true)
             }
         }
         if (pack.ready) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Utiliser l'effacement par IA", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(checked = s.aiErase, onCheckedChange = { v -> store.update { it.copy(aiErase = v) }; if (!v) graph.lama.close() })
-            }
+            Spacer(Modifier.height(10.dp))
+            SwitchRow("Utiliser l'effacement par IA", null, s.aiErase) { v -> store.update { it.copy(aiErase = v) }; if (!v) graph.lama.close() }
         }
     }
 }
@@ -325,7 +325,8 @@ fun GlossaryScreen(graph: AppGraph, fixed: Pair<String, String>? = null) {
     val rows = (if (forSeries) g.seriesTerms.filter { it.series == series }.map { GlossaryRow(it.series, it.source, it.target) } else emptyList()) +
         g.terms.map { GlossaryRow(null, it.source, it.target) }
     // toute la page défile (et pas seulement la liste des termes) : le clavier ouvert ou une longue liste de noms ne cachent plus le bouton « Ajouter »
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val seen = remember { HashSet<Any>() }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item(key = "intro") {
             Text(
                 "Le terme d'origine est remplacé par votre traduction ; un terme d'œuvre ne vaut que pour cette œuvre. " +
@@ -334,41 +335,50 @@ fun GlossaryScreen(graph: AppGraph, fixed: Pair<String, String>? = null) {
             )
         }
         item(key = "scope") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !forSeries, onClick = { scopeSeries = false }, label = { Text("Toutes les œuvres") })
-                FilterChip(selected = forSeries, onClick = { scopeSeries = true }, enabled = series != null, label = { Text(if (seriesName != null) "Cette œuvre : $seriesName" else "Cette œuvre (ouvrez-en une)") })
-            }
+            ChipRow(
+                listOf("Toutes les œuvres", if (seriesName != null) "Cette œuvre : $seriesName" else "Cette œuvre (ouvrez-en une)"),
+                if (forSeries) 1 else 0, { i -> scopeSeries = i == 1 },
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), enabled = { i -> i == 0 || series != null },
+            )
         }
         if (suggestions.isNotEmpty()) item(key = "names") {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Noms qui reviennent souvent", style = MaterialTheme.typography.titleSmall)
-                    Text("Gardés tels quels, ils ne seront plus traduits de travers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    suggestions.forEach { name ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            TextButton(onClick = { g.addForSeries(series!!, name, name); tick++; c.refreshOpenPages() }) { Text("Garder tel quel") }
-                            TextButton(onClick = { graph.names.ignore(name); tick++ }) { Text("Ignorer") }
-                        }
+            MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                Text("Noms qui reviennent souvent", style = MaterialTheme.typography.titleSmall)
+                Text("Gardés tels quels, ils ne seront plus traduits de travers.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                suggestions.forEach { name ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        TextAction("Garder tel quel", { g.addForSeries(series!!, name, name); tick++; c.refreshOpenPages() })
+                        TextAction("Ignorer", { graph.names.ignore(name); tick++ }, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
-        item(key = "src") { OutlinedTextField(src, { src = it }, Modifier.fillMaxWidth(), label = { Text("Terme d'origine (ex. 성진우)") }, singleLine = true) }
-        item(key = "dst") { OutlinedTextField(dst, { dst = it }, Modifier.fillMaxWidth(), label = { Text("Traduction (ex. Sung Jin-Woo)") }, singleLine = true) }
-        item(key = "add") {
-            Button(onClick = { c.addTermsWithPreview(listOf(app.manhwa.core.GlossaryEntry(src.trim(), dst.trim())), if (forSeries) series else null) { src = ""; dst = ""; tick++ } }, enabled = src.isNotBlank() && dst.isNotBlank()) {
-                Text(if (forSeries) "Ajouter à cette œuvre" else "Ajouter pour toutes les œuvres")
+        item(key = "form") {
+            MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LabeledField("Terme d'origine", src, { src = it }, Modifier.fillMaxWidth(), placeholder = "ex. 성진우")
+                    LabeledField("Traduction", dst, { dst = it }, Modifier.fillMaxWidth(), placeholder = "ex. Sung Jin-Woo")
+                    PrimaryButton(
+                        if (forSeries) "Ajouter à cette œuvre" else "Ajouter pour toutes les œuvres",
+                        { c.addTermsWithPreview(listOf(app.manhwa.core.GlossaryEntry(src.trim(), dst.trim())), if (forSeries) series else null) { src = ""; dst = ""; tick++ } },
+                        Modifier.fillMaxWidth(), enabled = src.isNotBlank() && dst.isNotBlank(),
+                    )
+                }
             }
         }
-        item(key = "sep") { HorizontalDivider() }
-        items(rows, key = { (it.series ?: "*") + "|" + it.source }) { e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("${e.source}  →  ${e.target}")
-                    if (e.series != null) Text("Cette œuvre", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        if (rows.isNotEmpty()) item(key = "sep") { SectionLabel("Termes (${rows.size})") }
+        items(rows.withIndex().toList(), key = { (it.value.series ?: "*") + "|" + it.value.source }) { (i, e) ->
+            Entrance((e.series ?: "*") + "|" + e.source, i, seen) {
+                MochiCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${e.source}  →  ${e.target}", style = MaterialTheme.typography.bodyLarge)
+                            if (e.series != null) Text("Cette œuvre", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        TextAction("Retirer", { if (e.series != null) g.removeForSeries(e.series, e.source) else g.remove(e.source) })
+                    }
                 }
-                TextButton(onClick = { if (e.series != null) g.removeForSeries(e.series, e.source) else g.remove(e.source) }) { Text("Retirer") }
             }
         }
     }

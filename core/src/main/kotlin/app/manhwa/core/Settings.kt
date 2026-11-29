@@ -11,6 +11,8 @@ object ThemeChoices {
     val accents = listOf("violet", "indigo", "rose", "emeraude", "ambre")
     val backgrounds = listOf("crepuscule", "nuit", "noir")
     val mascots = listOf("mochi", "gelee")
+    /** Mouvement de l'interface : vivant (ressorts, élasticité, inclinaisons), sobre (fondus courts, sans rebond ni déformation), aucun (rien ne s'anime). */
+    val motions = listOf("vivant", "sobre", "aucun")
 }
 
 data class AppSettings(
@@ -41,10 +43,10 @@ data class AppSettings(
     val readTranslate: Boolean = false,
     /** Masque la barre d'adresse et la barre d'onglets quand on lit en descendant ; elles reviennent en remontant ou d'un appui sur la page. */
     val hideBarsWhileReading: Boolean = true,
-    /** Apparence : couleur d'accent (violet, indigo, rose, emeraude, ambre), fond (crepuscule, nuit, noir) ; animations réduites ; mascotte dans les en-têtes (celle de la barre d'onglets reste toujours). */
+    /** Apparence : couleur d'accent (violet, indigo, rose, emeraude, ambre), fond (crepuscule, nuit, noir) ; mouvement (voir [ThemeChoices.motions]) ; mascotte dans les en-têtes (celle de la barre d'onglets reste toujours). */
     val themeAccent: String = "violet",
     val themeBackground: String = "crepuscule",
-    val reducedMotion: Boolean = false,
+    val motion: String = "vivant",
     val showMascot: Boolean = true,
     /** Forme de la mascotte (barre d'onglets et en-têtes) : mochi ou gelée (les anciennes mascottes retombent sur le mochi). */
     val themeMascot: String = "mochi",
@@ -69,6 +71,8 @@ data class AppSettings(
 ) {
     val adAllowSiteSet: Set<String> get() = adAllowSites.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     val adAllowTargetSet: Set<String> get() = adAllowTargets.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    /** Animations réduites (mouvement sobre ou aucun) : la mascotte se tient calme, la page n'a ni fondus ni glissements. */
+    val reducedMotion: Boolean get() = motion != "vivant"
     /** Ramène les valeurs dans des bornes valides. */
     fun sanitized() = copy(
         textScale = textScale.coerceIn(0.5f, 2.0f),
@@ -82,7 +86,7 @@ data class AppSettings(
         it["autoTranslate"] = autoTranslate.toString(); it["mode"] = mode.name
         it["maxPrefetchPages"] = maxPrefetchPages.toString(); it["cacheMaxMb"] = cacheMaxMb.toString()
         it["schema"] = "2"; it["engine"] = engine.name; it["useGpu"] = useGpu.toString(); it["diagnostic"] = diagnostic.toString(); it["enhancedOcr"] = enhancedOcr.toString(); it["refinePass"] = refinePass.toString(); it["blockAds"] = blockAds.toString(); it["autoReread"] = autoReread.toString(); it["translateSfx"] = translateSfx.toString()
-        it["themeAccent"] = themeAccent; it["themeBackground"] = themeBackground; it["reducedMotion"] = reducedMotion.toString(); it["showMascot"] = showMascot.toString(); it["themeMascot"] = themeMascot; it["adAllowSites"] = adAllowSites; it["adAllowTargets"] = adAllowTargets
+        it["themeAccent"] = themeAccent; it["themeBackground"] = themeBackground; it["motion"] = motion; it["reducedMotion"] = reducedMotion.toString(); it["showMascot"] = showMascot.toString(); it["themeMascot"] = themeMascot; it["adAllowSites"] = adAllowSites; it["adAllowTargets"] = adAllowTargets
         it["readTranslate"] = readTranslate.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString(); it["mascotBounce"] = mascotBounce.toString()
     }.let { p -> java.io.StringWriter().also { w -> p.store(w, null) }.toString() }
 
@@ -112,7 +116,8 @@ data class AppSettings(
                 p.getProperty("hideBarsWhileReading")?.toBooleanStrictOrNull() ?: d.hideBarsWhileReading,
                 p.getProperty("themeAccent")?.takeIf { it in ThemeChoices.accents } ?: d.themeAccent,
                 p.getProperty("themeBackground")?.takeIf { it in ThemeChoices.backgrounds } ?: d.themeBackground,
-                p.getProperty("reducedMotion")?.toBooleanStrictOrNull() ?: d.reducedMotion,
+                // ancien réglage « animations réduites » (oui/non) : repris en mouvement sobre
+                p.getProperty("motion")?.takeIf { it in ThemeChoices.motions } ?: (if (p.getProperty("reducedMotion")?.toBooleanStrictOrNull() == true) "sobre" else d.motion),
                 p.getProperty("showMascot")?.toBooleanStrictOrNull() ?: d.showMascot,
                 p.getProperty("themeMascot")?.takeIf { it in ThemeChoices.mascots } ?: d.themeMascot,
                 p.getProperty("adAllowSites") ?: d.adAllowSites,

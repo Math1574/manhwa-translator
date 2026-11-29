@@ -638,6 +638,40 @@ chk "accueil : « Rétablir les sites retirés » remet la liste" $(okst waitst 
 adb shell input swipe 540 600 540 1900 400; sleep 1; uidump hm7
 if [ "$(hasx hm7 '=Reprendre')" = 1 ]; then tapt hm7 "=Reprendre" 1; else tapt hm7 "=Chapitre suivant" 1; fi; sleep 5; uidump hm8; shot ui 55
 chk "accueil : « Reprendre » ouvre la page et l'accueil se retire" $([ "$(okst waitst home False 15)" = 1 ] && [ "$(hasnot hm8 'Derni[^ ]*re lecture')" = 1 ] && echo 1 || echo 0)
+# --- mouvement de l'interface : la même visite (onglets, fiche d'une œuvre, réglages, défilements) faite deux fois, animations du système coupées (échelle 0, comme
+# dans le reste des tests) puis rétablies (échelle 1) ; Android compte les images dessinées et leur durée (gfxinfo). La seconde visite est filmée (tour-anim.mp4).
+say "=== mouvement de l'interface"
+tour() { # $1 étiquette
+  local t=$1
+  uidump tr1_$t; tapt tr1_$t "=Bibliothèque" 1; sleep 1.5
+  uidump tr2_$t; tapt tr2_$t "=Test Series" 1; sleep 1.8
+  adb shell input swipe 540 1600 540 900 300; sleep 0.8
+  adb shell input keyevent KEYCODE_BACK; sleep 1.5
+  adb shell input swipe 540 1500 540 900 300; sleep 0.6; adb shell input swipe 540 900 540 1500 300; sleep 0.8
+  uidump tr3_$t; tapt tr3_$t "=Trier" 1; sleep 1.2; adb shell input keyevent KEYCODE_BACK; sleep 1
+  uidump tr4_$t; tapt tr4_$t "=Réglages" 1; sleep 1.5
+  uidump tr5_$t; tapt tr5_$t "=Apparence" 1 top; sleep 1.5
+  adb shell input swipe 540 1600 540 900 300; sleep 0.8
+  adb shell input keyevent KEYCODE_BACK; sleep 1.5
+  uidump tr6_$t; tapt tr6_$t "=Traduction" 1 top; sleep 1.5
+  adb shell input keyevent KEYCODE_BACK; sleep 1.5
+  uidump tr7_$t; tapt tr7_$t "=Bibliothèque" 1; sleep 1.5
+  uidump tr8_$t; tapt tr8_$t "=Lecture" 1; sleep 2
+}
+for scale in 0 1; do
+  adb shell settings put global animator_duration_scale $scale; sleep 1.5
+  adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
+  REC=""
+  if [ $scale = 1 ]; then adb shell screenrecord --time-limit 60 --bit-rate 1500000 --size 540x1200 /sdcard/tour.mp4 >/dev/null 2>&1 & REC=$!; sleep 1; fi
+  t0=$(date +%s); tour s$scale; t1=$(date +%s)
+  adb shell dumpsys gfxinfo $PKG > $OUT/reports/gfx_s$scale.txt 2>/dev/null
+  if [ -n "$REC" ]; then adb shell pkill -INT screenrecord >/dev/null 2>&1; sleep 2; wait $REC 2>/dev/null; adb pull /sdcard/tour.mp4 $OUT/shots/tour-anim.mp4 >/dev/null 2>&1; adb shell rm -f /sdcard/tour.mp4; fi
+  say "mouvement (échelle $scale) : visite en $((t1 - t0)) s ; $(grep -E 'Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Slow UI thread|Number Slow issue draw commands' $OUT/reports/gfx_s$scale.txt | head -8 | tr -s ' ' | paste -sd ';')"
+done
+adb shell settings put global animator_duration_scale 0; sleep 1
+chk "mouvement : la visite de l'interface passe par la bibliothèque, une fiche, le menu de tri et les réglages (animations coupées puis rétablies)" $([ "$(has tr2_s0 'Test Series')" = 1 ] && [ "$(has tr6_s1 'Traduction')" = 1 ] && [ "$(has tr3_s1 'Trier')" = 1 ] && grep -q "Total frames rendered" $OUT/reports/gfx_s1.txt && echo 1 || echo 0)
+uidump tr9; shot ui 56
+chk "mouvement : retour à la lecture après la visite (la page est toujours ouverte)" $(okst waitst home False 10)
 # --- éditeur : zoom et déplacement à deux doigts, gomme du pinceau, défaire / refaire. Les gestes à un doigt sont de vrais appuis (adb) ; les gestes à deux doigts sont de vrais événements
 # tactiles envoyés à l'application (adb ne sait pas poser deux doigts). L'état de l'éditeur (vue, traits, historique) est relevé dans files/state.json ---
 say "=== éditeur"
@@ -856,6 +890,12 @@ else
   chk "effacement par IA : le module posé dans l'application reconstruit les textes posés sur un dessin (ONNX Runtime Android, journal)" 0
 fi
 
+# --- traduction avec les animations du système rétablies : même page et mêmes réglages que pc_en_batch_mlkit (durée à comparer) ---
+adb shell settings put global animator_duration_scale 1
+EXTRA=(--es mt_batch true)
+run pc_en_batch_anim_mlkit pc_en.html MLKIT EN FR "fr" 300
+EXTRA=()
+adb shell settings put global animator_duration_scale 0
 fi # fin des scénarios web (absents de la suite lab)
 
 # --- suite complète / lab : Gemma 4 E2B ---

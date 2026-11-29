@@ -12,7 +12,14 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -155,7 +162,15 @@ private fun Root(graph: AppGraph) {
             override val pageKey get() = c.currentUrl.hashCode()
             override val bounce get() = graph.settingsStore.settings.mascotBounce
             override val pokes get() = dock.pokes
+            override val glances get() = dock.glances
+            override val glanceX get() = dock.glanceX
         }
+    }
+    // un onglet choisi : la mascotte (au bout de la barre, à droite) jette un coup d'œil vers lui
+    val glanceReady = remember { booleanArrayOf(false) }
+    LaunchedEffect(tab) {
+        if (glanceReady[0]) dock.glance(when (tab) { 0 -> -0.95f; 1 -> -0.62f; else -> -0.3f })
+        glanceReady[0] = true
     }
     val pageOpen = c.currentUrl.isNotEmpty()
     val mascotDescription = when {
@@ -180,22 +195,35 @@ private fun Root(graph: AppGraph) {
         containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             AnimatedVisibility(visible = !c.fullscreen && !readingFree, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                GlowNavBar(tabs, tab, onReselect = reselect, nest = { MascotNest(dock, lit = if (c.currentUrl.isNotEmpty()) c.translateOn && c.active else c.translateOn) }) { tab = it }
+                MochiNavBar(tabs, tab, onReselect = reselect, nest = { MascotNest(dock, lit = if (c.currentUrl.isNotEmpty()) c.translateOn && c.active else c.translateOn) }) { tab = it }
             }
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             // Le navigateur reste toujours composé pour conserver la page ouverte quand on change d'onglet.
             BrowserScreen(graph, onLibrary = { tab = 1 })
+            // Bibliothèque et Réglages se posent sur la lecture en venant de la droite (là où sont leurs onglets) et repartent vers elle ; de l'un à l'autre,
+            // le contenu glisse dans le sens du trajet de la goutte de sélection, sur un même fond (la page de lecture ne transparaît pas entre les deux)
+            val motion = LocalMotion.current
             AnimatedVisibility(
                 visible = tab != 0,
-                enter = fadeIn(tween(190)) + slideInVertically(tween(260)) { it / 28 },
-                exit = fadeOut(tween(130)),
+                enter = if (motion.none) EnterTransition.None else fadeIn(motion.fade(200)) + slideInHorizontally(motion.enter()) { it / 7 } + scaleIn(motion.enter(), initialScale = motion.startScale(0.985f)),
+                exit = if (motion.none) ExitTransition.None else fadeOut(motion.exit()) + slideOutHorizontally(motion.exit()) { it / 9 },
             ) {
                 AppBackground(Modifier.fillMaxSize()) {
-                    when (shownTab) {
-                        1 -> key(libraryReset) { LibraryScreen(graph) { url, resumeAt -> c.load(url, resumeAt); tab = 0 } }
-                        else -> key(settingsReset) { SettingsRoot(graph) }
+                    AnimatedContent(
+                        targetState = shownTab, label = "onglets",
+                        transitionSpec = {
+                            val dir = if (targetState > initialState) 1 else -1
+                            if (motion.none) EnterTransition.None togetherWith ExitTransition.None
+                            else (fadeIn(motion.fade(200)) + slideInHorizontally(motion.enter()) { w -> dir * w / 6 }) togetherWith
+                                (fadeOut(motion.exit()) + slideOutHorizontally(motion.exit()) { w -> -dir * w / 10 })
+                        },
+                    ) { t ->
+                        when (t) {
+                            1 -> key(libraryReset) { LibraryScreen(graph) { url, resumeAt -> c.load(url, resumeAt); tab = 0 } }
+                            else -> key(settingsReset) { SettingsRoot(graph) }
+                        }
                     }
                 }
             }

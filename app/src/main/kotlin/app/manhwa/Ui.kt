@@ -1,12 +1,7 @@
 package app.manhwa
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.core.Animatable
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,60 +66,7 @@ fun AppBackground(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     }
 }
 
-/** Carte « verre » : voile blanc translucide, liseré lumineux dégradé, et petit rebond quand on la touche. */
-@Composable
-fun GlassCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, contentPadding: Dp = 16.dp, content: @Composable ColumnScope.() -> Unit) {
-    val look = LocalLook.current
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed && !look.reducedMotion) 0.985f else 1f, spring(dampingRatio = 0.6f, stiffness = 520f), label = "cardScale")
-    val veil by animateFloatAsState(if (pressed) 0.15f else 0.085f, tween(140), label = "cardVeil")
-    val shape = RoundedCornerShape(22.dp)
-    var m = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-        .clip(shape)
-        .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = veil), Color.White.copy(alpha = veil * 0.5f))))
-        .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.05f))), shape)
-    if (onClick != null) m = m.clickable(interactionSource = src, indication = null, onClick = onClick)
-    Column(m.padding(contentPadding), content = content)
-}
-
-/** Bouton principal : pastille à dégradé accent, rebond au toucher. */
-@Composable
-fun GradientButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, icon: ImageVector? = null) {
-    val cs = MaterialTheme.colorScheme
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "btnScale")
-    Row(
-        modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
-            .background(if (enabled) Brush.horizontalGradient(listOf(cs.primary, cs.secondary)) else SolidColor(cs.surfaceVariant))
-            .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 13.dp),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) { Icon(icon, null, Modifier.size(20.dp), tint = cs.onPrimary); Spacer(Modifier.width(8.dp)) }
-        Text(text, color = if (enabled) cs.onPrimary else cs.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-/** Bouton secondaire : contour fin, texte d'accent. */
-@Composable
-fun GhostButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val cs = MaterialTheme.colorScheme
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "ghostScale")
-    Row(
-        modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(CircleShape)
-            .background(Color.White.copy(alpha = if (pressed) 0.10f else 0.04f))
-            .border(1.dp, if (enabled) cs.primary.copy(alpha = 0.55f) else cs.outlineVariant, CircleShape)
-            .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-    ) { Text(text, color = if (enabled) cs.primary else cs.onSurfaceVariant, style = MaterialTheme.typography.labelLarge) }
-}
-
-/** En-tête d'écran : grand titre arrondi, sous-titre et mascotte. */
+/** En-tête d'écran : grand titre arrondi, sous-titre et mascotte (qui se laisse toucher). */
 @Composable
 fun ScreenHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -136,27 +78,32 @@ fun ScreenHeader(title: String, subtitle: String? = null, modifier: Modifier = M
     }
 }
 
-/** Titre de section : petit, espacé, dans la couleur d'accent. */
+/** Titre de section : capitales espacées dans la couleur d'accent, suivies d'un trait de lumière. */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text.uppercase(), modifier.padding(start = 4.dp, top = 14.dp, bottom = 2.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-}
+fun SectionLabel(text: String, modifier: Modifier = Modifier) = SectionTitle(text, modifier)
 
 /**
- * Arrivée en douceur d'un élément de liste (fondu et petit glissement, décalés selon la position). Une clé déjà vue n'est pas rejouée quand on fait défiler la liste ;
- * rien n'est animé si les animations sont réduites.
+ * Arrivée d'un élément de liste : il monte de quelques points en se posant (ressort), en fondu, un peu après le précédent. Une clé déjà vue n'est pas rejouée
+ * quand on fait défiler la liste ; rien n'est animé quand le mouvement est sobre ou coupé.
  */
 @Composable
 fun Entrance(key: Any, index: Int, seen: MutableSet<Any>, content: @Composable () -> Unit) {
-    val look = LocalLook.current
-    val skip = remember { look.reducedMotion || key in seen || index > 9 }
+    val motion = LocalMotion.current
+    val skip = remember { !motion.lively || key in seen || index > 9 }
     if (skip) { content(); return }
-    val state = remember { MutableTransitionState(false).apply { targetState = true } }
-    LaunchedEffect(Unit) { seen.add(key) }
-    AnimatedVisibility(
-        visibleState = state,
-        enter = fadeIn(tween(380, delayMillis = 55 * index)) + slideInVertically(tween(380, delayMillis = 55 * index)) { it / 5 },
-    ) { content() }
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        seen.add(key)
+        delay(38L * index)
+        p.animateTo(1f, motion.enter())
+    }
+    Box(Modifier.graphicsLayer {
+        val a = p.value
+        alpha = a.coerceIn(0f, 1f)
+        translationY = (1f - a) * 22.dp.toPx()
+        val s = 0.97f + 0.03f * a
+        scaleX = s; scaleY = s
+    }) { content() }
 }
 
 /** Délai ajouté à la durée d'appui long du système (celle d'avant) pour ouvrir les réglages rapides depuis la mascotte ou l'interrupteur Original | Traduit du plein écran : 0,3 s de plus, pour ne pas les ouvrir sans le vouloir sans casser le rythme. */

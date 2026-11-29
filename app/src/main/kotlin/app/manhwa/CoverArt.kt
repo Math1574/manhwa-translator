@@ -31,6 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -626,17 +632,38 @@ class CoverFetcher(
     }
 }
 
-/** Illustration d'une œuvre ; sans illustration, une pastille aux couleurs de l'œuvre avec son initiale. */
+/**
+ * Illustration d'une œuvre, aux coins continus ; sans illustration, une pâte aux couleurs de l'œuvre avec son initiale. [raised] : posée avec une ombre douce
+ * (couverture tenue en main), sinon à plat. L'image arrive en fondu quand elle vient d'être trouvée.
+ */
 @Composable
-fun CoverTile(graph: AppGraph, key: String, title: String, modifier: Modifier = Modifier) {
+fun CoverTile(graph: AppGraph, key: String, title: String, modifier: Modifier = Modifier, raised: Boolean = false, shared: Boolean = false, light: PressFx? = null) {
     val bmp = graph.covers.get(key)
-    Box(modifier.clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-        if (bmp != null) {
-            Image(bmp, contentDescription = "Illustration de $title", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(seriesColor(key), seriesColor(key + "·")))), contentAlignment = Alignment.Center) {
-                Text(title.trim().take(1).uppercase().ifEmpty { "?" }, style = MaterialTheme.typography.headlineSmall, color = Color.White.copy(alpha = 0.92f))
-            }
+    val m = LocalMatter.current
+    val motion = LocalMotion.current
+    val shape = Forms.cover
+    // l'illustration qui arrive pendant qu'on regarde se pose en fondu (celle qui était déjà là s'affiche tout de suite)
+    val shownAtStart = remember(key) { bmp != null }
+    val fade = remember(key) { androidx.compose.animation.core.Animatable(if (shownAtStart) 1f else 0f) }
+    LaunchedEffect(bmp != null) { if (bmp != null) fade.animateTo(1f, motion.fade(320)) }
+    // couverture partagée (bibliothèque) : elle vole d'une page à l'autre ; le vol englobe tout le dessin, ombre comprise
+    val outer = if (shared) Modifier.sharedCover(key).then(modifier) else modifier
+    // posée : une ombre douce dessinée (une couverture défile avec sa liste : pas d'ombre recalculée à chaque image)
+    val base = if (raised) outer.softShadow(shape, alpha = 0.55f, spread = 8.dp, offsetY = 5.dp) else outer
+    Box(base.clip(shape).then(if (light != null) Modifier.pressLight(light, shape, 0.16f) else Modifier), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(seriesColor(key), seriesColor(key + "·")))), contentAlignment = Alignment.Center) {
+            Text(title.trim().take(1).uppercase().ifEmpty { "?" }, style = MaterialTheme.typography.headlineMedium, color = Color.White.copy(alpha = 0.92f))
         }
+        if (bmp != null) {
+            Image(bmp, contentDescription = "Illustration de $title", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { alpha = fade.value })
+        }
+        // reflet du haut et liseré : la couverture est un objet, pas une image collée
+        Box(Modifier.fillMaxSize().drawWithCache {
+            val light = Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.35f to Color.Transparent, 0.8f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f))
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.05f)))
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+            onDrawBehind { drawRect(light); drawOutline(outline, rim, style = stroke) }
+        })
     }
 }

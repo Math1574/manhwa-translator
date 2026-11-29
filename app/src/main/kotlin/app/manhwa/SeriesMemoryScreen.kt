@@ -51,13 +51,13 @@ fun SeriesMemoryScreen(graph: AppGraph, key: String) {
     val view = remember(key, tick) { try { graph.seriesMemory.stored(key).let { m -> synchronized(m) { m.view(premise, Lexicon.peek()) } } } catch (_: Throwable) { null } }
     fun edit(change: (SeriesMemory) -> Unit) { try { graph.seriesMemory.edit(key, change) } catch (_: Throwable) {}; tick++ }
     if (confirmAll) {
-        AlertDialog(
-            onDismissRequest = { confirmAll = false },
-            title = { Text("Tout oublier sur cette œuvre ?") },
-            text = { Text("Personnages, narrateur, termes et lettres mal lues seront oubliés ; ils se réapprendront au fil des prochains chapitres. Ce que vous avez effacé un par un le reste.") },
-            confirmButton = { Button(onClick = { confirmAll = false; edit { it.clearLearned() } }) { Text("Tout oublier") } },
-            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text("Annuler") } },
-        )
+        MochiDialog(
+            onDismissRequest = { confirmAll = false }, title = "Tout oublier sur cette œuvre ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirmAll = false } })
+                PrimaryButton("Tout oublier", { d.close { confirmAll = false; edit { it.clearLearned() } } }, compact = true)
+            },
+        ) { Text("Personnages, narrateur, termes et lettres mal lues seront oubliés ; ils se réapprendront au fil des prochains chapitres. Ce que vous avez effacé un par un le reste.", style = MaterialTheme.typography.bodyMedium) }
     }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(key = "intro") {
@@ -127,7 +127,7 @@ fun SeriesMemoryScreen(graph: AppGraph, key: String) {
             }
         }
         if (view != null && !view.isEmpty) item(key = "all") {
-            GhostButton("Tout oublier sur cette œuvre", { confirmAll = true }, Modifier.fillMaxWidth().padding(top = 8.dp))
+            SoftButton("Tout oublier sur cette œuvre", { confirmAll = true }, Modifier.fillMaxWidth().padding(top = 8.dp))
         }
     }
 }
@@ -135,14 +135,14 @@ fun SeriesMemoryScreen(graph: AppGraph, key: String) {
 @Composable
 private fun MemoryRow(title: String, detail: String?, badge: String? = null, action: String = "Effacer", onAction: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
+    MochiCard(Modifier.fillMaxWidth(), contentPadding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!detail.isNullOrBlank()) Text(detail, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                if (badge != null) Text(badge, style = MaterialTheme.typography.labelSmall, color = cs.primary)
+                if (badge != null) StatusPill(badge, cs.primary, Modifier.padding(top = 4.dp))
             }
-            TextButton(onClick = onAction) { Text(action) }
+            TextAction(action, onAction)
         }
     }
 }

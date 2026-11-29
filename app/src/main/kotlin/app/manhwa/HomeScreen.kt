@@ -1,12 +1,12 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.manhwa
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,20 +22,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,10 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,6 +62,9 @@ import app.manhwa.core.TargetLang
 
 /** Nombre de tuiles de sites par ligne. */
 private const val SITE_COLUMNS = 4
+
+/** Jauges et entrées déjà jouées sur l'accueil (pendant la session) : revenir à l'accueil ne les rejoue pas. */
+private val homeSeen = HashSet<Any>()
 
 /**
  * Accueil de l'onglet Lecture, affiché tant qu'aucune page n'est ouverte : « Reprendre » en un geste, les œuvres en cours avec leur avancement et les sites que vous lisez.
@@ -80,39 +83,37 @@ fun HomeScreen(graph: AppGraph, onLibrary: () -> Unit) {
     val sites = remember(lib, s.homeSites, s.homeHidden) { HomeView.sites(lib, HomeView.pinned(s), HomeView.hidden(s), series = series) }
     val hiddenCount = remember(s.homeHidden) { HomeView.hidden(s).size }
     val saved = remember(lib.favorites) { lib.favorites.take(12).map { it to PageTitles.simple(it.url, it.title) } }
-    val seen = remember { HashSet<Any>() }
+    val seen = homeSeen
     AppBackground(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
         LazyColumn(
             Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { HomeHeader(s.source, s.target) }
             if (series.isEmpty() && sites.isEmpty() && saved.isEmpty()) {
-                item { Welcome(graph) }
+                item { Entrance("welcome", 0, seen) { Welcome(graph) } }
             } else {
-                if (hero != null) item { Entrance("hero", 0, seen) { ResumeCard(graph, hero, now) } }
-                else if (series.isNotEmpty()) item { AllFinished(onLibrary) }
+                if (hero != null) item { Entrance("hero", 0, seen) { ResumeCard(graph, hero, now, seen) } }
+                else if (series.isNotEmpty()) item { Entrance("done", 0, seen) { AllFinished(onLibrary) } }
                 if (others.isNotEmpty()) {
-                    item { SectionHeader("En cours", "Tout voir", onLibrary) }
+                    item { SectionTitle("En cours") { TextAction("Tout voir", onLibrary) } }
                     item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
                             items(others, key = { it.key }) { e ->
                                 val plan = remember(lib, e) { HomeView.resumePlan(lib, e) }
-                                PosterTile(e, plan) { c.load(plan.url, plan.resumeAt) }
+                                PosterTile(graph, e, plan, seen) { c.load(plan.url, plan.resumeAt) }
                             }
                         }
                     }
                 }
-                item { SectionHeader("Vos sites") }
+                item { SectionTitle("Vos sites") }
                 item { SiteGrid(graph, sites) }
-                if (hiddenCount > 0) item {
-                    TextButton(onClick = { c.restoreSites() }) { Text("Rétablir les sites retirés ($hiddenCount)", style = MaterialTheme.typography.labelLarge) }
-                }
+                if (hiddenCount > 0) item { TextAction("Rétablir les sites retirés ($hiddenCount)", { c.restoreSites() }) }
                 if (saved.isNotEmpty()) {
-                    item { SectionHeader("Favoris") }
+                    item { SectionTitle("Favoris") }
                     item {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            saved.forEach { (f, t) -> AssistChip(onClick = { c.load(f.url) }, label = { Text(t.main, maxLines = 1, overflow = TextOverflow.Ellipsis) }) }
+                            saved.forEach { (f, t) -> MochiChip(t.main, selected = false, onClick = { c.load(f.url) }, leading = Icons.Filled.Favorite) }
                         }
                     }
                 }
@@ -121,16 +122,28 @@ fun HomeScreen(graph: AppGraph, onLibrary: () -> Unit) {
     }
 }
 
-/** Nom de l'application, langues de la traduction en cours et mascotte. */
+/** Nom de l'application, langues de la traduction en cours (dans un petit galet) et mascotte. */
 @Composable
 private fun HomeHeader(source: SourceLang, target: TargetLang) {
+    val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Manhwa Translator", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                (if (source == SourceLang.AUTO) "Langue détectée" else sourceNames.getValue(source)) + " → " + targetNames.getValue(target) + " · sur le téléphone",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Spacer(Modifier.height(5.dp))
+            Row(
+                Modifier.drawBehind {
+                    drawRoundRect(cs.primary.copy(alpha = 0.12f), cornerRadius = CornerRadius(size.height / 2f))
+                    drawRoundRect(cs.primary.copy(alpha = 0.22f), cornerRadius = CornerRadius(size.height / 2f), style = Stroke(1.dp.toPx()))
+                }.padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(AppIcons.Translate, null, Modifier.size(15.dp), tint = cs.primary)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    (if (source == SourceLang.AUTO) "Langue détectée" else sourceNames.getValue(source)) + " → " + targetNames.getValue(target) + " · sur le téléphone",
+                    style = MaterialTheme.typography.labelMedium, color = cs.onSurface.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         MascotPortrait(64.dp)
     }
@@ -140,103 +153,116 @@ private fun HomeHeader(source: SourceLang, target: TargetLang) {
 @Composable
 private fun Welcome(graph: AppGraph) {
     val cs = MaterialTheme.colorScheme
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 20.dp) {
+    val m = LocalMatter.current
+    MochiCard(Modifier.fillMaxWidth(), contentPadding = 20.dp, shape = Forms.hero) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MascotPortrait(104.dp, always = true) }
         Text("Commencez par un site de lecture", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(10.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("1. Entrez l'adresse du site que vous lisez.", style = MaterialTheme.typography.bodyMedium)
-            Text("2. Ouvrez un chapitre, puis touchez la mascotte au bout de la barre du bas pour le traduire (un second appui revient à l'original).", style = MaterialTheme.typography.bodyMedium)
-            Text("3. Avant la première traduction, téléchargez les modèles dans Réglages › Modèles de traduction.", style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                "Entrez l'adresse du site que vous lisez.",
+                "Ouvrez un chapitre, puis touchez la mascotte au bout de la barre du bas pour le traduire (un second appui revient à l'original).",
+                "Avant la première traduction, téléchargez les modèles dans Réglages › Modèles de traduction.",
+            ).forEachIndexed { i, step ->
+                Row(verticalAlignment = Alignment.Top) {
+                    // numéro dans une petite boule de pâte d'accent
+                    Box(Modifier.size(26.dp).accentFill(m, CircleShape, glow = false), contentAlignment = Alignment.Center) {
+                        Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = cs.onPrimary)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(step, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 3.dp))
+                }
+            }
             Text("Vos œuvres, votre avancement et vos sites s'afficheront ici tout seuls.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
-        Spacer(Modifier.height(14.dp))
-        GradientButton("Saisir une adresse", { graph.controller.requestAddress(pin = true) }, Modifier.fillMaxWidth())
+        Spacer(Modifier.height(16.dp))
+        PrimaryButton("Saisir une adresse", { graph.controller.requestAddress(pin = true) }, Modifier.fillMaxWidth())
     }
 }
 
 /** Toutes les œuvres lues sont marquées terminées : rien à reprendre. */
 @Composable
 private fun AllFinished(onLibrary: () -> Unit) {
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 18.dp) {
-        Text("Rien en cours", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
-        Text("Toutes vos œuvres sont marquées terminées. Retrouvez-les, ou rouvrez-en une, dans la bibliothèque.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    MochiCard(Modifier.fillMaxWidth(), contentPadding = 18.dp, shape = Forms.hero) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Rien en cours", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(4.dp))
+                Text("Toutes vos œuvres sont marquées terminées. Retrouvez-les, ou rouvrez-en une, dans la bibliothèque.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            MascotPortrait(72.dp)
+        }
         Spacer(Modifier.height(12.dp))
-        GhostButton("Ouvrir la bibliothèque", onLibrary)
+        SoftButton("Ouvrir la bibliothèque", onLibrary)
     }
 }
 
-/** Titre de section, avec un lien à droite quand [action] est donné. */
+/**
+ * « Reprendre » : la dernière œuvre lue, dans une carte éclairée de sa couleur, avec sa couverture, son avancement (une jauge qui se remplit en arrivant) et un bouton
+ * qui rouvre le chapitre là où la lecture s'était arrêtée (ou ouvre le suivant s'il est lu).
+ */
 @Composable
-private fun SectionHeader(title: String, action: String? = null, onAction: () -> Unit = {}) {
-    val cs = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title.uppercase(), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = cs.primary)
-        if (action != null) Text(action, Modifier.clip(CircleShape).clickable(onClick = onAction).padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge, color = cs.primary)
-    }
-}
-
-/** Couverture d'une œuvre : dégradé à la couleur de l'œuvre et ses initiales (l'application n'enregistre aucune image du chapitre). */
-@Composable
-private fun Poster(e: SeriesEntry, modifier: Modifier) {
-    Box(
-        modifier.clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(seriesColor(e.key), seriesColor(e.key + "·").copy(alpha = 0.7f)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(HomeView.initials(e.title), style = MaterialTheme.typography.headlineMedium, color = Color.White.copy(alpha = 0.92f), fontWeight = FontWeight.Bold)
-    }
-}
-
-/** « Reprendre » : la dernière œuvre lue, son avancement, et un bouton qui rouvre le chapitre là où la lecture s'était arrêtée (ou ouvre le suivant s'il est lu). */
-@Composable
-private fun ResumeCard(graph: AppGraph, e: SeriesEntry, now: Long) {
+private fun ResumeCard(graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableSet<Any>) {
     val c = graph.controller
     val cs = MaterialTheme.colorScheme
     val lib = graph.library.library
     val plan = remember(lib, e) { HomeView.resumePlan(lib, e) }
     val open = { c.load(plan.url, plan.resumeAt) }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.linearGradient(listOf(cs.primaryContainer, cs.secondaryContainer))).clickable(onClick = open).padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Poster(e, Modifier.width(88.dp).height(128.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Dernière lecture", style = MaterialTheme.typography.labelMedium, color = cs.onPrimaryContainer.copy(alpha = 0.75f))
-            Text(e.title, style = MaterialTheme.typography.titleLarge, color = cs.onPrimaryContainer, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(HomeView.caption(e, plan), style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer.copy(alpha = 0.9f))
-            if (!plan.next && e.percent > 0) {
-                LinearProgressIndicator(
-                    progress = { e.percent / 100f }, color = cs.tertiary, trackColor = Color.White.copy(alpha = 0.18f),
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).clip(CircleShape),
+    MochiCard(Modifier.fillMaxWidth(), onClick = open, contentPadding = 16.dp, shape = Forms.hero, tint = seriesColor(e.key)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            CoverTile(graph, e.key, e.title, Modifier.width(92.dp).height(134.dp), raised = true)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Dernière lecture", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                Text(e.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(HomeView.caption(e, plan), style = MaterialTheme.typography.bodyMedium, color = cs.onSurface.copy(alpha = 0.9f))
+                if (!plan.next && e.percent > 0) {
+                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MochiProgress(e.percent / 100f, Modifier.weight(1f), color = cs.tertiary, height = 7.dp, key = "hero:" + e.key + e.percent, seen = seen)
+                        Spacer(Modifier.width(8.dp))
+                        Text("${e.percent} %", style = MaterialTheme.typography.labelMedium, color = cs.tertiary)
+                    }
+                }
+                Text(
+                    listOfNotNull(if (e.doneChapters > 0) "${e.doneChapters} chapitre${if (e.doneChapters > 1) "s" else ""} lu${if (e.doneChapters > 1) "s" else ""}" else null, RelativeTime.fr(now, e.lastVisited)).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(4.dp))
+                PrimaryButton(if (plan.next) "Chapitre suivant" else "Reprendre", open, Modifier.fillMaxWidth(), compact = true)
             }
-            Text(
-                listOfNotNull(if (e.doneChapters > 0) "${e.doneChapters} chapitre${if (e.doneChapters > 1) "s" else ""} lu${if (e.doneChapters > 1) "s" else ""}" else null, RelativeTime.fr(now, e.lastVisited)).joinToString(" · "),
-                style = MaterialTheme.typography.bodySmall, color = cs.onPrimaryContainer.copy(alpha = 0.7f),
-            )
-            Spacer(Modifier.height(4.dp))
-            GradientButton(if (plan.next) "Chapitre suivant" else "Reprendre", open, Modifier.fillMaxWidth())
         }
     }
 }
 
-/** Une œuvre en cours : sa couverture, une barre d'avancement dans le chapitre (ou « Suivant » quand il est lu), son titre et où elle en est. */
+/**
+ * Une œuvre en cours : sa couverture (qu'on peut pencher sous le doigt, avec un reflet), une jauge dans le bas de la couverture (ou l'étiquette « Suivant » quand
+ * le chapitre est lu), son titre et où elle en est.
+ */
 @Composable
-private fun PosterTile(e: SeriesEntry, plan: ResumePlan, onOpen: () -> Unit) {
+private fun PosterTile(graph: AppGraph, e: SeriesEntry, plan: ResumePlan, seen: MutableSet<Any>, onOpen: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Column(Modifier.width(136.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().height(160.dp)) {
-            Poster(e, Modifier.fillMaxSize())
+    val m = LocalMatter.current
+    val motion = LocalMotion.current
+    val src = remember { MutableInteractionSource() }
+    val fx = rememberPressFx(src)
+    Column(
+        Modifier.width(132.dp).followFinger(fx).combinedClickable(interactionSource = src, indication = null, role = Role.Button, onClick = onOpen),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(178.dp).pressTransform(fx, PressStyle.COVER, motion)) {
+            CoverTile(graph, e.key, e.title, Modifier.fillMaxSize(), raised = true, light = fx)
             if (plan.next) {
                 Text(
-                    "Suivant", Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape).background(cs.primary).padding(horizontal = 8.dp, vertical = 2.dp),
+                    "Suivant", Modifier.align(Alignment.TopEnd).padding(8.dp).accentFill(m, CircleShape, glow = false).padding(horizontal = 9.dp, vertical = 2.dp),
                     style = MaterialTheme.typography.labelSmall, color = cs.onPrimary,
                 )
             } else if (e.percent > 0) {
-                LinearProgressIndicator(
-                    progress = { e.percent / 100f }, color = cs.tertiary, trackColor = Color.Black.copy(alpha = 0.30f),
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(5.dp),
-                )
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp)
+                        .clip(Forms.cover)
+                        .drawBehind { drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))) },
+                ) {
+                    MochiProgress(e.percent / 100f, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 9.dp, vertical = 9.dp), color = cs.tertiary, height = 5.dp, key = "tile:" + e.key + e.percent, seen = seen)
+                }
             }
         }
         Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -260,57 +286,74 @@ private fun SiteGrid(graph: AppGraph, sites: List<SiteTile>) {
     }
 }
 
-/** Pastille d'un site : son icône quand le navigateur l'a reçue, sinon sa première lettre sur un fond à sa couleur. */
+/** Pastille d'un site : son icône posée sur une pâte claire quand le navigateur l'a reçue, sinon sa première lettre sur une pâte à sa couleur. */
 @Composable
-private fun SiteIcon(graph: AppGraph, site: SiteTile, size: Dp) {
+private fun SiteIcon(graph: AppGraph, site: SiteTile, size: Dp, modifier: Modifier = Modifier) {
     val icon = remember(site.key) { graph.favicons.get(site.key) }
-    val shape = RoundedCornerShape(size * 0.3f)
-    val fill = if (icon != null) Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.09f)))
-    else Brush.linearGradient(listOf(seriesColor(site.key), seriesColor(site.key + "·").copy(alpha = 0.75f)))
-    Box(Modifier.size(size).clip(shape).background(fill), contentAlignment = Alignment.Center) {
-        if (icon != null) Image(icon, null, Modifier.size(size * 0.58f))
+    val m = LocalMatter.current
+    val shape = Squircle(size * 0.32f)
+    val tile = if (icon != null) Modifier.pate(m, shape, Pate.RAISED) else Modifier.accentFill(m, shape, top = seriesColor(site.key), bottom = seriesColor(site.key + "·").copy(alpha = 0.85f), glow = false)
+    Box(modifier.size(size).then(tile), contentAlignment = Alignment.Center) {
+        if (icon != null) Image(icon, null, Modifier.size(size * 0.56f))
         else Text(site.name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge, color = Color.White.copy(alpha = 0.95f))
     }
 }
 
-/** Tuile d'un site : un appui l'ouvre, un appui long propose de le retirer de l'accueil. */
-@OptIn(ExperimentalFoundationApi::class)
+/** Tuile d'un site : un appui l'ouvre (l'icône s'écrase et rebondit), un appui long déplie un petit menu pour la retirer de l'accueil. */
 @Composable
 private fun SiteCell(graph: AppGraph, site: SiteTile) {
     val c = graph.controller
     val cs = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
+    val haptics = rememberHaptics()
     var menu by remember { mutableStateOf(false) }
+    val src = remember { MutableInteractionSource() }
+    val fx = rememberPressFx(src)
     Box {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).combinedClickable(onClick = { c.load(site.url) }, onLongClick = { menu = true }, onLongClickLabel = "Retirer de l'accueil").padding(vertical = 8.dp),
+            Modifier.fillMaxWidth()
+                .combinedClickable(interactionSource = src, indication = null, onClick = { c.load(site.url) }, onLongClick = { haptics.long(); menu = true }, onLongClickLabel = "Retirer de l'accueil")
+                .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            SiteIcon(graph, site, 52.dp)
-            Text(site.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            SiteIcon(graph, site, 54.dp, Modifier.pressTransform(fx, PressStyle.TILE, motion))
+            Text(site.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (site.works > 0) "${site.works} œuvre${if (site.works > 1) "s" else ""}" else if (site.pinned) "Épinglé" else "Favori",
                 style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1,
             )
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Ouvrir") }, onClick = { menu = false; c.load(site.url) })
-            DropdownMenuItem(text = { Text("Retirer de l'accueil") }, onClick = { menu = false; c.hideSite(site.key) })
+        MochiMenu(expanded = menu, onDismissRequest = { menu = false }, alignEnd = false) {
+            MochiMenuItem("Ouvrir", { menu = false; c.load(site.url) })
+            MochiMenuItem("Retirer de l'accueil", { menu = false; c.hideSite(site.key) }, destructive = true)
         }
     }
 }
 
-/** Dernière tuile : ouvre la barre d'adresse ; le site saisi est aussi épinglé à l'accueil. */
+/** Dernière tuile : un creux dans la pâte, avec un « + » qui tourne sous le doigt ; ouvre la barre d'adresse et le site saisi est épinglé. */
 @Composable
 private fun AddSiteCell(graph: AppGraph) {
     val cs = MaterialTheme.colorScheme
+    val m = LocalMatter.current
+    val motion = LocalMotion.current
+    val src = remember { MutableInteractionSource() }
+    val fx = rememberPressFx(src)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { graph.controller.requestAddress(pin = true) }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().combinedClickable(interactionSource = src, indication = null, role = Role.Button) { graph.controller.requestAddress(pin = true) }.padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).border(1.5.dp, cs.primary.copy(alpha = 0.6f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Add, "Ajouter un site", tint = cs.primary)
+        val shape = Squircle(54.dp * 0.32f)
+        Box(
+            Modifier.size(54.dp).pressTransform(fx, PressStyle.TILE, motion).well(m, shape, cs.primary.copy(alpha = 0.45f))
+                .drawWithCache {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    onDrawBehind { val p = fx.amount.value; if (p > 0.01f) drawOutline(outline, cs.primary.copy(alpha = 0.16f * p.coerceIn(0f, 1f))) }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Add, "Ajouter un site", tint = cs.primary, modifier = Modifier.graphicsLayer { rotationZ = 90f * fx.amount.value })
         }
-        Text("Ajouter", style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        Text("Ajouter", style = MaterialTheme.typography.labelLarge, maxLines = 1)
         Text("un site", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1)
     }
 }
