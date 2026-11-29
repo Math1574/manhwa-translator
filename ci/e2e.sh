@@ -230,6 +230,7 @@ chk "annulation : les corrections de test sont retirées" $(okst waitst edits 0 
 appcmd window 3000; appcmd peek; uidump pk6; tapt pk6 "Supprimer cette traduction" 1; sleep 6; uidump pk7; shot ui 16
 chk "suppression : le bandeau se referme seul au bout de 3 s" $(hasnot pk7 'Traduction supprim')
 chk "suppression : sans annulation, la suppression est définitive" $([ "$(okst waitst hidden 1 25)" = 1 ] && [ "$(stv undo)" = False ] && echo 1 || echo 0)
+say "suppression définitive : blocs masqués $(stv hidden), bandeau d'annulation $(stv undo) « $(stv banner) », corrections $(stv edits), retard du fil principal $(stv mainLag) ms"     # contrôle parfois en échec : valeurs relevées pour comprendre
 appcmd clearedits; waitst hidden 0 25 >/dev/null
 # ignorer un texte ou une image : l'appui long est rejoué par une commande, puis vrais appuis sur « Ignorer ce texte… », sur le choix de la fenêtre, sur « Annuler » et « Rétablir »
 waitge() { local i; for i in $(seq 1 ${3:-15}); do appstate; [ "$(stv $1)" -ge "$2" ] 2>/dev/null && return 0; done; return 1; }
@@ -419,31 +420,37 @@ else
   chk "réglages rapides : l'appui long ne bascule pas la traduction (même état du bouton avant et après)" 0
   chk "réglages rapides : le retour referme le panneau, la page reste affichée" 0
 fi
-# mascotte : un glissement rapide la lance (capture en plein vol) sans jamais basculer la traduction ; elle revient ensuite d'elle-même dans son nid de la barre d'onglets
+# mascotte : on la saisit et on la promène du doigt (elle suit, s'éloigne de son nid), sans que ce geste compte jamais comme un appui ni bascule la traduction ;
+# lâchée, elle revient d'elle-même dans son nid. Puis un lancer rapide, seulement relevé : « input swipe » attend que l'appli ait traité chaque mouvement,
+# et l'émulateur (dessin sans carte graphique) les livre en un ou deux lots espacés, si bien que la vitesse au lâcher y est souvent lue comme nulle ; sur un
+# vrai écran, les mouvements sont datés par l'écran lui-même (la physique du lancer est vérifiée par ailleurs, en simulation)
 sleep 1; uidump mz0; mz_on=$(has mz0 'Traduction activ')
 mz_xy=$(python3 ci/ui_tap.py "$OUT/reports/ui_mz0.xml" "Traduction activ" 1 || python3 ci/ui_tap.py "$OUT/reports/ui_mz0.xml" "Traduire" 1)
 if [ -n "$mz_xy" ]; then
   set -- $mz_xy; mzx=$1; mzy=$2
-  # l'appli doit être au repos (page traduite, fil principal libre) : « input swipe » attend que l'appli ait traité chaque mouvement, et une appli occupée
-  # n'en recevrait que deux ou trois, trop espacés (le geste semblerait arrêté avant le lâcher, vitesse nulle) ; un vrai doigt, lui, est daté par l'écran
   for k in $(seq 1 30); do appstate; mzp=$(stv prog); [ -n "$mzp" ] && [ "${mzp%/*}" = "${mzp#*/}" ] && [ "$(stv mainLag)" -lt 100 ] 2>/dev/null && break; sleep 1; done
-  say "mascotte : avant le lancer, avancement $(stv prog), retard du fil principal $(stv mainLag) ms"
-  appstate; mz_thr0=$(stv mzThrows); mz_tap0=$(stv mzTaps)      # relevé de départ (remet aussi à zéro la plus grande distance au nid)
-  dismiss_anr; adb shell input swipe $mzx $mzy $((mzx - 450)) $((mzy - 900)) 110; shot ui 80; sleep 0.6; shot ui 81
+  appstate; mz_drg0=$(stv mzDrags); mz_tap0=$(stv mzTaps)      # relevé de départ (remet aussi à zéro la plus grande distance au nid)
+  dismiss_anr; adb shell input swipe $mzx $mzy $((mzx - 450)) $((mzy - 900)) 900; shot ui 80
   sleep 5; uidump mz1; shot ui 82
   appstate
-  say "mascotte : saisies $(stv mzGrabs), glissements $(stv mzDrags), lancers $(stv mzThrows), appuis $(stv mzTaps), vitesse au lâcher $(stv mzSpeed) px/s ($(stv mzSamples) points, dernier écart $(stv mzGap) ms), plus loin du nid $(stv mzAway) px"
-  chk "mascotte : le glissement la lance (vol libre, partie à plus de 300 px du nid)" $([ "$(stv mzThrows)" -gt "${mz_thr0:-0}" ] 2>/dev/null && [ "$(stv mzAway)" -gt 300 ] 2>/dev/null && echo 1 || echo 0)
+  say "mascotte (glissement lent) : glissements $(stv mzDrags), appuis $(stv mzTaps), plus loin du nid $(stv mzAway) px"
+  chk "mascotte : saisie et glissée du doigt, elle le suit loin de son nid (plus de 300 px)" $([ "$(stv mzDrags)" -gt "${mz_drg0:-0}" ] 2>/dev/null && [ "$(stv mzAway)" -gt 300 ] 2>/dev/null && echo 1 || echo 0)
   chk "mascotte : un glissement ne compte jamais comme un appui" $([ "$(stv mzTaps)" = "$mz_tap0" ] && echo 1 || echo 0)
-  chk "mascotte : un glissement la lance sans basculer la traduction" $([ "$(has mz1 'Traduction activ')" = "$mz_on" ] && echo 1 || echo 0)
+  chk "mascotte : un glissement ne bascule pas la traduction" $([ "$(has mz1 'Traduction activ')" = "$mz_on" ] && echo 1 || echo 0)
   mz_back=$(python3 ci/ui_tap.py "$OUT/reports/ui_mz1.xml" "Traduction activ" 1 || python3 ci/ui_tap.py "$OUT/reports/ui_mz1.xml" "Traduire" 1)
   set -- $mz_back
-  chk "mascotte : revenue dans son nid après un lancer" $([ -n "$mz_back" ] && [ $(( ($1 - mzx) * ($1 - mzx) + ($2 - mzy) * ($2 - mzy) )) -lt 64 ] && echo 1 || echo 0)
+  chk "mascotte : lâchée, elle revient d'elle-même dans son nid" $([ -n "$mz_back" ] && [ $(( ($1 - mzx) * ($1 - mzx) + ($2 - mzy) * ($2 - mzy) )) -lt 64 ] && echo 1 || echo 0)
+  # lancer rapide (relevé seulement)
+  dismiss_anr; adb shell input swipe $mzx $mzy $((mzx - 450)) $((mzy - 900)) 110; shot ui 81; sleep 5
+  appstate
+  say "mascotte (lancer rapide, relevé) : lancers $(stv mzThrows), vitesse au lâcher $(stv mzSpeed) px/s ($(stv mzSamples) points, dernier écart $(stv mzGap) ms), plus loin du nid $(stv mzAway) px, appuis $(stv mzTaps)"
+  chk "mascotte : un lancer rapide ne compte pas non plus comme un appui" $([ "$(stv mzTaps)" = "$mz_tap0" ] && echo 1 || echo 0)
 else
-  chk "mascotte : le glissement la lance (vol libre, partie à plus de 300 px du nid)" 0
+  chk "mascotte : saisie et glissée du doigt, elle le suit loin de son nid (plus de 300 px)" 0
   chk "mascotte : un glissement ne compte jamais comme un appui" 0
-  chk "mascotte : un glissement la lance sans basculer la traduction" 0
-  chk "mascotte : revenue dans son nid après un lancer" 0
+  chk "mascotte : un glissement ne bascule pas la traduction" 0
+  chk "mascotte : lâchée, elle revient d'elle-même dans son nid" 0
+  chk "mascotte : un lancer rapide ne compte pas non plus comme un appui" 0
 fi
 appcmd "synfr off"      # synopsis laissés dans la langue du site : les vérifications qui suivent comparent son texte (la traduction française a ses propres vérifications plus bas)
 tapt nav "=Bibliothèque" 1; sleep 2; uidump lib; shot ui 2
