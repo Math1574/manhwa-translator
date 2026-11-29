@@ -518,8 +518,12 @@ chk "glossaire de l'œuvre : le terme se retire" $(okst waitst terms $gt0 15)
 for k in 1 2 3; do adb shell input keyevent KEYCODE_BACK; sleep 1.5; uidump glb; if [ "$(has glb 'Glossaire de cette')" = 1 ]; then break; fi; done
 chk "glossaire de l'œuvre : le retour ramène à la fiche de l'œuvre" $(has glb 'Glossaire de cette')
 # fiche de l'œuvre : la part déjà traduite de chaque chapitre (chapitre 5 en entier, chapitre 4 aux trois cinquièmes, les autres sans note : rien d'affiché)
+# la longueur du défilement d'un glissement injecté varie d'une exécution à l'autre : si la ligne du chapitre 4 est coupée par le bas de l'écran, un petit
+# glissement de plus ; les notes vues sur l'une ou l'autre vue comptent
 adb shell input swipe 540 1800 540 900 300; sleep 1.2; uidump trp; shot ui 45b
-chk "fiche d'une œuvre : la part traduite de chaque chapitre (100 %, 60 %), rien pour un chapitre sans suivi" $([ "$(has trp 'Traduit à 100 %')" = 1 ] && [ "$(has trp 'Traduit à 60 %')" = 1 ] && [ "$(hasnot trp 'Traduit à 0 %')" = 1 ] && echo 1 || echo 0)
+cp "$OUT/reports/ui_trp.xml" "$OUT/reports/ui_trp2.xml"
+if [ "$(has trp 'Traduit à 60 %')" = 0 ]; then adb shell input swipe 540 1700 540 1400 400; sleep 1.2; uidump trp2; fi
+chk "fiche d'une œuvre : la part traduite de chaque chapitre (100 %, 60 %), rien pour un chapitre sans suivi" $([ "$(has trp 'Traduit à 100 %')$(has trp2 'Traduit à 100 %')" != 00 ] && [ "$(has trp 'Traduit à 60 %')$(has trp2 'Traduit à 60 %')" != 00 ] && [ "$(hasnot trp 'Traduit à 0 %')$(hasnot trp2 'Traduit à 0 %')" = 11 ] && echo 1 || echo 0)
 adb shell input keyevent KEYCODE_BACK; sleep 1.5; uidump lb9; shot ui 45
 chk "bibliothèque : l'œuvre terminée porte sa pastille, les pastilles se recomptent" $([ "$(hasx lb9 '=Terminée')" = 1 ] && [ "$(hasx lb9 '=Terminées (1)')" = 1 ] && [ "$(hasx lb9 '=En cours (3)')" = 1 ] && echo 1 || echo 0)
 tapt lb9 "=Terminées (1)" 1; sleep 1.5; uidump lb10
