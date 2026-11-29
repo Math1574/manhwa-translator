@@ -1,0 +1,47 @@
+name: Classpath
+on:
+  push:
+    branches: [tools-classpath]
+permissions:
+  contents: write
+jobs:
+  cp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.10.2 }
+      - name: Classpath de compilation de l'application
+        run: |
+          cat >> app/build.gradle.kts <<'KTS'
+          tasks.register("dumpCp") {
+              dependsOn("compileDebugKotlin")
+              doLast {
+                  val t = tasks.getByName("compileDebugKotlin") as org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+                  val out = file("/tmp/cp/jars"); out.mkdirs()
+                  var i = 0
+                  t.libraries.files.forEach { f ->
+                      i++
+                      val tag = f.path.split('/').takeLast(4).joinToString("_").replace(Regex("[^A-Za-z0-9._-]"), "_")
+                      if (f.isFile) f.copyTo(File(out, "%03d_%s".format(i, tag)), true)
+                      else if (f.isDirectory) f.copyRecursively(File("/tmp/cp/dirs/%03d_%s".format(i, tag)), true)
+                      println("CP $i $f")
+                  }
+              }
+          }
+          KTS
+          gradle :app:dumpCp --no-daemon 2>&1 | tail -400 | tee /tmp/cp_log.txt
+          cp $ANDROID_HOME/platforms/android-35/android.jar /tmp/cp/android.jar
+          mkdir -p /tmp/cp/gen && cp -r app/build/generated/source/buildConfig /tmp/cp/gen/ || true
+          find app/build -name "R.jar" | head -5 | tee /tmp/cp/rjars.txt
+          for r in $(find app/build -name "R.jar"); do cp "$r" /tmp/cp/R_$(echo $r | md5sum | cut -c1-6).jar; done
+          cp /tmp/cp_log.txt /tmp/cp/
+          du -sh /tmp/cp; ls /tmp/cp/jars | head -200
+      - name: Pousser l'archive
+        run: |
+          cd /tmp && tar czf cp.tgz cp && split -b 80m cp.tgz cp.tgz.part. && ls -la cp.tgz*
+          mkdir -p /tmp/out && cd /tmp/out && git init -q && git checkout -q --orphan tools-cp-out
+          cp /tmp/cp.tgz.part.* . && git add . && git -c user.name=ci -c user.email=ci@example.invalid commit -qm "classpath"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tools-cp-out
