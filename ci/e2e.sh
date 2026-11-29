@@ -149,7 +149,16 @@ say "bloqueur terminé ($(wc -c < $OUT/reports/adtest.json) octets de rapport)"
 # --- interface : plein écran d'un appui, onglets, bouton Original | Traduit, bibliothèque par œuvre, réglages en sections ---
 say "=== interface"
 UI=$OUT/reports/ui.tsv; : > $UI
-uidump() { adb shell uiautomator dump /sdcard/ui_$1.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui_$1.xml > "$OUT/reports/ui_$1.xml" 2>/dev/null; }
+# l'émulateur peut disparaître en cours de route (processus de l'émulateur arrêté sur la machine de test) : sans lui, chaque contrôle restant attendrait ses délais
+# un par un jusqu'à la limite de temps du travail. On le constate une fois (deux essais à 5 s d'écart) et on s'arrête : les résultats déjà réunis sont publiés.
+emu_alive() {
+  [ "$(adb get-state 2>/dev/null)" = device ] && return 0
+  sleep 5; [ "$(adb get-state 2>/dev/null)" = device ] && return 0
+  say "ÉMULATEUR PERDU : il ne répond plus à adb ; arrêt du scénario (les contrôles suivants ne sont pas joués)"
+  adb devices -l 2>&1 | tee -a $OUT/run.log
+  exit 3
+}
+uidump() { emu_alive; adb shell uiautomator dump /sdcard/ui_$1.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui_$1.xml > "$OUT/reports/ui_$1.xml" 2>/dev/null; }
 has() { if grep -qi -- "$2" "$OUT/reports/ui_$1.xml" 2>/dev/null; then echo 1; else echo 0; fi; }
 hasnot() { if grep -qi -- "$2" "$OUT/reports/ui_$1.xml" 2>/dev/null; then echo 0; else echo 1; fi; }
 chk() { printf '%s\t%s\n' "$1" "$2" >> $UI; }

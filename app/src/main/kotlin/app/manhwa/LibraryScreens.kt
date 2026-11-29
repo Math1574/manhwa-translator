@@ -309,18 +309,19 @@ private fun SeriesRow(graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableS
                 CoverTile(graph, e.key, e.title, Modifier.width(60.dp).height(86.dp), raised = true, shared = true)
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                // la pastille « Terminée » suit le titre : la ligne de détails garde toute la largeur et ne se coupe jamais au milieu d'une date
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(e.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (e.finished) StatusPill("Terminée", cs.primary)
-                    Text(
-                        listOfNotNull(
-                            if (e.chapters > 0) "${e.chapters} chapitre${if (e.chapters > 1) "s" else ""}" else null,
-                            if (e.doneChapters > 0) "${e.doneChapters} lu${if (e.doneChapters > 1) "s" else ""}" else null,
-                            RelativeTime.fr(now, e.lastVisited),
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
-                    )
                 }
+                Text(
+                    listOfNotNull(
+                        if (e.chapters > 0) "${e.chapters} chapitre${if (e.chapters > 1) "s" else ""}" else null,
+                        if (e.doneChapters > 0) "${e.doneChapters} lu${if (e.doneChapters > 1) "s" else ""}" else null,
+                        RelativeTime.fr(now, e.lastVisited),
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 if (e.chapters > 0 && e.doneChapters > 0) {
                     MochiProgress((e.doneChapters.toFloat() / e.chapters).coerceIn(0f, 1f), Modifier.fillMaxWidth(0.72f).padding(top = 4.dp), height = 5.dp, key = "row:" + e.key + e.doneChapters, seen = seen)
                 }
