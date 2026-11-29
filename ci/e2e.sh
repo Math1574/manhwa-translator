@@ -424,11 +424,15 @@ sleep 1; uidump mz0; mz_on=$(has mz0 'Traduction activ')
 mz_xy=$(python3 ci/ui_tap.py "$OUT/reports/ui_mz0.xml" "Traduction activ" 1 || python3 ci/ui_tap.py "$OUT/reports/ui_mz0.xml" "Traduire" 1)
 if [ -n "$mz_xy" ]; then
   set -- $mz_xy; mzx=$1; mzy=$2
+  # l'appli doit être au repos (page traduite, fil principal libre) : « input swipe » attend que l'appli ait traité chaque mouvement, et une appli occupée
+  # n'en recevrait que deux ou trois, trop espacés (le geste semblerait arrêté avant le lâcher, vitesse nulle) ; un vrai doigt, lui, est daté par l'écran
+  for k in $(seq 1 30); do appstate; mzp=$(stv prog); [ -n "$mzp" ] && [ "${mzp%/*}" = "${mzp#*/}" ] && [ "$(stv mainLag)" -lt 100 ] 2>/dev/null && break; sleep 1; done
+  say "mascotte : avant le lancer, avancement $(stv prog), retard du fil principal $(stv mainLag) ms"
   appstate; mz_thr0=$(stv mzThrows); mz_tap0=$(stv mzTaps)      # relevé de départ (remet aussi à zéro la plus grande distance au nid)
   dismiss_anr; adb shell input swipe $mzx $mzy $((mzx - 450)) $((mzy - 900)) 110; shot ui 80; sleep 0.6; shot ui 81
   sleep 5; uidump mz1; shot ui 82
   appstate
-  say "mascotte : saisies $(stv mzGrabs), glissements $(stv mzDrags), lancers $(stv mzThrows), appuis $(stv mzTaps), vitesse au lâcher $(stv mzSpeed) px/s, plus loin du nid $(stv mzAway) px"
+  say "mascotte : saisies $(stv mzGrabs), glissements $(stv mzDrags), lancers $(stv mzThrows), appuis $(stv mzTaps), vitesse au lâcher $(stv mzSpeed) px/s ($(stv mzSamples) points, dernier écart $(stv mzGap) ms), plus loin du nid $(stv mzAway) px"
   chk "mascotte : le glissement la lance (vol libre, partie à plus de 300 px du nid)" $([ "$(stv mzThrows)" -gt "${mz_thr0:-0}" ] 2>/dev/null && [ "$(stv mzAway)" -gt 300 ] 2>/dev/null && echo 1 || echo 0)
   chk "mascotte : un glissement ne compte jamais comme un appui" $([ "$(stv mzTaps)" = "$mz_tap0" ] && echo 1 || echo 0)
   chk "mascotte : un glissement la lance sans basculer la traduction" $([ "$(has mz1 'Traduction activ')" = "$mz_on" ] && echo 1 || echo 0)

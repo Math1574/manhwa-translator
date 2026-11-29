@@ -570,14 +570,22 @@ class MascotSim {
     var working = false; private set
     /** Pelote décorative au calme (en-têtes, accueil) : ni respiration, ni duvet, ni balancement, clignements nets, et pas de sommeil ; elle regarde encore autour d'elle. */
     var quiet = false
+    /**
+     * Au repos : quelques secondes de respiration continue après qu'on l'a touchée (ou à son arrivée), puis seulement de temps en temps une grande inspiration
+     * avec un frémissement des touffes ; entre deux, seuls les yeux bougent (clignements, coups d'œil) et l'écran n'a rien à redessiner.
+     */
+    private var lively = LIVELY_S; private var breathWin = 0f; private var breathWait = 2f; private var breathing = true
     /** Lecture en saccades : temps avant le prochain saut d'yeux, et position dans les trois lignes de quatre arrêts. */
     private var readT = 0f; private var readIdx = -1; private var sweeping = false
     /** Secondes avant le prochain changement visible quand rien d'autre ne bouge : clignement, ou saut d'yeux pendant la lecture (pour espacer les images). */
     val nextBlinkIn: Float get() = when {
         blink >= 0f -> if (snapBlink) (1f - blink) * 0.16f else 0f
         sweeping -> min(blinkT, readT)
+        idleStill -> min(blinkT, min(glanceT, breathWait))
         else -> blinkT
     }
+    /** Au repos entre deux inspirations, toute immobile : l'écran attend le prochain clignement, coup d'œil ou inspiration. */
+    val idleStill: Boolean get() = !breathing
     private var snapBlink = false
 
     private fun speed() = hypot(vx, vy)
@@ -590,7 +598,7 @@ class MascotSim {
 
     /** Le doigt se pose sur la pelote ([px], [py] : doigt, coordonnées de la couche). */
     fun grab(px: Float, py: Float) {
-        held = true; dragging = false; free = false
+        held = true; dragging = false; free = false; lively = LIVELY_S
         fingerX = px; fingerY = py; grabDx = px - x; grabDy = py - y
         jellyTarget = -0.10f; jellyAngle = 90f
         mood = MascotMood.SQUINT; moodT = 0.18f
@@ -623,6 +631,7 @@ class MascotSim {
     /** Appui court : écrasement puis petit saut (l'action elle-même est jouée par l'écran). */
     fun tapBounce() {
         if (held) release(0f, 0f, false)
+        lively = LIVELY_S
         jellyV += if (reduced) 1.2f else 3.2f; jellyAngle = 90f
         if (!free && !reduced) vy -= 6.5f * unit
         mood = MascotMood.HAPPY; moodT = 0.55f
@@ -661,6 +670,7 @@ class MascotSim {
         val pw = 12.6f; val pz = if (reduced) 1f else 0.62f
         presenceV += ((pT - presence) * pw * pw - presenceV * 2f * pz * pw) * dt.coerceAtMost(1f / 30f)
         presence = (presence + presenceV * dt.coerceAtMost(1f / 30f)).coerceIn(0f, 1.15f)
+        if (abs(presence - pT) < 0.002f && abs(presenceV) < 0.01f) { presence = pT; presenceV = 0f }
         if (!visible && presence < 0.02f) {
             // cachée : elle attend dans son nid, immobile
             presence = 0f; presenceV = 0f; x = tx; y = ty; vx = 0f; vy = 0f; free = false; away = false; held = false; dragging = false
@@ -694,6 +704,26 @@ class MascotSim {
         }
         if (active && !wasActive) glint = -0.6f   // le reflet passe juste après la descente des lunettes
         wasRunning = running; wasActive = active
+
+        // au repos depuis un moment (ni toucher, ni travail, ni lecture, ni sommeil) : une grande inspiration de temps en temps, avec un frémissement des touffes
+        val restful = !calm && !working && !reduced && !quiet && !asleep && !held && !free && !away
+        if (!restful) breathWin = 0f
+        else if (lively > 0f) {
+            lively -= dt
+            // la respiration continue s'arrête quand le souffle repasse par le repos (pas de saut)
+            if (lively <= 0f && abs(sin(breathPhase)) * breathAmp > 0.06f) lively = 0.001f
+        }
+        else if (breathWin > 0f) breathWin = max(0f, breathWin - dt)
+        else {
+            breathWait -= dt
+            if (breathWait <= 0f) {
+                breathWin = BREATH_S
+                breathWait = 5f + (sin(clock * 1.7f) + 1f) * 2f
+                swingV += if (sin(clock * 5.3f) > 0f) 70f else -70f
+            }
+        }
+        breathing = !restful || lively > 0f || breathWin > 0f
+        val bursts = restful && lively <= 0f
 
         // physique, en petits pas
         var rest = dt
@@ -752,6 +782,9 @@ class MascotSim {
             jellyV += (-(jelly - jellyTarget) * jw * jw - jellyV * 2f * jz * jw) * h
             jelly += jellyV * h
         }
+        // posée : les restes du ressort d'arrivée et de la gelée s'arrondissent au repos
+        if (!held && !free && abs(tx - x) + abs(ty - y) < 0.4f && abs(vx) + abs(vy) < 2f) { x = tx; y = ty; vx = 0f; vy = 0f }
+        if (abs(jelly - jellyTarget) < 0.003f && abs(jellyV) < 0.04f) { jelly = jellyTarget; jellyV = 0f }
         val sp = speed()
 
         // loin du nid, puis arrivée : la pelote s'y tasse un peu (gelée le long de son mouvement) et l'écran donne un petit retour haptique
@@ -769,20 +802,24 @@ class MascotSim {
         val a2 = 2f * atan2(vy, vx)
         val sm = min(1f, dt * 16f)
         stX += (mag * cos(a2) - stX) * sm; stY += (mag * sin(a2) - stY) * sm
+        if (mag == 0f && abs(stX) + abs(stY) < 0.004f) { stX = 0f; stY = 0f }
         val stretch = hypot(stX, stY)
 
         // touffes : elles traînent derrière l'accélération, puis se balancent ; elles s'affaissent quand la pelote dort ou se fait discrète
         if (prevVx.isNaN()) prevVx = vx
         accX += (((vx - prevVx) / dt.coerceAtLeast(1e-3f)) - accX) * min(1f, dt * 12f); prevVx = vx
-        val sway = if (reduced || calm || working || quiet) 0f else sin(clock * 2.3f) * (if (asleep) 5f else 3f)
+        val sway = if (reduced || calm || working || quiet || !breathing) 0f else sin(clock * 2.3f) * (if (asleep) 5f else 3f)
         val swT = (-accX / u * 0.25f).coerceIn(-28f, 28f) + sway
         val sdt = dt.coerceAtMost(1f / 30f)
         val sw = 14f; val sz = if (reduced) 1f else 0.30f
         swingV += ((swT - swing) * sw * sw - swingV * 2f * sz * sw) * sdt
         swing += swingV * sdt
+        // les petits restes d'un mouvement se posent net : une pelote immobile l'est vraiment (rien à redessiner)
+        if (abs(swing - swT) < 0.3f && abs(swingV) < 3f) { swing = swT; swingV = 0f }
         val shownMoodBase = if (moodT > 0f) mood else MascotMood.NEUTRAL
         val droopT = when { asleep -> 16f; calm -> 5f; shownMoodBase == MascotMood.HAPPY || shownMoodBase == MascotMood.WIDE -> -6f; else -> 0f }
         droop += (droopT - droop) * min(1f, dt * 4f)
+        if (abs(droop - droopT) < 0.05f) droop = droopT
 
         // sommeil : rien ne bouge, rien ne se traduit, personne ne touche l'écran depuis un moment
         if (held || free || running || !visible || sp > u) idle = 0f else idle += dt
@@ -838,7 +875,7 @@ class MascotSim {
         if (abs(lookTY - lookY) < 0.004f) lookY = lookTY
 
         // discrète (lecture), au travail ou animations réduites : changements nets, en une image (clignement, ventre qui monte d'un cran) au lieu de petites animations
-        val snap = (calm || working || reduced || quiet) && !held && !free
+        val snap = (calm || working || reduced || quiet || !breathing) && !held && !free
         snapBlink = snap
         // clignements (pas en dormant)
         if (asleep) blink = -1f
@@ -868,16 +905,18 @@ class MascotSim {
         if (abs(lift - liftT) < 0.004f) lift = liftT
 
         // respiration (lente et profonde en dormant ; arrêtée pendant la lecture et pendant le travail, où elle se concentre), duvet qui ondule (plus vite en mouvement)
-        val still = (calm || reduced || quiet || (working && sp <= 0.6f * u && !held)) && shown != MascotMood.DIZZY   // le tournis garde ses spirales qui tournent
-        val bT = if (reduced || calm || working || quiet) 0f else if (asleep) 1.3f else 0.8f
-        breathAmp = if (working && bT == 0f) 0f else breathAmp + (bT - breathAmp) * min(1f, dt * 2f)
+        val still = (calm || reduced || quiet || !breathing || (working && sp <= 0.6f * u && !held)) && shown != MascotMood.DIZZY   // le tournis garde ses spirales qui tournent
+        val bT = if (reduced || calm || working || quiet || bursts) 0f else if (asleep) 1.3f else 0.8f
+        // au travail ou entre deux inspirations isolées : souffle coupé net (il repasse alors par le repos) ; ailleurs il s'installe ou s'éteint en douceur
+        breathAmp = if ((working || bursts) && bT == 0f) 0f else breathAmp + (bT - breathAmp) * min(1f, dt * 2f)
         if (abs(breathAmp - bT) < 0.01f) breathAmp = bT
         breathPhase += dt * (if (asleep) 0.55f else 1f) * TAU / 3.4f
         if (!still) { furPhase += dt * (0.5f + sp / (24f * u)); animClock += dt }
 
         val p = pose
         p.t = animClock
-        p.breath = sin(breathPhase) * breathAmp
+        // inspiration isolée : une seule montée et descente, qui part du repos et y revient
+        p.breath = if (bursts) (if (breathWin > 0f) sin(PI.toFloat() * (1f - breathWin / BREATH_S)) * 0.9f else 0f) else sin(breathPhase) * breathAmp
         p.stretch = stretch; p.stretchAngle = Math.toDegrees(atan2(stY, stX).toDouble()).toFloat() / 2f
         p.jelly = jelly; p.jellyAngle = jellyAngle
         p.swing = swing; p.droop = droop
@@ -913,6 +952,10 @@ class MascotSim {
     companion object {
         /** Secondes sans rien (ni toucher, ni traduction) avant que la pelote s'endorme. */
         const val SLEEP_AFTER = 45f
+        /** Secondes de respiration continue après un toucher de la pelote (ou à son arrivée à l'écran). */
+        const val LIVELY_S = 6f
+        /** Durée d'une inspiration isolée (pelote au repos depuis un moment). */
+        const val BREATH_S = 2.6f
     }
 }
 
@@ -934,9 +977,12 @@ object MascotProbe {
     @Volatile var lastSpeed = 0
     /** Plus grande distance au nid (px) depuis le dernier relevé. */
     @Volatile var maxAway = 0
+    /** Dernier geste : nombre de points donnés au suivi de vitesse, et écart (ms) entre les deux derniers. */
+    @Volatile var samples = 0
+    @Volatile var lastGapMs = 0L
 }
 
-/** Pelotes décoratives : durée (ns) pendant laquelle elles respirent après leur apparition ou un appui, avant de se tenir tranquilles. */
+/** Pelotes décoratives : durée (ns) pendant laquelle elles respirent après un appui, avant de se tenir de nouveau tranquilles. */
 private const val FIGURE_LIVELY_NS = 8_000_000_000L
 
 /**
@@ -1002,7 +1048,7 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
             // pendant la lecture (barre rangée) et pendant une traduction, seulement aux clignements et aux sauts d'yeux
             val pause = when {
                 sim.busy -> 0L
-                sim.calm || red || sim.working -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L)
+                sim.calm || red || sim.working || sim.idleStill -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L)
                 sim.asleep -> alignedPause(now, 120L)
                 else -> alignedPause(now, 80L)
             }
@@ -1056,6 +1102,7 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
                             MascotProbe.grabs++
                             val tracker = VelocityTracker()
                             tracker.addPosition(down.uptimeMillis, start)
+                            var nSamples = 1; var prevT = down.uptimeMillis; var gap = 0L
                             val deadline = down.uptimeMillis + longMs
                             var dragging = false; var longDone = false
                             try {
@@ -1071,9 +1118,9 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
                                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                                     // points intermédiaires d'un lot de mouvements (application occupée) : sans eux, la vitesse d'un lancer rapide serait lue comme nulle
                                     val hs = ch.historical
-                                    for (i in hs.indices) tracker.addPosition(hs[i].uptimeMillis, layerPos(hs[i].position))
+                                    for (i in hs.indices) { tracker.addPosition(hs[i].uptimeMillis, layerPos(hs[i].position)); nSamples++; gap = hs[i].uptimeMillis - prevT; prevT = hs[i].uptimeMillis }
                                     val pos = layerPos(ch.position)
-                                    tracker.addPosition(ch.uptimeMillis, pos)
+                                    tracker.addPosition(ch.uptimeMillis, pos); nSamples++; gap = ch.uptimeMillis - prevT; prevT = ch.uptimeMillis
                                     if (!dragging && !longDone && (pos - start).getDistance() > slop) {
                                         dragging = true
                                         MascotProbe.drags++
@@ -1085,7 +1132,7 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
                                         when {
                                             dragging || catching -> {
                                                 val v = tracker.calculateVelocity(); sim.release(v.x, v.y, true)
-                                                MascotProbe.throws++; MascotProbe.lastSpeed = hypot(v.x, v.y).toInt()
+                                                MascotProbe.throws++; MascotProbe.lastSpeed = hypot(v.x, v.y).toInt(); MascotProbe.samples = nSamples; MascotProbe.lastGapMs = gap
                                             }
                                             longDone -> sim.release(0f, 0f, false)
                                             else -> { MascotProbe.taps++; sim.tapBounce(); view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); tap() }
@@ -1160,9 +1207,9 @@ fun MascotFigure(size: Dp, kind: MascotKind, hue: Float, modifier: Modifier = Mo
     val tick = remember { mutableLongStateOf(0L) }
     val red by rememberUpdatedState(reduced)
     val cx = remember { mutableFloatStateOf(0f) }; val cy = remember { mutableFloatStateOf(0f) }
-    // dernier appui (horloge des images) : la pelote respire quelques secondes après son apparition ou un appui, puis se tient tranquille (clignements, coups d'œil),
-    // pour ne pas faire redessiner l'écran en continu
-    val touchedAt = remember { longArrayOf(0L) }
+    // dernier appui (horloge des images) : la pelote se tient tranquille (clignements, coups d'œil) et ne respire que quelques secondes après un appui,
+    // pour ne pas faire redessiner l'écran en continu (elle est dessinée avec lui)
+    val touchedAt = remember { longArrayOf(Long.MIN_VALUE / 4) }
     LaunchedEffect(sim) {
         var last = 0L
         var lastSig = 0L
