@@ -181,7 +181,7 @@ class Matter(
     val hue: Float,
     /** Cartes, groupes de réglages. */
     val pate: Color,
-    /** Barre d'onglets, panneaux, menus, fenêtres : plus claire en haut, presque opaque. */
+    /** Barre d'onglets, panneaux, menus, fenêtres : plus claire en haut, opaque. */
     val floatTop: Color, val floatBottom: Color,
     /** Reflet du haut et ombre interne du bas. */
     val sheen: Color, val shade: Color,
@@ -206,8 +206,9 @@ fun matterFor(hue: Float, background: String, primary: Color, container: Color):
     return Matter(
         hue = hue,
         pate = when { noir -> Color.hsv(hue, 0.30f, 0.105f); nuit -> Color.hsv(hue, 0.48f, 0.175f, 0.94f); else -> Color.hsv(hue, 0.50f, 0.205f, 0.86f) },
-        floatTop = if (noir) Color.hsv(hue, 0.30f, 0.16f, 0.98f) else Color.hsv(hue, 0.40f, 0.27f, 0.97f),
-        floatBottom = if (noir) Color.hsv(hue, 0.30f, 0.085f, 0.99f) else Color.hsv(hue, 0.48f, 0.165f, 0.98f),
+        // opaque : un menu ou une fenêtre posés sur une liste ne doivent laisser transparaître aucun texte (même 3 % se lisent en fantôme sur un fond sombre)
+        floatTop = if (noir) Color.hsv(hue, 0.30f, 0.16f) else Color.hsv(hue, 0.40f, 0.27f),
+        floatBottom = if (noir) Color.hsv(hue, 0.30f, 0.085f) else Color.hsv(hue, 0.48f, 0.165f),
         sheen = Color.White.copy(alpha = if (noir) 0.06f else 0.085f),
         shade = Color.Black.copy(alpha = 0.17f),
         rimTop = Color.White.copy(alpha = if (noir) 0.16f else 0.20f),
@@ -234,7 +235,7 @@ enum class Pate {
     FLAT,
     /** Carte qu'on touche : comme FLAT, avec une ombre douce. */
     RAISED,
-    /** Ce qui flotte au-dessus du reste (barre d'onglets, panneau, menu, fenêtre) : plus clair, presque opaque, ombre teintée. */
+    /** Ce qui flotte au-dessus du reste (barre d'onglets, panneau, menu, fenêtre) : plus clair, opaque, ombre teintée. */
     FLOATING,
 }
 

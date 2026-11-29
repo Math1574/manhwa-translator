@@ -100,7 +100,7 @@ fun BoxScope.QuickSettings(graph: AppGraph, onClose: () -> Unit) {
             }
             .clickable(interactionSource = scrimSource, indication = null) { close() },
     )
-    // pâte presque opaque (la page de lecture ne transparaît pas) ; le panneau garde ses appuis : ils n'atteignent pas le voile
+    // pâte opaque (la page de lecture ne transparaît pas) ; le panneau garde ses appuis : ils n'atteignent pas le voile
     Box(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp)
             .onPlaced { sheetH = it.size.height.toFloat() }
