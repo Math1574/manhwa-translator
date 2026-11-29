@@ -10,7 +10,7 @@ enum class QualityMode { FAST, ENHANCED }
 object ThemeChoices {
     val accents = listOf("violet", "indigo", "rose", "emeraude", "ambre")
     val backgrounds = listOf("crepuscule", "nuit", "noir")
-    val mascots = listOf("feuille", "chat", "hibou", "dragon", "nuage")
+    val mascots = listOf("mochi", "gelee")
 }
 
 data class AppSettings(
@@ -46,8 +46,8 @@ data class AppSettings(
     val themeBackground: String = "crepuscule",
     val reducedMotion: Boolean = false,
     val showMascot: Boolean = true,
-    /** Variante de la mascotte (barre d'onglets et en-têtes) : esprit-feuille, chat lofi, hibou savant, bébé dragon ou nuage rêveur. */
-    val themeMascot: String = "feuille",
+    /** Forme de la mascotte (barre d'onglets et en-têtes) : mochi ou gelée (les anciennes mascottes retombent sur le mochi). */
+    val themeMascot: String = "mochi",
     /** Sites (domaines enregistrables, séparés par des virgules) sur lesquels le bloqueur est désactivé, et sites vers lesquels une page peut renvoyer sans confirmation. */
     val adAllowSites: String = "",
     val adAllowTargets: String = "",

@@ -558,8 +558,8 @@ chk "réglages : la carte Lecture ouvre ses options (bouton, barres)" $([ "$(has
 adb shell input keyevent KEYCODE_BACK; sleep 1.5; uidump set3
 tapt set3 "=Apparence" 1 top; sleep 2; uidump setap; shot ui 7
 chk "réglages : la carte Apparence propose mascotte, accent et fond" $([ "$(has setap 'Mascotte')" = 1 ] && [ "$(has setap 'Couleur d')" = 1 ] && echo 1 || echo 0)
-tapt setap "=Hibou savant" 1; sleep 1.5; uidump setap2; shot ui 8
-chk "réglages : choisir une autre mascotte met à jour sa présentation" $(has setap2 'Hibou savant : il relit')
+tapt setap "=Gelée" 1; sleep 1.5; uidump setap2; shot ui 8
+chk "réglages : choisir une autre mascotte met à jour sa présentation" $(has setap2 'Gelée : translucide')
 # recherche dans les réglages : un résultat ouvre la page Avancé ; un second mène à un groupe du bas de la page, vers lequel elle doit défiler
 adb shell input keyevent KEYCODE_BACK; sleep 1.5; uidump set4
 tapt set4 "@EditText" 1; sleep 1; adb shell input text gpu; sleep 2; uidump srch; shot ui 9

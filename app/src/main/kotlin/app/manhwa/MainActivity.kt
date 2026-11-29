@@ -141,7 +141,7 @@ private fun Root(graph: AppGraph) {
     val shownTab = if (tab != 0) tab else lastOther
     SideEffect { if (tab != 0) lastOther = tab }
 
-    // Mascotte : nid au bout de la barre d'onglets, pelote dessinée au-dessus de toute l'application (elle flotte quand la barre se range)
+    // Mascotte : nid au bout de la barre d'onglets, mochi dessiné au-dessus de toute l'application (il flotte quand la barre se range)
     val dock = remember { MascotDock() }
     val barVisible = !c.fullscreen && !readingFree
     SideEffect { dock.barShown = barVisible }
@@ -149,10 +149,9 @@ private fun Root(graph: AppGraph) {
         object : MascotFeed {
             override val visible get() = !c.fullscreen && !c.quickOpen && c.editTarget == null
             override val barShown get() = dock.barShown
-            override val translateOn get() = c.translateOn
-            override val active get() = c.active
+            // en couleur : page traduite ; sur l'accueil (aucune page), traduction des chapitres en marche
+            override val active get() = if (c.currentUrl.isNotEmpty()) c.active else c.translateOn
             override val running get() = c.active && c.done + c.failed < c.total
-            override val progress get() = if (c.total > 0) (c.done + c.failed).toFloat() / c.total else 0f
             override val pageKey get() = c.currentUrl.hashCode()
             override val bounce get() = graph.settingsStore.settings.mascotBounce
             override val pokes get() = dock.pokes
@@ -181,7 +180,7 @@ private fun Root(graph: AppGraph) {
         containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
             AnimatedVisibility(visible = !c.fullscreen && !readingFree, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                GlowNavBar(tabs, tab, onReselect = reselect, nest = { MascotNest(dock, lit = c.translateOn && c.active) }) { tab = it }
+                GlowNavBar(tabs, tab, onReselect = reselect, nest = { MascotNest(dock, lit = if (c.currentUrl.isNotEmpty()) c.translateOn && c.active else c.translateOn) }) { tab = it }
             }
         },
     ) { pad ->
