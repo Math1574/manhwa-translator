@@ -1,5 +1,6 @@
 package app.manhwa
 
+import android.graphics.RadialGradient
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -11,6 +12,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,19 +24,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -100,7 +103,12 @@ class Squircle(val radius: Dp, val smoothing: Float = 0.6f) : Shape {
     override fun hashCode() = radius.hashCode() * 31 + smoothing.hashCode()
 }
 
-/** Les formes de l'application, de la plus petite à la plus grande. */
+/**
+ * Les formes de l'application, de la plus petite à la plus grande. Les coins continus servent à DESSINER les surfaces (remplissage, liseré, ombre) ; on ne s'en
+ * sert jamais pour DÉCOUPER un contenu : un découpage selon un chemin quelconque oblige le moteur de dessin à calculer un masque (sur le processeur, puis envoyé
+ * à la carte graphique) à chaque image où la forme bouge ou change d'échelle. Ce qui doit être découpé (une illustration) prend un rectangle arrondi, que la carte
+ * graphique découpe directement : c'est le cas des couvertures.
+ */
 object Forms {
     val chip = Squircle(12.dp)
     val tile = Squircle(16.dp)
@@ -109,7 +117,8 @@ object Forms {
     val hero = Squircle(30.dp)
     val sheet = Squircle(30.dp)
     val bar = Squircle(30.dp)
-    val cover = Squircle(14.dp)
+    /** Couverture d'œuvre : une image découpée, donc un rectangle arrondi (découpage direct, voir plus haut). */
+    val cover: Shape = RoundedCornerShape(13.dp)
 }
 
 // ---------- mouvement ----------
@@ -269,10 +278,10 @@ fun Modifier.softShadow(shape: Shape, color: Color = Color.Black, alpha: Float =
  * œuvre), reflet et ombre interne, liseré. Tout est préparé une fois par taille (dessin mis en cache). Une carte (RAISED) porte une ombre douce dessinée ; ce qui
  * flotte (FLOATING) porte l'ombre teintée du système.
  */
-fun Modifier.pate(matter: Matter, shape: Shape, level: Pate = Pate.FLAT, tint: Color = Color.Unspecified, rim: Boolean = true): Modifier {
+fun Modifier.pate(matter: Matter, shape: Shape, level: Pate = Pate.FLAT, tint: Color = Color.Unspecified, rim: Boolean = true, shadow: Boolean = true): Modifier {
     val base = when (level) {
         Pate.FLAT -> this
-        Pate.RAISED -> this.softShadow(shape, alpha = if (matter.noir) 0.0f else 0.34f)
+        Pate.RAISED -> if (shadow) this.pateShadow(matter, shape) else this
         Pate.FLOATING -> this.shadow(18.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = 0.55f), spotColor = matter.glow.copy(alpha = 0.55f))
     }
     return base.drawWithCache {
@@ -293,6 +302,9 @@ fun Modifier.pate(matter: Matter, shape: Shape, level: Pate = Pate.FLAT, tint: C
         }
     }
 }
+
+/** L'ombre douce d'une carte (RAISED), seule : posée sous une carte qui penche, elle reste sur la table pendant que la carte s'enfonce. */
+fun Modifier.pateShadow(matter: Matter, shape: Shape): Modifier = if (matter.noir) this else this.softShadow(shape, alpha = 0.34f)
 
 /** Remplissage d'accent : couleur d'accent éclairée d'en haut, liseré de lumière (bouton principal, piste allumée). */
 fun Modifier.accentFill(matter: Matter, shape: Shape, top: Color = matter.accentTop, bottom: Color = matter.accentBottom, glow: Boolean = true): Modifier {
@@ -380,10 +392,18 @@ fun Modifier.followFinger(fx: PressFx): Modifier = this.pointerInput(fx) {
     }
 }
 
-/** Applique l'enfoncement par la couche graphique (aucune recomposition, aucune mise en page). */
-fun Modifier.pressTransform(fx: PressFx, style: PressStyle, motion: Motion): Modifier = this.graphicsLayer {
+/**
+ * Applique l'enfoncement par la couche graphique (aucune recomposition, aucune mise en page).
+ *
+ * Inclinaison (cartes, couvertures) : une rotation en perspective empêche la carte graphique de dessiner directement les formes à coins continus ; elle les
+ * ferait calculer sur le processeur à chaque image tant que la carte penche. Pendant l'appui seulement, l'élément est donc dessiné à plat dans une image à part
+ * (une fois), puis c'est cette image qui penche. [ownLayer] : false si l'élément porte lui-même une ombre qui déborde de ses bords (elle serait coupée) ;
+ * les ombres des cartes sont posées en dehors de la partie qui penche (voir MochiCard).
+ */
+fun Modifier.pressTransform(fx: PressFx, style: PressStyle, motion: Motion, ownLayer: Boolean = true): Modifier = this.graphicsLayer {
     val a = fx.amount.value
     if (motion.none) { alpha = if (a > 0.5f) 0.8f else 1f; return@graphicsLayer }
+    compositingStrategy = CompositingStrategy.Auto
     if (a == 0f) return@graphicsLayer
     val calm = !motion.lively
     when (style) {
@@ -406,6 +426,7 @@ fun Modifier.pressTransform(fx: PressFx, style: PressStyle, motion: Motion): Mod
                 rotationY = deg * a * tx
                 rotationX = -deg * a * ty
                 cameraDistance = 14f * density
+                if (ownLayer) compositingStrategy = CompositingStrategy.Offscreen
             }
         }
         PressStyle.ROW -> {}
@@ -414,26 +435,48 @@ fun Modifier.pressTransform(fx: PressFx, style: PressStyle, motion: Motion): Mod
 
 /**
  * Reflet du doigt : une tache de lumière douce là où l'on appuie (cartes, couvertures, lignes), qui suit le doigt, contenue dans la forme [shape]. Dessinée par-dessus
- * le contenu, sans allocation (le dégradé et le contour sont préparés une fois et déplacés). [strength] : opacité au plus fort.
+ * le contenu : c'est la forme elle-même qui est remplie d'un dégradé rond centré sous le doigt (aucun découpage, donc aucun masque à calculer) ; le dégradé est
+ * préparé une fois et seulement déplacé. [strength] : opacité au plus fort.
  */
 fun Modifier.pressLight(fx: PressFx, shape: Shape, strength: Float = 0.12f): Modifier = this.drawWithCache {
     val r = max(size.width, size.height) * 0.75f
-    val brush = Brush.radialGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), center = Offset.Zero, radius = r)
+    val shader = RadialGradient(0f, 0f, r.coerceAtLeast(1f), intArrayOf(0xFFFFFFFF.toInt(), 0x00FFFFFF), null, android.graphics.Shader.TileMode.CLAMP)
+    val brush = ShaderBrush(shader)
+    val at = android.graphics.Matrix()
     val outline = shape.createOutline(size, layoutDirection, this)
-    val clip = Path().apply {
-        when (outline) {
-            is Outline.Generic -> addPath(outline.path)
-            is Outline.Rounded -> addRoundRect(outline.roundRect)
-            is Outline.Rectangle -> addRect(outline.rect)
-        }
-    }
     onDrawWithContent {
         drawContent()
         val a = fx.amount.value
         if (a > 0.01f) {
             val px = if (fx.x.isNaN()) size.width / 2f else fx.x
             val py = if (fx.y.isNaN()) size.height / 2f else fx.y
-            clipPath(clip) { translate(px, py) { drawCircle(brush, radius = r, center = Offset.Zero, alpha = strength * min(1f, a)) } }
+            at.setTranslate(px, py); shader.setLocalMatrix(at)
+            drawOutline(outline, brush, alpha = strength * min(1f, a))
         }
     }
 }
+
+// ---------- mesure de la réactivité (tests) ----------
+
+/**
+ * Temps entre l'appui qui ouvre un écran et le premier dessin de cet écran (relevé par les tests de bout en bout, dans l'état de l'application). Une simple heure
+ * notée à l'appui et lue au dessin : rien d'autre n'est fait, rien n'est alloué.
+ */
+object UiProbe {
+    const val LIBRARY = 1
+    const val SERIES = 2
+    @Volatile private var tapNs = 0L
+    @Volatile private var pending = 0
+    @Volatile var libraryMs = -1L; private set
+    @Volatile var seriesMs = -1L; private set
+    fun tap(what: Int) { tapNs = System.nanoTime(); pending = what }
+    fun drawn(what: Int) {
+        if (pending != what) return
+        pending = 0
+        val ms = (System.nanoTime() - tapNs) / 1_000_000L
+        if (what == LIBRARY) libraryMs = ms else seriesMs = ms
+    }
+}
+
+/** Note le premier dessin de l'écran [what] après l'appui qui l'a ouvert (voir [UiProbe]). */
+fun Modifier.probeDrawn(what: Int): Modifier = this.drawWithContent { drawContent(); UiProbe.drawn(what) }

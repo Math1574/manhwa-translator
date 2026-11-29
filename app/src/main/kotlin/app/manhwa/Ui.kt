@@ -89,19 +89,20 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) = SectionTitle(tex
 @Composable
 fun Entrance(key: Any, index: Int, seen: MutableSet<Any>, content: @Composable () -> Unit) {
     val motion = LocalMotion.current
-    val skip = remember { !motion.lively || key in seen || index > 9 }
+    val skip = remember { !motion.lively || key in seen || index > 7 }
     if (skip) { content(); return }
     val p = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         seen.add(key)
-        delay(38L * index)
+        delay(18L * index)
         p.animateTo(1f, motion.enter())
     }
+    // chaque élément est déjà en partie visible à la première image et le décalage reste bref : la liste se pose en vague sans jamais faire attendre
     Box(Modifier.graphicsLayer {
         val a = p.value
-        alpha = a.coerceIn(0f, 1f)
-        translationY = (1f - a) * 22.dp.toPx()
-        val s = 0.97f + 0.03f * a
+        alpha = (0.4f + 0.6f * a).coerceIn(0f, 1f)
+        translationY = (1f - a) * 14.dp.toPx()
+        val s = 0.98f + 0.02f * a
         scaleX = s; scaleY = s
     }) { content() }
 }

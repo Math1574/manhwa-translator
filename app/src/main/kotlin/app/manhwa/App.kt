@@ -107,6 +107,8 @@ class AppGraph(ctx: Context) {
     val favicons = FaviconStore(File(ctx.filesDir, "favicons"))
     /** Illustrations des œuvres de la bibliothèque (l'image que la page de l'œuvre annonce), et leur recherche en arrière-plan. */
     val covers = CoverStore(File(ctx.filesDir, "covers"))
+    // les illustrations des œuvres lues récemment sont décodées dès le démarrage, en tâche de fond : l'accueil et la bibliothèque les trouvent prêtes
+    init { covers.warm(library.library.series().take(24).map { it.key }) }
     val coverFetcher = CoverFetcher(ctx, covers, { library.library }, { controller.translating }, { settingsStore.settings.coversOnline }, { journal.add(it) })
     /** Synopsis des œuvres traduits en français, une fois par œuvre, en tâche de fond quand aucun chapitre ne se traduit (voir [SynopsisFrench]). */
     val synopsisFrench = SynopsisFrench(covers, { settingsStore.settings.synopsisFr }, { controller.translating || controller.thermalHot }, { text -> translateSynopsis(text) }, { journal.add(it) })

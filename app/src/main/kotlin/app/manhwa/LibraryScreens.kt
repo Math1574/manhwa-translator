@@ -1,16 +1,11 @@
-@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
-
 package app.manhwa
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -47,19 +43,31 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.manhwa.core.BrowsingLibrary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import app.manhwa.core.ChapterNav
 import app.manhwa.core.LibraryView
 import app.manhwa.core.PageTitles
@@ -88,25 +96,71 @@ private data class Route(val kind: Int, val key: String? = null) {
     companion object { const val HOME = 0; const val SERIES = 1; const val GLOSSARY = 2; const val MEMORY = 3; const val HISTORY = 4 }
 }
 
-// ---------- couverture partagée entre la liste et la fiche ----------
+// ---------- couverture qui vole entre la liste et la fiche ----------
 
-/** Scènes de la transition partagée (la couverture vole de la ligne de la liste à l'en-tête de la fiche, et retour). Nulles : pas de vol. */
-private val LocalSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
-private val LocalRouteScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+/**
+ * Vol de la couverture d'une œuvre entre sa ligne dans la liste et l'en-tête de sa fiche (et retour). Une copie de la couverture glisse et grandit par-dessus les deux
+ * pages pendant qu'elles se croisent ; la vraie couverture d'arrivée attend, invisible, d'être rejointe. Rien de plus n'est mesuré (une transition « partagée » de
+ * Compose mesure toute la bibliothèque deux fois, à chaque mise en page) et la copie ne bouge que par sa couche graphique. Positions dans le repère de la bibliothèque.
+ */
+@Stable
+private class CoverFlight {
+    /** œuvre dont la couverture vole (nulle : aucun vol) */
+    var key by mutableStateOf<String?>(null); private set
+    var title = ""; private set
+    var from = Rect.Zero; private set
+    /** arrivée : relevée quand la couverture d'arrivée se place (aller), connue d'avance (retour) */
+    var to by mutableStateOf<Rect?>(null)
+    /** avancement du vol (0 au départ, 1 à l'arrivée) ; remis à 0 dès le lancement, avant même la première image */
+    var p by mutableFloatStateOf(0f)
+    /** repère de la bibliothèque, et couverture de la fiche ouverte (départ du retour) */
+    var root: LayoutCoordinates? = null
+    var header: LayoutCoordinates? = null
+    /** où était la couverture de chaque œuvre ouverte depuis la liste (arrivée du retour) */
+    private val rows = HashMap<String, Rect>()
 
-/** La couverture de l'œuvre [key] est la même d'une page à l'autre : elle passe de l'une à l'autre en volant (position, taille), au lieu de disparaître et réapparaître. */
-@Composable
-internal fun Modifier.sharedCover(key: String): Modifier {
-    val shared = LocalSharedScope.current ?: return this
-    val anim = LocalRouteScope.current ?: return this
-    return with(shared) {
-        this@sharedCover.sharedElement(
-            rememberSharedContentState("cover:$key"), anim,
-            boundsTransform = { _, _ -> spring(0.8f, 340f, Rect.VisibilityThreshold) },
-            clipInOverlayDuringTransition = OverlayClip(Forms.cover),
-        )
+    fun launch(key: String, title: String, from: Rect, to: Rect?) { this.title = title; this.from = from; this.to = to; p = 0f; this.key = key }
+    fun end() { key = null; to = null }
+    fun rowOf(key: String): Rect? = rows[key]
+    fun keepRow(key: String, r: Rect) { rows[key] = r }
+    /** Rectangle de [c] dans le repère de la bibliothèque (nul si l'un des deux n'est plus à l'écran). */
+    fun rectOf(c: LayoutCoordinates?): Rect? {
+        val r = root
+        if (r == null || c == null || !r.isAttached || !c.isAttached) return null
+        val b = r.localBoundingBoxOf(c, clipBounds = false)
+        // hors de la bibliothèque (ligne sortie de l'écran) : pas de vol
+        return if (b.width > 1f && b.height > 1f && b.bottom > 0f && b.top < r.size.height) b else null
     }
 }
+
+/** La copie qui vole, au-dessus des pages ; elle attend sur la ligne que la fiche soit placée, et le vol s'arrête de lui-même s'il ne trouve pas son arrivée. */
+@Composable
+private fun CoverFlightLayer(graph: AppGraph, flight: CoverFlight) {
+    val k = flight.key ?: return
+    val target = flight.to
+    LaunchedEffect(k) { delay(700); if (flight.to == null && flight.key == k) flight.end() }
+    if (target != null) LaunchedEffect(k, target) {
+        animate(0f, 1f, animationSpec = spring(0.82f, 420f)) { v, _ -> flight.p = v }
+        flight.end()
+    }
+    val box = target ?: flight.from
+    if (box.width <= 0f || box.height <= 0f) return
+    val d = LocalDensity.current
+    CoverTile(
+        graph, k, flight.title,
+        Modifier.size(with(d) { box.width.toDp() }, with(d) { box.height.toDp() }).graphicsLayer {
+            val f = flight.from; val to = flight.to
+            if (to == null) { translationX = f.left; translationY = f.top; return@graphicsLayer }
+            val p = flight.p
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = lerp(f.width / to.width, 1f, p); scaleY = lerp(f.height / to.height, 1f, p)
+            translationX = lerp(f.left, to.left, p); translationY = lerp(f.top, to.top, p)
+        },
+        raised = true,
+    )
+}
+
+private val LocalCoverFlight = compositionLocalOf<CoverFlight?> { null }
 
 /**
  * Bibliothèque : œuvres lues (recherche, filtre En cours / Terminées / Favoris, tri), chapitres de chaque œuvre, pages enregistrées et historique. La reprise de lecture est sur l'accueil.
@@ -122,7 +176,22 @@ fun LibraryScreen(graph: AppGraph, onOpen: (url: String, resumeAt: Int) -> Unit)
     var history by remember { mutableStateOf(false) }
     var glossary by remember { mutableStateOf(false) }
     var memory by remember { mutableStateOf(false) }
-    BackHandler(enabled = seriesKey != null || history) { if (history) history = false else if (glossary) glossary = false else if (memory) memory = false else seriesKey = null }
+    val motion = LocalMotion.current
+    val flight = remember { CoverFlight() }
+    // ouvrir une œuvre depuis sa ligne : sa couverture part de la ligne ; refermer la fiche : elle y retourne (si elle venait de la liste)
+    val openSeries: (String, String, Rect?) -> Unit = { k, title, from ->
+        if (motion.lively && from != null) { flight.keepRow(k, from); flight.launch(k, title, from, null) }
+        seriesKey = k
+    }
+    val closeSeries: () -> Unit = {
+        val k = seriesKey
+        val from = flight.rectOf(flight.header)
+        val back = k?.let { flight.rowOf(it) }
+        val title = k?.let { kk -> lib.series().firstOrNull { it.key == kk }?.title }
+        if (motion.lively && k != null && from != null && back != null && title != null) flight.launch(k, title, from, back)
+        seriesKey = null
+    }
+    BackHandler(enabled = seriesKey != null || history) { if (history) history = false else if (glossary) glossary = false else if (memory) memory = false else closeSeries() }
     val key = seriesKey
     val entry = if (key == null) null else lib.series().firstOrNull { it.key == key }
     val exists = key == null || entry != null
@@ -134,38 +203,40 @@ fun LibraryScreen(graph: AppGraph, onOpen: (url: String, resumeAt: Int) -> Unit)
         key != null && exists -> Route(Route.SERIES, key)
         else -> Route(Route.HOME)
     }
-    val motion = LocalMotion.current
-    SharedTransitionLayout {
-        AnimatedContent(
-            targetState = route, label = "bibliothèque",
-            transitionSpec = {
-                if (motion.none) EnterTransition.None togetherWith ExitTransition.None
-                else if (targetState.depth >= initialState.depth) {
-                    // on s'enfonce : la page arrive d'un peu plus près, l'autre recule
-                    (fadeIn(motion.fade(220)) + scaleIn(motion.enter(), initialScale = motion.startScale(0.94f))) togetherWith
-                        (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(1.04f)))
-                } else {
-                    (fadeIn(motion.fade(220)) + scaleIn(motion.enter(), initialScale = motion.startScale(1.04f))) togetherWith
-                        (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(0.94f)))
-                }
-            },
-        ) { r ->
-            CompositionLocalProvider(LocalSharedScope provides (if (motion.lively) this@SharedTransitionLayout else null), LocalRouteScope provides this) {
+    Box(Modifier.fillMaxSize().onPlaced { flight.root = it }) {
+        CompositionLocalProvider(LocalCoverFlight provides flight) {
+            AnimatedContent(
+                targetState = route, label = "bibliothèque",
+                transitionSpec = {
+                    if (motion.none) EnterTransition.None togetherWith ExitTransition.None
+                    // une couverture vole : les pages se croisent en fondu, sans bouger (le mouvement, c'est la couverture)
+                    else if (flight.key != null) fadeIn(motion.fade(160), initialAlpha = 0.3f) togetherWith fadeOut(motion.exit())
+                    else if (targetState.depth >= initialState.depth) {
+                        // on s'enfonce : la page arrive d'un peu plus près, l'autre recule
+                        (fadeIn(motion.fade(160), initialAlpha = 0.3f) + scaleIn(motion.enter(), initialScale = motion.startScale(0.96f))) togetherWith
+                            (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(1.03f)))
+                    } else {
+                        (fadeIn(motion.fade(160), initialAlpha = 0.3f) + scaleIn(motion.enter(), initialScale = motion.startScale(1.03f))) togetherWith
+                            (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(0.96f)))
+                    }
+                },
+            ) { r ->
                 val e = r.key?.let { k -> lib.series().firstOrNull { it.key == k } }
                 when (r.kind) {
                     Route.HISTORY -> HistoryPage(graph, onBack = { history = false }, onOpen = { u -> onOpen(u, 0) })
                     Route.GLOSSARY -> if (e != null) SubPageBody("Glossaire · ${e.title}", onBack = { glossary = false }) { GlossaryScreen(graph, e.key to e.title) }
                     Route.MEMORY -> if (e != null) SubPageBody("Mémoire · ${e.title}", onBack = { memory = false }) { SeriesMemoryScreen(graph, e.key) }
-                    Route.SERIES -> if (r.key != null) SeriesPage(graph, r.key, onBack = { seriesKey = null }, onGlossary = { glossary = true }, onMemory = { memory = true }, onOpen = onOpen)
-                    else -> LibraryHome(graph, ui, listState, onOpenSeries = { seriesKey = it }, onHistory = { history = true }, onOpen = onOpen)
+                    Route.SERIES -> if (r.key != null) SeriesPage(graph, r.key, onBack = closeSeries, onGlossary = { glossary = true }, onMemory = { memory = true }, onOpen = onOpen)
+                    else -> LibraryHome(graph, ui, listState, onOpenSeries = openSeries, onHistory = { history = true }, onOpen = onOpen)
                 }
             }
         }
+        CoverFlightLayer(graph, flight)
     }
 }
 
 @Composable
-private fun LibraryHome(graph: AppGraph, ui: LibraryUi, listState: LazyListState, onOpenSeries: (String) -> Unit, onHistory: () -> Unit, onOpen: (String, Int) -> Unit) {
+private fun LibraryHome(graph: AppGraph, ui: LibraryUi, listState: LazyListState, onOpenSeries: (String, String, Rect?) -> Unit, onHistory: () -> Unit, onOpen: (String, Int) -> Unit) {
     val lib = graph.library.library
     val cs = MaterialTheme.colorScheme
     val now = System.currentTimeMillis()
@@ -180,7 +251,7 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, listState: LazyListState
     val finished = series.count { it.finished }
     // les illustrations qui manquent sont cherchées en arrière-plan, celles de l'écran d'abord ; elles apparaissent une à une
     LaunchedEffect(shown, series) { graph.coverFetcher.request(shown); graph.coverFetcher.request(series) }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().probeDrawn(UiProbe.LIBRARY).padding(horizontal = 18.dp), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             ScreenHeader(
                 "Bibliothèque",
@@ -239,7 +310,7 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, listState: LazyListState
                     )
                 }
             }
-            items(shown.withIndex().toList(), key = { it.value.key }) { (i, e) -> Entrance(e.key, i + 1, ui.seen) { SeriesRow(graph, e, now, ui.seen) { onOpenSeries(e.key) } } }
+            items(shown.withIndex().toList(), key = { it.value.key }) { (i, e) -> Entrance(e.key, i + 1, ui.seen) { SeriesRow(graph, e, now, ui.seen) { from -> onOpenSeries(e.key, e.title, from) } } }
         }
         if (saved.isNotEmpty()) {
             item { SectionLabel("Pages enregistrées") }
@@ -301,12 +372,21 @@ private fun SynopsisCard(original: String, french: String?, translating: Boolean
 
 /** Une œuvre de la liste : couverture (qui volera vers la fiche), titre, statut, avancement en chapitres (jauge) et cœur. */
 @Composable
-private fun SeriesRow(graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableSet<Any>, onClick: () -> Unit) {
+private fun SeriesRow(graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableSet<Any>, onClick: (coverAt: Rect?) -> Unit) {
     val cs = MaterialTheme.colorScheme
-    MochiCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = 0.dp) {
+    val flight = LocalCoverFlight.current
+    // la couverture se souvient seulement d'où elle est placée (aucun calcul à chaque défilement) ; son rectangle n'est calculé qu'à l'appui
+    val coverAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    MochiCard(Modifier.fillMaxWidth(), onClick = { UiProbe.tap(UiProbe.SERIES); onClick(flight?.rectOf(coverAt[0])) }, contentPadding = 0.dp) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp)) {
-                CoverTile(graph, e.key, e.title, Modifier.width(60.dp).height(86.dp), raised = true, shared = true)
+                CoverTile(
+                    graph, e.key, e.title,
+                    Modifier.width(60.dp).height(86.dp).onPlaced { coverAt[0] = it }
+                        // pendant le vol (aller ou retour), c'est la copie qui se montre
+                        .graphicsLayer { alpha = if (flight?.key == e.key) 0f else 1f },
+                    raised = true,
+                )
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // la pastille « Terminée » suit le titre : la ligne de détails garde toute la largeur et ne se coupe jamais au milieu d'une date
@@ -366,7 +446,7 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
     val resume = resumeAt(entry.percent, lastDone)
     val nextUrl = if (lastDone) ChapterNav.next(entry.lastUrl) else null
     val seriesUrl = BrowsingLibrary.seriesUrlOf(entry.lastUrl)
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.fillMaxSize().probeDrawn(UiProbe.SERIES).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 MochiIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onBack)
@@ -385,7 +465,18 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
             // en-tête : une pâte éclairée de la couleur de l'œuvre
             MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp, shape = Forms.hero, tint = seriesColor(key)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    CoverTile(graph, key, entry.title, Modifier.width(108.dp).height(156.dp), raised = true, shared = true)
+                    val flight = LocalCoverFlight.current
+                    CoverTile(
+                        graph, key, entry.title,
+                        Modifier.width(108.dp).height(156.dp)
+                            .onPlaced { c ->
+                                flight?.header = c
+                                // aller : l'arrivée du vol, relevée une fois la fiche placée
+                                if (flight != null && flight.key == key && flight.to == null) flight.to = flight.rectOf(c)
+                            }
+                            .graphicsLayer { alpha = if (flight?.key == key) 0f else 1f },
+                        raised = true,
+                    )
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(entry.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -424,8 +515,12 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
         }
         item {
             // ce que la traduction a retenu de l'œuvre (personnages, narrateur, termes, lettres mal lues) : à voir et à corriger
-            val mem = remember(key) { try { graph.seriesMemory.stored(key).let { m -> synchronized(m) { m.view(null, Lexicon.peek()) } } } catch (_: Throwable) { null } }
-            LinkCard(AppIcons.Book, "Mémoire de cette œuvre", memorySummary(mem), onMemory)
+            // lue en tâche de fond : la première lecture passe par le disque, et une traduction en cours peut tenir la mémoire de l'œuvre un instant ; la fiche
+            // s'ouvre sans attendre, le résumé arrive aussitôt prêt
+            val summary by produceState<String?>(null, key) {
+                value = withContext(Dispatchers.IO) { memorySummary(try { graph.seriesMemory.stored(key).let { m -> synchronized(m) { m.view(null, Lexicon.peek()) } } } catch (_: Throwable) { null }) }
+            }
+            LinkCard(AppIcons.Book, "Mémoire de cette œuvre", summary ?: "Ce que la traduction a retenu de cette œuvre", onMemory)
         }
         item { SectionLabel(if (chapterQuery.isBlank()) "Chapitres (${chapters.size})" else "Chapitres (${shownChapters.size} sur ${chapters.size})") }
         if (chapters.size > 8) item { SearchField(chapterQuery, { chapterQuery = it }, "Chercher un chapitre (numéro ou mot)") }

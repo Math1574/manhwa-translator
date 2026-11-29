@@ -5,7 +5,14 @@ PKG=app.manhwa.translator
 OUT=/tmp/e2e; mkdir -p $OUT/shots $OUT/reports
 SUITE=${SUITE:-quick}
 EXTRA=()
-say() { echo "[e2e $(date +%H:%M:%S)] $*" | tee -a $OUT/run.log; }
+say() { echo "[e2e $(date +%H:%M:%S)] $*" | tee -a $OUT/run.log; case "$1" in "==="*) hostmem;; esac; }
+# mémoire de la machine de test (qui fait tourner l'émulateur) : relevée au début de chaque section, pour comprendre une éventuelle disparition de l'émulateur
+emurss() { local p; p=$(pgrep -d, -f qemu-system 2>/dev/null); [ -n "$p" ] && ps -o rss= -p "$p" 2>/dev/null | awk '{s+=$1} END {printf "%d", s/1024}'; }
+hostmem() { echo "  [machine] mémoire disponible $(free -m | awk '/^Mem:/ {print $7}') Mo ; émulateur $(emurss) Mo" | tee -a $OUT/run.log; }
+# relevé de fond toutes les 30 s (heure, mémoire disponible, mémoire de l'émulateur), dans reports/hostmem.txt
+( while true; do echo "$(date +%H:%M:%S) $(free -m | awk '/^Mem:/ {print $7}') $(emurss)" >> $OUT/reports/hostmem.txt; sleep 30; done ) >/dev/null 2>&1 &
+HOSTMEM_PID=$!
+trap 'kill $HOSTMEM_PID 2>/dev/null' EXIT
 
 adb wait-for-device
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard 2>/dev/null || true
@@ -156,6 +163,13 @@ emu_alive() {
   sleep 5; [ "$(adb get-state 2>/dev/null)" = device ] && return 0
   say "ÉMULATEUR PERDU : il ne répond plus à adb ; arrêt du scénario (les contrôles suivants ne sont pas joués)"
   adb devices -l 2>&1 | tee -a $OUT/run.log
+  hostmem
+  # arrêté par le système faute de mémoire ? (journal du noyau de la machine de test)
+  sudo -n dmesg -T 2>/dev/null | grep -i -E "out of memory|killed process|oom|segfault|qemu|traps:|general protection" | tail -12 | sed 's/^/  [noyau] /' | tee -a $OUT/run.log
+  # rapports de plantage de l'émulateur (le lanceur les range dans /tmp/android-runner)
+  ls -la /tmp/android-runner 2>/dev/null | tail -8 | sed 's/^/  [émulateur] /' | tee -a $OUT/run.log
+  find /tmp /home -xdev -mmin -150 -name "*.dmp" 2>/dev/null | head -5 | sed 's/^/  [minidump] /' | tee -a $OUT/run.log
+  ps -eo pid,rss,comm --sort=-rss 2>/dev/null | head -6 | sed 's/^/  [processus] /' | tee -a $OUT/run.log
   exit 3
 }
 uidump() { emu_alive; adb shell uiautomator dump /sdcard/ui_$1.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui_$1.xml > "$OUT/reports/ui_$1.xml" 2>/dev/null; }
@@ -675,6 +689,7 @@ for scale in 0 1; do
   t0=$(date +%s); tour s$scale; t1=$(date +%s)
   adb shell dumpsys gfxinfo $PKG > $OUT/reports/gfx_s$scale.txt 2>/dev/null
   if [ -n "$REC" ]; then adb shell pkill -INT screenrecord >/dev/null 2>&1; sleep 2; wait $REC 2>/dev/null; adb pull /sdcard/tour.mp4 $OUT/shots/tour-anim.mp4 >/dev/null 2>&1; adb shell rm -f /sdcard/tour.mp4; fi
+  appstate; say "réactivité (échelle $scale) : appui → premier dessin de la bibliothèque $(stv libraryMs) ms, d'une fiche $(stv seriesMs) ms"
   say "mouvement (échelle $scale) : visite en $((t1 - t0)) s ; $(grep -E 'Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Slow UI thread|Number Slow issue draw commands' $OUT/reports/gfx_s$scale.txt | head -8 | tr -s ' ' | paste -sd ';')"
 done
 adb shell settings put global animator_duration_scale 0; sleep 1

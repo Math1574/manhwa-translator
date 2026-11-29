@@ -193,7 +193,7 @@ object TestHooks {
         val mainLag = SystemClock.uptimeMillis() - lagT
         val o = JSONObject().put("t", System.currentTimeMillis()).put("mainLag", mainLag).put("url", c.currentUrl).put("prog", "${c.done}/${c.total}").put("epoch", c.testPageEpoch()).put("gen", c.testGenerating()).put("navGen", c.testNavGen).put("navMaxLag", c.testNavMaxLag).put("rendererLost", c.rendererLost).put("curDone", graph.library.library.progressOf(c.currentUrl)?.done ?: false)
             .put("undo", c.undoBanner != null).put("peek", c.peekTarget != null)
-            .put("works", ids.size).put("blocks", blocks).put("hidden", hidden).put("edits", edits).put("editTr", editTr)
+            .put("works", ids.size).put("libraryMs", UiProbe.libraryMs).put("seriesMs", UiProbe.seriesMs).put("blocks", blocks).put("hidden", hidden).put("edits", edits).put("editTr", editTr)
             .put("ign", graph.ignored.rules.texts.size).put("ignImg", graph.ignored.rules.images.size).put("skipped", c.testSkippedCount()).put("banner", c.undoBanner?.message ?: "").put("eraser", c.eraser)
             .put("peekE", c.peekEmpty != null).put("peekT", c.peekTarget != null).put("discMode", c.discardMode).put("disc", discCounts.first).put("discKnown", discCounts.second)
             // mascotte : gestes reçus et plus grande distance au nid depuis le relevé précédent (remise à zéro ici)

@@ -248,8 +248,9 @@ private fun PosterTile(graph: AppGraph, e: SeriesEntry, plan: ResumePlan, seen: 
         Modifier.width(132.dp).followFinger(fx).combinedClickable(interactionSource = src, indication = null, role = Role.Button, onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(178.dp).pressTransform(fx, PressStyle.COVER, motion)) {
-            CoverTile(graph, e.key, e.title, Modifier.fillMaxSize(), raised = true, light = fx)
+        // l'ombre reste posée ; seule la couverture penche (dessinée à plat puis inclinée d'un bloc pendant l'appui)
+        Box(Modifier.fillMaxWidth().height(178.dp).softShadow(Forms.cover, alpha = 0.55f, spread = 8.dp, offsetY = 5.dp).pressTransform(fx, PressStyle.COVER, motion)) {
+            CoverTile(graph, e.key, e.title, Modifier.fillMaxSize(), light = fx)
             if (plan.next) {
                 Text(
                     "Suivant", Modifier.align(Alignment.TopEnd).padding(8.dp).accentFill(m, CircleShape, glow = false).padding(horizontal = 9.dp, vertical = 2.dp),

@@ -935,10 +935,15 @@ private fun alignedPause(frameNanos: Long, periodMs: Long): Long = periodMs - (f
  * Un appui court : [onTap] (Original | Traduit) ; un glissement la déplace ou la lance et ne déclenche jamais rien ; un appui long (0,3 s de plus que celui du système) :
  * [onLongPress] (vrai s'il a servi). Un appui court sur une mascotte en plein vol la rattrape sans rien déclencher. Seule la mascotte reçoit le toucher : le reste de la couche
  * laisse tout passer à la page. La position est appliquée par la couche graphique (ni recomposition ni nouvelle mise en page à chaque image).
+ * [suspended] : clavier ouvert. La fenêtre de dessin est alors retirée sur-le-champ : insensible au toucher, elle se placerait au-dessus du clavier, et Android
+ * refuse les appuis qui traversent la fenêtre d'une autre application pour l'atteindre (on ne pourrait plus taper).
  */
 @Composable
 @OptIn(ExperimentalComposeUiApi::class)
-fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float, reduced: Boolean, secure: Boolean, description: String, onTap: () -> Unit, onLongPress: () -> Boolean) {
+fun MascotLayer(
+    dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float, reduced: Boolean, secure: Boolean, description: String, suspended: Boolean = false,
+    onTap: () -> Unit, onLongPress: () -> Boolean,
+) {
     val density = LocalDensity.current
     val view = LocalView.current
     val sim = remember { MascotSim() }
@@ -1000,7 +1005,8 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
         if (boxW.intValue != it.size.width) boxW.intValue = it.size.width
         if (boxH.intValue != it.size.height) boxH.intValue = it.size.height
     }) {
-        if (shown && boxW.intValue > 0 && boxH.intValue > 0) {
+        // [suspended] (clavier ouvert) : ni fenêtre de dessin ni boîte de toucher, tout de suite (sans attendre que la mascotte ait fini de s'effacer)
+        if (shown && !suspended && boxW.intValue > 0 && boxH.intValue > 0) {
             // Le dessin vit dans une fenêtre à part, transparente et insensible au toucher, posée sur l'application : quand la mascotte respire, cligne ou lit,
             // seule cette fenêtre (vide hormis la mascotte) est redessinée, jamais la page web ni le reste de l'écran. Recréée si le mode Ninja change (protection des captures).
             key(secure) {
