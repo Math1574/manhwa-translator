@@ -52,38 +52,38 @@ fun TermPreviewHost(graph: AppGraph) {
     val c = graph.controller
     val pv = c.termPreview ?: return
     val cs = MaterialTheme.colorScheme
-    AlertDialog(
-        onDismissRequest = { c.cancelTermPreview() },
-        title = { Text("Retraduire les textes concernés ?") },
-        text = {
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                pv.terms.forEach { t -> Text("« ${t.source} » → « ${t.target} »", style = MaterialTheme.typography.titleSmall) }
-                Text("Pour ${pv.scope}.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                if (pv.computing) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Calcul de l'aperçu…", style = MaterialTheme.typography.bodyMedium)
-                    }
-                } else {
-                    if (pv.rows.isNotEmpty()) Text("Textes concernés", style = MaterialTheme.typography.labelLarge)
-                    pv.rows.forEach { r ->
-                        HorizontalDivider()
-                        Text(r.original, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text("Avant : ${r.before}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        Text("Après : ${r.after}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    }
-                    if (pv.others > 0) Text("+ ${pv.others} autre(s) texte(s) sur d'autres pages ouvertes, retraduit(s) de la même façon.", style = MaterialTheme.typography.bodySmall)
-                    if (pv.failed) Text("L'aperçu n'a pas pu être calculé (moteur de traduction indisponible). Vous pouvez enregistrer : les pages se mettront à jour à l'affichage.", style = MaterialTheme.typography.bodySmall, color = cs.error)
-                }
-                HorizontalDivider()
-                Text(
-                    "Seuls les textes qui contiennent ces termes sont retraduits ; le reste de la page ne change pas. Les autres pages déjà traduites se mettent à jour quand vous les affichez.",
-                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.fillMaxWidth(),
-                )
-            }
+    MochiDialog(
+        onDismissRequest = { c.cancelTermPreview() }, title = "Retraduire les textes concernés ?",
+        buttons = { d ->
+            TextAction("Annuler", { d.close { c.cancelTermPreview() } })
+            PrimaryButton("Enregistrer", { d.close { c.confirmTermPreview() } }, enabled = !pv.computing, compact = true)
         },
-        confirmButton = { TextButton(onClick = { c.confirmTermPreview() }, enabled = !pv.computing) { Text("Enregistrer") } },
-        dismissButton = { TextButton(onClick = { c.cancelTermPreview() }) { Text("Annuler") } },
-    )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            pv.terms.forEach { t -> Text("« ${t.source} » → « ${t.target} »", style = MaterialTheme.typography.titleSmall) }
+            Text("Pour ${pv.scope}.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            if (pv.computing) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MochiLoader()
+                    Spacer(Modifier.width(10.dp))
+                    Text("Calcul de l'aperçu…", style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                if (pv.rows.isNotEmpty()) Text("Textes concernés", style = MaterialTheme.typography.labelLarge)
+                pv.rows.forEach { r ->
+                    SoftDivider()
+                    Text(r.original, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("Avant : ${r.before}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    Text("Après : ${r.after}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
+                if (pv.others > 0) Text("+ ${pv.others} autre(s) texte(s) sur d'autres pages ouvertes, retraduit(s) de la même façon.", style = MaterialTheme.typography.bodySmall)
+                if (pv.failed) Text("L'aperçu n'a pas pu être calculé (moteur de traduction indisponible). Vous pouvez enregistrer : les pages se mettront à jour à l'affichage.", style = MaterialTheme.typography.bodySmall, color = cs.error)
+            }
+            SoftDivider()
+            Text(
+                "Seuls les textes qui contiennent ces termes sont retraduits ; le reste de la page ne change pas. Les autres pages déjà traduites se mettent à jour quand vous les affichez.",
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }

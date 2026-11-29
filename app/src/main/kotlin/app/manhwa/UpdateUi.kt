@@ -1,6 +1,7 @@
 package app.manhwa
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -42,13 +43,15 @@ private fun CompactUpdate(u: UpdateManager) {
             if (u.lastCheckMs > 0) append(" (vérifiée ").append(app.manhwa.core.RelativeTime.fr(System.currentTimeMillis(), u.lastCheckMs)).append(")")
         }
     }
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
+    MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconBlob(AppIcons.CloudDownload, size = 40.dp)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f).padding(end = 10.dp)) {
                 Text("Mise à jour de l'application", style = MaterialTheme.typography.titleMedium)
                 Text(line, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
-            GhostButton(if (u.state == UpdateState.UP_TO_DATE) "Revérifier" else "Vérifier", { u.check() })
+            SoftButton(if (u.state == UpdateState.UP_TO_DATE) "Revérifier" else "Vérifier", { u.check() }, compact = true)
         }
         val info = u.message
         if (info != null) { Spacer(Modifier.height(6.dp)); Text(info, style = MaterialTheme.typography.bodySmall, color = cs.secondary) }
@@ -64,7 +67,8 @@ fun UpdateCard(graph: AppGraph) {
     var notesOpen by remember { mutableStateOf(false) }
     val latest = u.latest
     val latestNumber = latest?.let { UpdatePlanner.buildOf(it.tag) }
-    GlassCard(Modifier.fillMaxWidth()) {
+    // une version attend : la carte s'éclaire de la couleur d'accent
+    MochiCard(Modifier.fillMaxWidth(), tint = cs.primary, level = Pate.RAISED) {
         Text("Mise à jour de l'application", style = MaterialTheme.typography.titleMedium)
         Text(
             if (u.current > 0) "Version installée : build ${u.current}" else "Version de développement (sans numéro de build)",
@@ -74,7 +78,7 @@ fun UpdateCard(graph: AppGraph) {
         when (u.state) {
             UpdateState.IDLE, UpdateState.UP_TO_DATE -> {}     // affichés par CompactUpdate
             UpdateState.CHECKING -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                MochiLoader()
                 Spacer(Modifier.width(10.dp))
                 Text("Vérification…", style = MaterialTheme.typography.bodyMedium)
             }
@@ -88,8 +92,8 @@ fun UpdateCard(graph: AppGraph) {
                 if (preview.isNotBlank()) { Spacer(Modifier.height(6.dp)); Text(preview, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (ready) GradientButton("Installer", { u.install() }) else GradientButton("Télécharger", { u.download() })
-                    GhostButton("Nouveautés", { notesOpen = true })
+                    if (ready) PrimaryButton("Installer", { u.install() }, compact = true) else PrimaryButton("Télécharger", { u.download() }, compact = true)
+                    SoftButton("Nouveautés", { notesOpen = true }, compact = true)
                 }
                 if (ready) {
                     Spacer(Modifier.height(8.dp))
@@ -99,28 +103,26 @@ fun UpdateCard(graph: AppGraph) {
             UpdateState.DOWNLOADING -> {
                 Text("Téléchargement de la version $latestNumber : ${(u.progress * 100).toInt()} %" + (latest?.let { " (${u.receivedBytes / 1_048_576} sur ${mo(it.apkSize)} Mo)" } ?: ""), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(progress = { u.progress }, modifier = Modifier.fillMaxWidth())
+                MochiProgress(u.progress, Modifier.fillMaxWidth(), height = 8.dp, grow = false)
                 Spacer(Modifier.height(10.dp))
-                GhostButton("Interrompre", { u.cancel() })
+                SoftButton("Interrompre", { u.cancel() }, compact = true)
                 Spacer(Modifier.height(6.dp))
                 Text("Gardez l'application ouverte. Si la connexion coupe, le téléchargement reprend là où il s'est arrêté.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
             UpdateState.ERROR -> {
                 Text(u.message ?: "Une erreur est survenue.", style = MaterialTheme.typography.bodyMedium, color = cs.error)
                 Spacer(Modifier.height(10.dp))
-                GhostButton("Réessayer", { if (u.latest != null) u.download() else u.check() })
+                SoftButton("Réessayer", { if (u.latest != null) u.download() else u.check() }, compact = true)
             }
         }
         val info = u.message
         if (info != null && u.state != UpdateState.ERROR) { Spacer(Modifier.height(8.dp)); Text(info, style = MaterialTheme.typography.bodySmall, color = cs.secondary) }
     }
     if (notesOpen) {
-        AlertDialog(
-            onDismissRequest = { notesOpen = false },
-            title = { Text("Nouveautés") },
-            text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Text(UpdatePlanner.combine(u.newer), style = MaterialTheme.typography.bodyMedium) } },
-            confirmButton = { TextButton(onClick = { notesOpen = false }) { Text("Fermer") } },
-        )
+        MochiDialog(
+            onDismissRequest = { notesOpen = false }, title = "Nouveautés",
+            buttons = { d -> TextAction("Fermer", { d.close { notesOpen = false } }) },
+        ) { Text(UpdatePlanner.combine(u.newer), style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -129,12 +131,14 @@ fun UpdateCard(graph: AppGraph) {
 fun UpdateHost(graph: AppGraph) {
     val u = graph.updater
     val text = u.whatsNew ?: return
-    AlertDialog(
-        onDismissRequest = { u.dismissWhatsNew() },
-        title = { Text("Mise à jour effectuée (build ${u.current})") },
-        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Text(text, style = MaterialTheme.typography.bodyMedium) } },
-        confirmButton = { TextButton(onClick = { u.dismissWhatsNew() }) { Text("OK") } },
-    )
+    // la mascotte accueille la nouvelle version (une seule fois)
+    MochiDialog(
+        onDismissRequest = { u.dismissWhatsNew() }, title = "Mise à jour effectuée (build ${u.current})",
+        buttons = { d -> PrimaryButton("OK", { d.close { u.dismissWhatsNew() } }, compact = true) },
+    ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MascotPortrait(88.dp, always = true) }
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** Vrai quand une version plus récente attend (pastille sur l'onglet Réglages). */

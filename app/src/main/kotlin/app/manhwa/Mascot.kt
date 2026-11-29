@@ -421,8 +421,15 @@ class MascotDock {
     /** Nombre de touchers de l'écran : un toucher n'importe où réveille la mascotte endormie (l'application n'est plus inactive). */
     @Volatile var pokes = 0
         private set
+    /** Coup d'œil demandé par l'interface (un onglet choisi dans la barre) : vers la gauche ([glanceX] négatif) ou la droite, compté par [glances]. */
+    @Volatile var glances = 0
+        private set
+    @Volatile var glanceX = 0f
+        private set
     fun measured(c: Offset) { if (barShown) center = c }
     fun poke() { pokes++ }
+    /** La mascotte jette un coup d'œil vers [dx] (−1 tout à gauche … 1 tout à droite) et frémit un peu : elle suit ce qu'on choisit dans la barre. */
+    fun glance(dx: Float) { glanceX = dx.coerceIn(-1f, 1f); glances++ }
 }
 
 /** Ce que la mascotte observe de l'application, lu à chaque image (aucune recomposition). */
@@ -438,6 +445,9 @@ interface MascotFeed {
     /** Énergie gardée à chaque rebond (0..1), réglable. */
     val bounce: Float
     val pokes: Int
+    /** Coups d'œil demandés par l'interface (compteur) et leur direction. */
+    val glances: Int get() = 0
+    val glanceX: Float get() = 0f
 }
 
 /**
@@ -487,6 +497,7 @@ class MascotSim {
     private var wasRunning = false; private var wasActive = false; private var wasBar = true; private var started = false
     private var startedKey = 0; private var celebratedKey = 0; private var hasCelebrated = false
     private var seenPokes = 0
+    private var seenGlances = 0
     /** Retours haptiques demandés par la simulation, joués par l'écran. */
     var hapticBounce = false
     var hapticDock = false
@@ -583,11 +594,11 @@ class MascotSim {
      * Une image : [dtIn] en secondes (vrai temps écoulé, borné), nid ([tx], [ty]), limites de la couche (centre de la mascotte), et ce que la mascotte observe.
      */
     fun step(dtIn: Float, tx: Float, ty: Float, minX: Float, minY: Float, maxX: Float, maxY: Float, f: MascotFeed) =
-        step(dtIn, tx, ty, minX, minY, maxX, maxY, f.visible, f.barShown, f.active, f.running, f.pageKey, f.pokes)
+        step(dtIn, tx, ty, minX, minY, maxX, maxY, f.visible, f.barShown, f.active, f.running, f.pageKey, f.pokes, f.glances, f.glanceX)
 
     fun step(
         dtIn: Float, tx: Float, ty: Float, minX: Float, minY: Float, maxX: Float, maxY: Float,
-        visible: Boolean, barShown: Boolean, active: Boolean, running: Boolean, pageKey: Int, pokes: Int,
+        visible: Boolean, barShown: Boolean, active: Boolean, running: Boolean, pageKey: Int, pokes: Int, glances: Int = 0, glanceX: Float = 0f,
     ) {
         val dt = dtIn.coerceIn(0f, 0.25f)
         val u = unit
@@ -609,6 +620,16 @@ class MascotSim {
 
         // toucher n'importe où : l'application n'est plus inactive
         if (pokes != seenPokes) { seenPokes = pokes; wake(false) }
+        // un onglet choisi dans la barre : elle y jette un coup d'œil (saut net du regard) et frémit, puis revient à ses affaires
+        if (glances != seenGlances) {
+            seenGlances = glances
+            if (visible && !held && !free && !asleep && !reduced) {
+                lookTX = glanceX; lookTY = 0.3f; lookX = lookTX; lookY = lookTY
+                glancing = true; glanceT = 1.1f
+                jellyV += 0.9f; jellyAngle = 90f
+            }
+            wake(false)
+        }
 
         // la barre se range : la mascotte décolle doucement et flotte ; elle revient sous elle : la mascotte s'y pose
         if (barShown != wasBar) {
@@ -1095,8 +1116,10 @@ fun MascotNest(dock: MascotDock, lit: Boolean, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize().onGloballyPositioned { c -> val p = c.positionInRoot(); dock.measured(Offset(p.x + c.size.width / 2f, p.y + c.size.height / 2f)) }) {
         val r = size.minDimension / 2f
         if (r < 1f) return@Canvas
-        drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.30f), Color.Black.copy(alpha = 0.12f), Color.Transparent), center = center, radius = r), radius = r)
-        drawCircle(Color.White.copy(alpha = 0.07f), radius = r * 0.93f, style = Stroke(r * 0.05f))
+        // un creux dans la pâte de la barre : sombre vers le haut, un liseré de lumière en bas (comme le creux d'un interrupteur)
+        drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.34f), Color.Black.copy(alpha = 0.14f), Color.Transparent), center = Offset(center.x, center.y - r * 0.12f), radius = r), radius = r)
+        drawArc(Color.White.copy(alpha = 0.10f), startAngle = 25f, sweepAngle = 130f, useCenter = false, topLeft = Offset(center.x - r * 0.93f, center.y - r * 0.93f), size = androidx.compose.ui.geometry.Size(r * 1.86f, r * 1.86f), style = Stroke(r * 0.05f, cap = StrokeCap.Round))
+        drawArc(Color.Black.copy(alpha = 0.22f), startAngle = 205f, sweepAngle = 130f, useCenter = false, topLeft = Offset(center.x - r * 0.93f, center.y - r * 0.93f), size = androidx.compose.ui.geometry.Size(r * 1.86f, r * 1.86f), style = Stroke(r * 0.05f, cap = StrokeCap.Round))
         if (glow > 0.01f) {
             drawCircle(cs.primary.copy(alpha = 0.45f * glow), radius = r * 0.93f, style = Stroke(r * 0.07f))
             drawCircle(Brush.radialGradient(listOf(cs.primary.copy(alpha = 0.22f * glow), Color.Transparent), center = center, radius = r), radius = r)

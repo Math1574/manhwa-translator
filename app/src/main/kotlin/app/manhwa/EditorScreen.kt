@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.materialIcon
 import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.Button
@@ -66,6 +69,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
@@ -525,24 +529,28 @@ fun BlockEditor(graph: AppGraph, target: EditTarget, onClose: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onClose) { Text("Annuler") }
+                TextAction("Annuler", onClose)
                 Text(
                     if (st.isNew) (if (sn.startWipe) "Effacer une zone" else "Ajouter une traduction") else "Corriger la traduction", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                Button(onClick = { c.saveEdit(sn, c.makeEdit(sn, st.fields(false)), st.termList(), st.termsForSeries && sn.info.series != null) }, enabled = st.canSave) { Text("Enregistrer") }
+                PrimaryButton("Enregistrer", { c.saveEdit(sn, c.makeEdit(sn, st.fields(false)), st.termList(), st.termsForSeries && sn.info.series != null) }, enabled = st.canSave, compact = true)
             }
             EditCanvas(st, base, Modifier.weight(1f).fillMaxWidth())
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (st.tab != EditorTab.ZONE || st.wipe) FilterChip(selected = st.showOriginal, onClick = { st.showOriginal = !st.showOriginal }, label = { Text("Voir l'original") })
-                TextButton(onClick = { st.widen() }) { Text("Élargir la vue") }
-                if (st.zoomed) TextButton(onClick = { st.resetView() }) { Text("Vue d'origine") }
-                if (sn.existing != null) TextButton(onClick = { c.resetEdit(sn) }) { Text("Rétablir l'automatique") }
+                if (st.tab != EditorTab.ZONE || st.wipe) MochiChip("Voir l'original", st.showOriginal, { st.showOriginal = !st.showOriginal })
+                TextAction("Élargir la vue", { st.widen() })
+                if (st.zoomed) TextAction("Vue d'origine", { st.resetView() })
+                if (sn.existing != null) TextAction("Rétablir l'automatique", { c.resetEdit(sn) })
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                EditorTab.values().forEach { t -> FilterChip(selected = st.tab == t, onClick = { st.tab = t; if (t != EditorTab.COLOR && st.pipette) { st.pipette = false; st.showOriginal = false } }, label = { Text(t.label) }) }
-            }
-            HorizontalDivider(Modifier.padding(top = 6.dp))
+            // onglets : la goutte de sélection glisse d'un onglet à l'autre
+            val tabs = EditorTab.values()
+            ChipRow(
+                tabs.map { it.label }, st.tab.ordinal,
+                { i -> val t = tabs[i]; st.tab = t; if (t != EditorTab.COLOR && st.pipette) { st.pipette = false; st.showOriginal = false } },
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            SoftDivider(Modifier.padding(top = 6.dp))
             // zone des réglages : elle prend la place restante et défile ; la marge du bas laisse remonter le dernier élément au-dessus du bord de l'écran
             val panel = Modifier.weight(0.9f).fillMaxWidth()
             if (st.tab == EditorTab.FONT) FontTab(c, st, panel)
@@ -771,19 +779,14 @@ private fun EditCanvas(st: EditorState, base: EditBase?, modifier: Modifier) {
             HistoryButton(UndoIcon, "Défaire", st.undoCount > 0) { st.undo() }
             HistoryButton(RedoIcon, "Refaire", st.redoCount > 0) { st.redo() }
         }
-        if (st.busy || st.reading || st.translating) CircularProgressIndicator(Modifier.align(Alignment.TopEnd).padding(8.dp).size(26.dp), strokeWidth = 2.5.dp)
+        if (st.busy || st.reading || st.translating) MochiLoader(Modifier.align(Alignment.TopEnd).padding(10.dp).drawBehind { drawRoundRect(Color(0xB3000000), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f)) }.padding(horizontal = 4.dp), color = Color.White, size = 20.dp)
     }
 }
 
 /** Petit bouton rond posé sur l'image : défaire / refaire. */
 @Composable
 private fun HistoryButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp),
-        colors = IconButtonDefaults.iconButtonColors(
-            containerColor = Color(0xB3000000), contentColor = Color.White, disabledContainerColor = Color(0x59000000), disabledContentColor = Color(0x73FFFFFF),
-        ),
-    ) { Icon(icon, label) }
+    MochiIconButton(icon, label, onClick, Modifier.drawBehind { drawCircle(Color(if (enabled) 0xB3000000 else 0x59000000)) }, enabled = enabled, tint = Color.White, size = 40.dp)
 }
 
 // icônes « défaire » et « refaire » (tracés Material, absents de la bibliothèque d'icônes de base)
@@ -845,8 +848,8 @@ internal object EditorProbe {
 /** Interrupteur avec son texte, toute la ligne se touche. */
 @Composable
 private fun ToggleRow(checked: Boolean, onChange: (Boolean) -> Unit, text: String) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
-        Switch(checked = checked, onCheckedChange = onChange)
+    Row(Modifier.fillMaxWidth().toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onChange), verticalAlignment = Alignment.CenterVertically) {
+        MochiSwitch(checked, null)
         Spacer(Modifier.width(10.dp))
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
     }
@@ -854,8 +857,8 @@ private fun ToggleRow(checked: Boolean, onChange: (Boolean) -> Unit, text: Strin
 
 @Composable
 private fun TextTab(c: TranslationController, st: EditorState, scope: kotlinx.coroutines.CoroutineScope) {
-    OutlinedTextField(st.src, { st.src = it }, Modifier.fillMaxWidth(), label = { Text("Texte d'origine (tel que lu)") }, minLines = 1, maxLines = 4)
-    OutlinedButton(
+    LabeledField("Texte d'origine (tel que lu)", st.src, { st.src = it }, Modifier.fillMaxWidth(), singleLine = false)
+    SoftButton(text = if (st.translating) "Traduction en cours…" else "Retraduire le texte d'origine", compact = true,
         onClick = {
             scope.launch {
                 st.translating = true
@@ -865,8 +868,8 @@ private fun TextTab(c: TranslationController, st: EditorState, scope: kotlinx.co
             }
         },
         enabled = st.src.isNotBlank() && !st.translating,
-    ) { Text(if (st.translating) "Traduction en cours…" else "Retraduire le texte d'origine") }
-    OutlinedTextField(st.translation, { st.translation = it }, Modifier.fillMaxWidth(), label = { Text("Traduction") }, minLines = 2, maxLines = 6)
+    )
+    LabeledField("Traduction", st.translation, { st.translation = it }, Modifier.fillMaxWidth(), singleLine = false)
     if (!st.isNew) ToggleRow(st.hidden, { st.hidden = it }, "Ne pas traduire : laisser l'original tel quel")
     Text(
         "Votre traduction est reprise chaque fois que ce même texte est lu. Si le texte d'origine est mal lu, corrigez-le puis touchez « Retraduire », ou redessinez la zone (onglet Zone).",
@@ -889,31 +892,32 @@ private fun ZoneTab(c: TranslationController, st: EditorState, scope: kotlinx.co
     // rôle de la zone : détecter le texte à traduire, ou effacer tout ce qu'elle contient (carré d'effacement). Les réglages viennent d'abord, les explications en bas de l'onglet
     // (le panneau défile : les boutons du pinceau doivent rester à portée du pouce)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = !st.wipe, onClick = { if (st.wipe) { st.mark(); st.wipe = false } }, label = { Text("Zone de détection") })
-        FilterChip(selected = st.wipe, onClick = { if (!st.wipe) { st.mark(); st.wipe = true; st.zoneChanged = true } }, label = { Text("Zone d'effacement") })
+        MochiChip("Zone de détection", !st.wipe, { if (st.wipe) { st.mark(); st.wipe = false } })
+        MochiChip("Zone d'effacement", st.wipe, { if (!st.wipe) { st.mark(); st.wipe = true; st.zoneChanged = true } })
     }
     // forme de la zone : formes prédéfinies (les poignées déplacent le rectangle englobant) ou pinceau libre
     Text("Forme de la zone", style = MaterialTheme.typography.labelMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = st.zoneMode == ZoneMode.RECT, onClick = { st.chooseShape(ZoneMode.RECT) }, label = { Text("Rectangle") })
-        FilterChip(selected = st.zoneMode == ZoneMode.ELLIPSE, onClick = { st.chooseShape(ZoneMode.ELLIPSE) }, label = { Text("Ovale") })
-        FilterChip(selected = st.zoneMode == ZoneMode.ROUNDED, onClick = { st.chooseShape(ZoneMode.ROUNDED) }, label = { Text("Arrondi") })
+        MochiChip("Rectangle", st.zoneMode == ZoneMode.RECT, { st.chooseShape(ZoneMode.RECT) })
+        MochiChip("Ovale", st.zoneMode == ZoneMode.ELLIPSE, { st.chooseShape(ZoneMode.ELLIPSE) })
+        MochiChip("Arrondi", st.zoneMode == ZoneMode.ROUNDED, { st.chooseShape(ZoneMode.ROUNDED) })
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(selected = st.zoneMode == ZoneMode.BRUSH, onClick = { st.zoneMode = ZoneMode.BRUSH }, label = { Text("Pinceau libre") })
-        if (st.zoneMode != ZoneMode.BRUSH) OutlinedButton(onClick = { st.shapeToBrush() }) { Text("Modeler au pinceau", maxLines = 1) }
+        MochiChip("Pinceau libre", st.zoneMode == ZoneMode.BRUSH, { st.zoneMode = ZoneMode.BRUSH })
+        if (st.zoneMode != ZoneMode.BRUSH) SoftButton("Modeler au pinceau", { st.shapeToBrush() }, compact = true)
     }
     if (st.zoneMode == ZoneMode.BRUSH) {
         // pinceau, gomme et « Tout effacer » sur une seule ligne (le panneau défile : tout reste visible sans descendre ; « Tout effacer » se défait avec la flèche)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = !st.erasing, onClick = { st.erasing = false }, label = { Text("Peindre") })
-            FilterChip(selected = st.erasing, onClick = { st.erasing = true }, label = { Text("Gommer") })
-            OutlinedButton(onClick = { st.mark(); st.strokes.clear() }, enabled = st.strokes.isNotEmpty()) { Text("Tout effacer", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            MochiChip("Peindre", !st.erasing, { st.erasing = false })
+            MochiChip("Gommer", st.erasing, { st.erasing = true })
+            SoftButton("Tout effacer", { st.mark(); st.strokes.clear() }, enabled = st.strokes.isNotEmpty(), compact = true)
         }
         Text(if (st.erasing) "Taille de la gomme" else "Taille du pinceau", style = MaterialTheme.typography.labelMedium)
-        Slider(st.brush, { st.brush = it }, valueRange = 6f..90f)
+        MochiSlider(st.brush, { st.brush = it }, valueRange = 6f..90f)
     }
-    Button(
+    PrimaryButton(
+        text = if (st.reading) "Lecture en cours…" else "Lire le texte de cette zone",
         onClick = {
             scope.launch {
                 st.reading = true; st.message = null
@@ -927,18 +931,18 @@ private fun ZoneTab(c: TranslationController, st: EditorState, scope: kotlinx.co
                 }
             }
         },
-        enabled = !st.reading, modifier = Modifier.fillMaxWidth(),
-    ) { Text(if (st.reading) "Lecture en cours…" else "Lire le texte de cette zone") }
+        enabled = !st.reading, modifier = Modifier.fillMaxWidth(), compact = true,
+    )
     if (!st.wipe) {
         ToggleRow(st.autoFit, { st.autoFit = it }, "Ajuster automatiquement la zone aux lignes lues")
-        OutlinedButton(onClick = { st.snapToLines() }, enabled = st.fitLines().isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Ajuster la zone au texte lu") }
+        SoftButton("Ajuster la zone au texte lu", { st.snapToLines() }, Modifier.fillMaxWidth(), enabled = st.fitLines().isNotEmpty(), compact = true)
         ToggleRow(st.precise, { st.precise = it }, "Effacer seulement les lettres (plus précis)")
         Text(
             "Ajustée aux lignes, la zone n'efface que le texte : plus de grand rectangle clair derrière la traduction. Si des restes de l'original apparaissent, désactivez l'effacement précis.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    OutlinedButton(onClick = { st.resetZone() }, enabled = st.zoneChanged && !st.isNew || st.strokes.isNotEmpty() || st.zoneMode != ZoneMode.RECT, modifier = Modifier.fillMaxWidth()) { Text("Rétablir la zone détectée") }
+    SoftButton("Rétablir la zone détectée", { st.resetZone() }, Modifier.fillMaxWidth(), enabled = st.zoneChanged && !st.isNew || st.strokes.isNotEmpty() || st.zoneMode != ZoneMode.RECT, compact = true)
     st.read?.let { r ->
         Text("Texte lu : ${r.source}", style = MaterialTheme.typography.bodySmall)
         if (r.translation.isNotBlank()) Text("Traduction : ${r.translation}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -969,21 +973,22 @@ private fun PositionTab(st: EditorState) {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text("Taille du texte : ${(st.scale * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium)
-    Slider(st.scale, { if (!st.sliding) { st.mark(); st.sliding = true }; st.scale = it }, onValueChangeFinished = { st.sliding = false }, valueRange = 0.5f..2f)
+    MochiSlider(st.scale, { if (!st.sliding) { st.mark(); st.sliding = true }; st.scale = it }, onValueChangeFinished = { st.sliding = false }, valueRange = 0.5f..2f)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(onClick = { st.mark(); st.dx -= 3f }, modifier = Modifier.weight(1f)) { Text("◀") }
-        OutlinedButton(onClick = { st.mark(); st.dy -= 3f }, modifier = Modifier.weight(1f)) { Text("▲") }
-        OutlinedButton(onClick = { st.mark(); st.dy += 3f }, modifier = Modifier.weight(1f)) { Text("▼") }
-        OutlinedButton(onClick = { st.mark(); st.dx += 3f }, modifier = Modifier.weight(1f)) { Text("▶") }
+        SoftButton("◀", { st.mark(); st.dx -= 3f }, Modifier.weight(1f), compact = true)
+        SoftButton("▲", { st.mark(); st.dy -= 3f }, Modifier.weight(1f), compact = true)
+        SoftButton("▼", { st.mark(); st.dy += 3f }, Modifier.weight(1f), compact = true)
+        SoftButton("▶", { st.mark(); st.dx += 3f }, Modifier.weight(1f), compact = true)
     }
-    OutlinedButton(
+    SoftButton(
+        text = "Centrer dans la bulle", compact = true,
         onClick = {
             val sink = st.preview?.sink; val b = sink?.baseRect; val t = sink?.target
             if (b != null && t != null) { st.mark(); st.dx = t.first - b.centerX; st.dy = t.second - b.centerY }
         },
         enabled = st.preview != null, modifier = Modifier.fillMaxWidth(),
-    ) { Text("Centrer dans la bulle") }
-    OutlinedButton(onClick = { st.mark(); st.dx = 0f; st.dy = 0f; st.scale = 1f }, enabled = st.dx != 0f || st.dy != 0f || st.scale != 1f, modifier = Modifier.fillMaxWidth()) { Text("Réinitialiser position et taille") }
+    )
+    SoftButton("Réinitialiser position et taille", { st.mark(); st.dx = 0f; st.dy = 0f; st.scale = 1f }, Modifier.fillMaxWidth(), enabled = st.dx != 0f || st.dy != 0f || st.scale != 1f, compact = true)
 }
 
 /** Disposition du texte : alignement des lignes, nombre de lignes, interligne, casse, inclinaison. Les valeurs par défaut sont la mise en page automatique. */
@@ -993,28 +998,28 @@ private fun LayoutTab(st: EditorState) {
     Text("Alignement du texte", style = MaterialTheme.typography.labelMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(TextFormat.ALIGN_CENTER to "Centré", TextFormat.ALIGN_LEFT to "À gauche", TextFormat.ALIGN_RIGHT to "À droite").forEach { (v, label) ->
-            FilterChip(selected = f.align == v, onClick = { st.changeFormat(f.copy(align = v)) }, label = { Text(label) })
+            MochiChip(label, f.align == v, { st.changeFormat(f.copy(align = v)) })
         }
     }
     Text("Nombre de lignes", style = MaterialTheme.typography.labelMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (n in 0..6) FilterChip(selected = f.lines == n, onClick = { st.changeFormat(f.copy(lines = n)) }, label = { Text(if (n == 0) "Auto" else n.toString()) })
+        for (n in 0..6) MochiChip(if (n == 0) "Auto" else n.toString(), f.lines == n, { st.changeFormat(f.copy(lines = n)) })
     }
     Text("Interligne : ${(f.spacing * 100).roundToInt()} %", style = MaterialTheme.typography.labelMedium)
-    Slider(f.spacing, { st.changeFormat(f.copy(spacing = it), slider = true) }, onValueChangeFinished = { st.sliding = false }, valueRange = TextFormat.MIN_SPACING..TextFormat.MAX_SPACING)
+    MochiSlider(f.spacing, { st.changeFormat(f.copy(spacing = it), slider = true) }, onValueChangeFinished = { st.sliding = false }, valueRange = TextFormat.MIN_SPACING..TextFormat.MAX_SPACING)
     Text("Casse", style = MaterialTheme.typography.labelMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(TextFormat.CASE_AUTO to "Telle quelle", TextFormat.CASE_UPPER to "MAJUSCULES", TextFormat.CASE_LOWER to "minuscules").forEach { (v, label) ->
-            FilterChip(selected = f.caseMode == v, onClick = { st.changeFormat(f.copy(caseMode = v)) }, label = { Text(label) })
+            MochiChip(label, f.caseMode == v, { st.changeFormat(f.copy(caseMode = v)) })
         }
     }
     Text("Inclinaison du texte : ${f.angle.roundToInt()}°", style = MaterialTheme.typography.labelMedium)
-    Slider(f.angle, { st.changeFormat(f.copy(angle = it), slider = true) }, onValueChangeFinished = { st.sliding = false }, valueRange = -TextFormat.MAX_ANGLE..TextFormat.MAX_ANGLE)
+    MochiSlider(f.angle, { st.changeFormat(f.copy(angle = it), slider = true) }, onValueChangeFinished = { st.sliding = false }, valueRange = -TextFormat.MAX_ANGLE..TextFormat.MAX_ANGLE)
     Text(
         "Pour couper une ligne à un endroit précis, touchez Entrée dans la traduction (onglet Texte). Le nombre de lignes est un maximum visé : le texte rétrécit si la place manque.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    OutlinedButton(onClick = { st.changeFormat(TextFormat()) }, enabled = !f.isDefault, modifier = Modifier.fillMaxWidth()) { Text("Rétablir la disposition automatique") }
+    SoftButton("Rétablir la disposition automatique", { st.changeFormat(TextFormat()) }, Modifier.fillMaxWidth(), enabled = !f.isDefault, compact = true)
 }
 
 /** Couleurs proposées pour le texte, son contour et sa lueur (RVB). */
@@ -1050,7 +1055,7 @@ private fun ColorPicker(st: EditorState, current: Int?) {
         for (rgb in SWATCHES) Swatch(rgb, current != null && (current and 0xFFFFFF) == rgb) { pick(rgb) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(selected = st.pipette, onClick = { st.pipette = !st.pipette; st.showOriginal = st.pipette }, label = { Text(if (st.pipette) "Pipette : touchez l'image" else "Pipette") })
+        MochiChip(if (st.pipette) "Pipette : touchez l'image" else "Pipette", st.pipette, { st.pipette = !st.pipette; st.showOriginal = st.pipette })
         if (current != null) {
             Box(Modifier.size(28.dp).clip(CircleShape).background(Color(0xFF000000.toInt() or (current and 0xFFFFFF))).border(1.dp, Color(0x88888888), CircleShape))
             Text("#%06X".format(current and 0xFFFFFF), style = MaterialTheme.typography.bodySmall)
@@ -1064,7 +1069,7 @@ private fun ColorPicker(st: EditorState, current: Int?) {
 private fun ColorTab(st: EditorState) {
     val l = st.look
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LookTarget.values().forEach { t -> FilterChip(selected = st.lookTarget == t, onClick = { st.lookTarget = t }, label = { Text(t.label) }) }
+        LookTarget.values().forEach { t -> MochiChip(t.label, st.lookTarget == t, { st.lookTarget = t }) }
     }
     when (st.lookTarget) {
         LookTarget.FILL -> {
@@ -1079,7 +1084,7 @@ private fun ColorTab(st: EditorState) {
                 ColorPicker(st, l.outline ?: contrastOf(base))
                 val w = l.outlineW ?: DEFAULT_OUTLINE
                 Text("Épaisseur du contour : ${(w / TextLook.MAX_OUTLINE * 100).roundToInt()} %" + (if (w <= 0f) " (aucun)" else ""), style = MaterialTheme.typography.labelMedium)
-                Slider(w, { st.changeLook(l.copy(outlineW = it), slider = true) }, onValueChangeFinished = { st.sliding = false }, valueRange = 0f..TextLook.MAX_OUTLINE)
+                MochiSlider(w, { st.changeLook(l.copy(outlineW = it), slider = true) }, onValueChangeFinished = { st.sliding = false }, valueRange = 0f..TextLook.MAX_OUTLINE)
             }
         }
         LookTarget.GLOW -> {
@@ -1090,7 +1095,7 @@ private fun ColorTab(st: EditorState) {
                 ColorPicker(st, l.glow ?: contrastOf(base))
                 val w = l.glowW ?: DEFAULT_GLOW
                 Text("Taille de la lueur : ${(w * 100).roundToInt()} %" + (if (w <= 0f) " (aucune)" else ""), style = MaterialTheme.typography.labelMedium)
-                Slider(w, { st.changeLook(l.copy(glowW = it), slider = true) }, onValueChangeFinished = { st.sliding = false }, valueRange = 0f..TextLook.MAX_GLOW)
+                MochiSlider(w, { st.changeLook(l.copy(glowW = it), slider = true) }, onValueChangeFinished = { st.sliding = false }, valueRange = 0f..TextLook.MAX_GLOW)
             }
         }
     }
@@ -1098,7 +1103,7 @@ private fun ColorTab(st: EditorState) {
         "Automatique : le texte reprend la couleur, le contour et la lueur du lettrage d'origine. Un réglage à la main ne s'applique qu'à ce texte.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    OutlinedButton(onClick = { st.changeLook(TextLook()) }, enabled = !l.isDefault, modifier = Modifier.fillMaxWidth()) { Text("Rétablir les couleurs automatiques") }
+    SoftButton("Rétablir les couleurs automatiques", { st.changeLook(TextLook()) }, Modifier.fillMaxWidth(), enabled = !l.isDefault, compact = true)
 }
 
 /** Familles du sélecteur de police, dans l'ordre d'affichage. */
@@ -1147,7 +1152,7 @@ private fun FontTab(c: TranslationController, st: EditorState, modifier: Modifie
             when (row) {
                 is FontRow.Header -> Text(row.text, Modifier.padding(top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 is FontRow.Auto -> Row(Modifier.fillMaxWidth().clickable { st.fontId = null }, verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = st.fontId == null, onClick = { st.fontId = null })
+                    MochiRadio(st.fontId == null)
                     Column {
                         Text("Automatique", style = MaterialTheme.typography.bodyLarge)
                         Text("Copie le lettrage d'origine de chaque texte", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1156,7 +1161,7 @@ private fun FontTab(c: TranslationController, st: EditorState, modifier: Modifie
                 is FontRow.Item -> {
                     val family = remember(row.spec.id) { try { FontFamily(c.typeface(row.spec.id)) } catch (e: Throwable) { FontFamily.Default } }
                     Row(Modifier.fillMaxWidth().clickable { st.fontId = row.spec.id }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = st.fontId == row.spec.id, onClick = { st.fontId = row.spec.id })
+                        MochiRadio(st.fontId == row.spec.id)
                         Column {
                             Text(sample, fontFamily = family, fontSize = 19.sp, maxLines = 1)
                             Text(fontLabel(row.spec), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1176,8 +1181,8 @@ private fun GlossaryTab(graph: AppGraph, st: EditorState) {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = st.termsForSeries && series != null, onClick = { st.termsForSeries = true }, enabled = series != null, label = { Text("Cette œuvre", maxLines = 1) })
-        FilterChip(selected = !st.termsForSeries || series == null, onClick = { st.termsForSeries = false }, label = { Text("Toutes les œuvres", maxLines = 1) })
+        MochiChip("Cette œuvre", st.termsForSeries && series != null, { st.termsForSeries = true }, enabled = series != null)
+        MochiChip("Toutes les œuvres", !st.termsForSeries || series == null, { st.termsForSeries = false })
     }
     st.sn.seriesName?.let { Text("Œuvre : $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     // mots du texte d'origine proposés d'un toucher (noms propres probables en premier)
@@ -1189,26 +1194,26 @@ private fun GlossaryTab(graph: AppGraph, st: EditorState) {
         Text("Mots du texte (touchez pour en faire un terme) :", style = MaterialTheme.typography.labelMedium)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             words.forEach { w ->
-                AssistChip(onClick = {
+                MochiChip(w, false, {
                     val empty = st.terms.firstOrNull { it.src.isBlank() }
                     if (empty != null) empty.src = w else st.terms.add(TermRow(w, ""))
-                }, label = { Text(w) })
+                }, action = true)
             }
         }
     }
     st.terms.forEachIndexed { i, t ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(t.src, { t.src = it }, Modifier.weight(1f), label = { Text("Dans l'original") }, singleLine = true)
-            OutlinedTextField(t.tgt, { t.tgt = it }, Modifier.weight(1f), label = { Text("Traduction") }, singleLine = true)
-            if (st.terms.size > 1) TextButton(onClick = { st.terms.removeAt(i) }, modifier = Modifier.width(44.dp)) { Text("✕", maxLines = 1) }
+            LabeledField("Dans l'original", t.src, { t.src = it }, Modifier.weight(1f))
+            LabeledField("Traduction", t.tgt, { t.tgt = it }, Modifier.weight(1f))
+            if (st.terms.size > 1) MochiIconButton(Icons.Filled.Close, "Retirer ce terme", { st.terms.removeAt(i) }, Modifier.padding(top = 18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    OutlinedButton(onClick = { st.terms.add(TermRow()) }) { Text("Ajouter un autre terme") }
+    SoftButton("Ajouter un autre terme", { st.terms.add(TermRow()) }, compact = true)
     // termes déjà connus qui apparaissent dans ce texte
     val g = graph.glossary.current(series)
     val known = g.terms().filter { e -> e.source.isNotBlank() && st.src.contains(e.source, ignoreCase = true) }
     if (known.isNotEmpty()) {
-        HorizontalDivider()
+        SoftDivider()
         Text("Déjà dans le glossaire pour ce texte :", style = MaterialTheme.typography.labelMedium)
         known.forEach { e -> Text("${e.source}  →  ${e.target}", style = MaterialTheme.typography.bodyMedium) }
     }

@@ -1,35 +1,43 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package app.manhwa
 
 import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,22 +45,15 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,10 +61,18 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,6 +80,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +95,7 @@ import app.manhwa.core.ThemeChoices
 import app.manhwa.core.TranslationEngineChoice
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 private enum class SettingsPage { HOME, TRANSLATION, READING, APPEARANCE, OCR, BROWSING, DATA, ADVANCED, MODELS, GLOSSARY, IGNORED, CORRECTIONS }
@@ -109,9 +120,9 @@ private val searchIndex: List<Pair<SearchEntry, Target>> = listOf(
     SearchEntry("prefetch", "Pages préparées en avance", "Lecture › Préparation en avance", "préchargement avance chauffe batterie anticiper") to Target(SettingsPage.READING, "avance"),
     SearchEntry("mascot", "Mascotte", "Apparence › Mascotte", "mochi gelée personnage créature forme") to Target(SettingsPage.APPEARANCE, "mascotte"),
     SearchEntry("showmascot", "Mascotte dans les en-têtes", "Apparence › Mascotte", "afficher masquer cacher illustration") to Target(SettingsPage.APPEARANCE, "mascotte"),
-    SearchEntry("accent", "Couleur d'accent", "Apparence › Couleurs", "violet indigo rose émeraude ambre thème teinte") to Target(SettingsPage.APPEARANCE, "couleurs"),
+    SearchEntry("accent", "Couleur d'accent", "Apparence › Couleurs", "violet indigo rose émeraude ambre thème teinte ube myrtille sakura matcha kinako parfum") to Target(SettingsPage.APPEARANCE, "couleurs"),
     SearchEntry("bg", "Fond", "Apparence › Couleurs", "crépuscule nuit noir pur oled") to Target(SettingsPage.APPEARANCE, "couleurs"),
-    SearchEntry("motion", "Animations réduites", "Apparence › Mouvement", "mouvement rebond flottement sobre économie") to Target(SettingsPage.APPEARANCE, "mouvement"),
+    SearchEntry("motion", "Mouvement de l'interface", "Apparence › Mouvement", "animations réduites désactiver couper rebond élasticité sobre aucun vivant économie batterie") to Target(SettingsPage.APPEARANCE, "mouvement"),
     SearchEntry("enhanced", "Lecture renforcée du texte", "Reconnaissance du texte › Lecture", "paddleocr ocr second moteur lettrage stylisé hors bulle") to Target(SettingsPage.OCR, "lecture"),
     SearchEntry("reread", "Relecture des textes difficiles (Gemma)", "Reconnaissance du texte › Relecture", "gemma vision relire tester manuscrit incliné") to Target(SettingsPage.OCR, "relecture"),
     SearchEntry("ads", "Bloquer les publicités", "Navigation › Publicités", "pub adblock pop-up redirections liens invisibles") to Target(SettingsPage.BROWSING, "pubs"),
@@ -133,7 +144,13 @@ private val searchIndex: List<Pair<SearchEntry, Target>> = listOf(
 private val searchEntries: List<SearchEntry> = searchIndex.map { it.first }
 private val searchTargets: Map<String, Target> = searchIndex.associate { it.first.id to it.second }
 
-/** Onglet Réglages : l'accueil range les pages en groupes et propose une recherche ; chaque page range ses options en groupes titrés. */
+/** Tuiles déjà apparues (pendant la session) : revenir aux réglages ne rejoue pas leur arrivée. */
+private val settingsSeen = HashSet<Any>()
+
+/**
+ * Onglet Réglages : l'accueil range les pages en tuiles (les trois essentielles en grand) et propose une recherche ; chaque page range ses options en groupes titrés.
+ * Ouvrir une page s'y enfonce (elle arrive de plus près, l'accueil recule) ; revenir fait l'inverse.
+ */
 @Composable
 fun SettingsRoot(graph: AppGraph) {
     var page by remember { mutableStateOf(SettingsPage.HOME) }
@@ -141,11 +158,25 @@ fun SettingsRoot(graph: AppGraph) {
     var query by remember { mutableStateOf("") }
     val back = { page = SettingsPage.HOME; focus = null }
     val go = { p: SettingsPage, f: String? -> focus = f; page = p }
+    val seen = settingsSeen
     BackHandler(enabled = page != SettingsPage.HOME) { back() }
     BackHandler(enabled = page == SettingsPage.HOME && query.isNotEmpty()) { query = "" }
-    Crossfade(targetState = page, animationSpec = tween(180), label = "settings") { p ->
+    val motion = LocalMotion.current
+    AnimatedContent(
+        targetState = page, label = "réglages",
+        transitionSpec = {
+            if (motion.none) EnterTransition.None togetherWith ExitTransition.None
+            else if (targetState != SettingsPage.HOME) {
+                (fadeIn(motion.fade(200)) + scaleIn(motion.enter(), initialScale = motion.startScale(0.93f)) + slideInVertically(motion.enter()) { it / 24 }) togetherWith
+                    (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(1.04f)))
+            } else {
+                (fadeIn(motion.fade(200)) + scaleIn(motion.enter(), initialScale = motion.startScale(1.04f))) togetherWith
+                    (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(0.93f)))
+            }
+        },
+    ) { p ->
         when (p) {
-            SettingsPage.HOME -> SettingsHome(graph, query, { query = it }, go)
+            SettingsPage.HOME -> SettingsHome(graph, query, { query = it }, go, seen)
             SettingsPage.TRANSLATION -> SubPageBody("Traduction", back) { TranslationSettings(graph, focus, go) }
             SettingsPage.READING -> SubPageBody("Lecture", back) { ReadingSettings(graph, focus) }
             SettingsPage.APPEARANCE -> SubPageBody("Apparence", back) { AppearanceSettings(graph, focus) }
@@ -161,12 +192,13 @@ fun SettingsRoot(graph: AppGraph) {
     }
 }
 
+/** Page de second niveau : un retour qui s'écrase sous le doigt, le titre, puis le contenu. */
 @Composable
 internal fun SubPageBody(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
-            Text(title, style = MaterialTheme.typography.headlineSmall)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            MochiIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onBack)
+            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(start = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
     }
@@ -203,26 +235,40 @@ internal fun PageScroll(focus: String?, content: @Composable () -> Unit) {
     }
 }
 
-/** Groupe de réglages : un petit titre dans la couleur d'accent, puis une seule carte dont les lignes sont séparées par des filets. Il s'illumine quand la recherche y mène. */
+/**
+ * Groupe de réglages : un petit titre dans la couleur d'accent, puis une seule pâte dont les lignes sont séparées par des filets de lumière. Quand la recherche y mène,
+ * un halo d'accent l'entoure et pulse deux fois avant de s'éteindre.
+ */
 @Composable
 internal fun SettingsGroup(title: String?, anchor: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val ctx = LocalPage.current
     val cs = MaterialTheme.colorScheme
+    val m = LocalMatter.current
     val flash = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         if (anchor != null && ctx != null && ctx.focus == anchor) {
-            flash.snapTo(1f); delay(800); flash.animateTo(0f, tween(1300))
+            flash.snapTo(1f); delay(350); flash.animateTo(0.35f, tween(300)); flash.animateTo(1f, tween(300)); delay(300); flash.animateTo(0f, tween(1100))
         }
     }
     val place = if (anchor != null && ctx != null) Modifier.onGloballyPositioned { c -> ctx.anchors[anchor] = c.positionInParent().y.roundToInt() } else Modifier
     Column(Modifier.fillMaxWidth().then(place)) {
         if (title != null) SectionLabel(title)
-        val glow = if (flash.value > 0.01f) Modifier.border(2.dp, cs.primary.copy(alpha = flash.value), RoundedCornerShape(22.dp)) else Modifier
-        Box(Modifier.fillMaxWidth().then(glow)) {
-            GlassCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-            }
-        }
+        val shape = Forms.card
+        Column(
+            Modifier.fillMaxWidth()
+                .drawWithCache {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    val ring = Stroke(2.dp.toPx()); val halo = Stroke(7.dp.toPx())
+                    onDrawWithContent {
+                        drawContent()
+                        val f = flash.value
+                        if (f > 0.01f) { drawOutline(outline, cs.primary.copy(alpha = 0.22f * f), style = halo); drawOutline(outline, cs.primary.copy(alpha = f), style = ring) }
+                    }
+                }
+                .pate(m, shape, Pate.FLAT)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
+        )
     }
 }
 
@@ -236,20 +282,35 @@ internal fun Hint(text: String, color: Color = MaterialTheme.colorScheme.onSurfa
     Text(text, style = MaterialTheme.typography.bodySmall, color = color)
 }
 
+/** Ligne avec un interrupteur : toute la ligne se touche (elle s'éclaire sous le doigt) et la petite boule roule dans son creux. */
 @Composable
 internal fun SwitchRow(title: String, desc: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    val cs = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
+    val haptics = rememberHaptics()
+    val src = remember { MutableInteractionSource() }
+    val fx = rememberPressFx(src)
+    Row(
+        Modifier.fillMaxWidth()
+            .drawBehind {
+                val p = fx.amount.value
+                if (p > 0.01f) drawRoundRect(Color.White.copy(alpha = 0.06f * min(1f, p)), topLeft = Offset(-8.dp.toPx(), -6.dp.toPx()), size = Size(size.width + 16.dp.toPx(), size.height + 12.dp.toPx()), cornerRadius = CornerRadius(14.dp.toPx()))
+            }
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, interactionSource = src, indication = null) { haptics.toggle(it); onChange(it) },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            if (desc != null) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = if (enabled) cs.onSurface else cs.onSurfaceVariant)
+            if (desc != null) Text(desc, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        MochiSwitch(checked, null, Modifier.pressTransform(fx, PressStyle.TILE, motion), enabled = enabled)
     }
 }
 
+/** Ligne qui mène à une autre page. */
 @Composable
 internal fun LinkRow(title: String, desc: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onClick() }, verticalAlignment = Alignment.CenterVertically) {
+    PressRow(onClick, Modifier.fillMaxWidth()) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -258,39 +319,16 @@ internal fun LinkRow(title: String, desc: String, onClick: () -> Unit) {
     }
 }
 
+/** Titre d'un curseur avec sa valeur, à droite, dans un petit galet d'accent. */
 @Composable
-private fun ChoiceRow(label: String, selected: Boolean, enabled: Boolean = true, hint: String? = null, onSelect: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { onSelect() }, verticalAlignment = Alignment.CenterVertically) {
-        RadioButton(selected = selected, onClick = onSelect, enabled = enabled)
-        Column {
-            Text(label, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-            if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** Choix parmi quelques valeurs courtes (les langues) : des pastilles sur [columns] colonnes, au lieu d'une longue liste de boutons radio. [compact] resserre les pastilles (quatre mots courts sur une ligne). */
-@Composable
-internal fun <T> ChipGrid(options: List<Pair<T, String>>, selected: T, columns: Int = 2, compact: Boolean = false, onSelect: (T) -> Unit) {
+internal fun SliderHeader(title: String, value: String) {
     val cs = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.chunked(columns).forEach { rowItems ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowItems.forEach { (value, label) ->
-                    val sel = value == selected
-                    Box(
-                        Modifier.weight(1f).clip(CircleShape)
-                            .background(if (sel) cs.primary.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
-                            .border(if (sel) 1.5.dp else 1.dp, if (sel) cs.primary else Color.White.copy(alpha = 0.16f), CircleShape)
-                            .clickable { onSelect(value) }.padding(horizontal = if (compact) 4.dp else 10.dp, vertical = 11.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = if (sel) cs.primary else cs.onSurface, textAlign = TextAlign.Center, maxLines = 2)
-                    }
-                }
-                repeat(columns - rowItems.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(
+            value, style = MaterialTheme.typography.labelLarge, color = cs.onPrimaryContainer,
+            modifier = Modifier.drawBehind { drawRoundRect(cs.primaryContainer, cornerRadius = CornerRadius(size.height / 2f)) }.padding(horizontal = 10.dp, vertical = 3.dp),
+        )
     }
 }
 
@@ -303,7 +341,7 @@ internal val targetNames = mapOf(TargetLang.FR to "Français", TargetLang.EN to 
 // ---------- accueil ----------
 
 @Composable
-private fun SettingsHome(graph: AppGraph, query: String, onQuery: (String) -> Unit, open: (SettingsPage, String?) -> Unit) {
+private fun SettingsHome(graph: AppGraph, query: String, onQuery: (String) -> Unit, open: (SettingsPage, String?) -> Unit, seen: MutableSet<Any>) {
     val s = graph.settingsStore.settings
     val engine = when (s.engine) { TranslationEngineChoice.MLKIT -> "ML Kit"; TranslationEngineChoice.GEMMA_E2B -> "Gemma 4 E2B"; TranslationEngineChoice.GEMMA_E4B -> "Gemma 4 E4B" }
     val readyModels = listOf(LlmModels.E2B, LlmModels.E4B).count { graph.llm.ready[it.id] == true }
@@ -318,51 +356,106 @@ private fun SettingsHome(graph: AppGraph, query: String, onQuery: (String) -> Un
             }
         } else {
             UpdateCard(graph)
-            SectionRow(AppIcons.Translate, "Traduction", "${sourceNames.getValue(s.source)} → ${targetNames.getValue(s.target)} · $engine") { open(SettingsPage.TRANSLATION, null) }
-            SectionRow(AppIcons.Eye, "Lecture", "Texte ×${String.format(Locale.FRANCE, "%.1f", s.textScale)} · ${s.maxPrefetchPages} page(s) en avance" + if (s.hideBarsWhileReading) " · barres masquées" else "") { open(SettingsPage.READING, null) }
-            SectionRow(AppIcons.Palette, "Apparence", "${mascotName(s.themeMascot)} · accent ${accentName(s.themeAccent)} · fond ${backgroundName(s.themeBackground)}" + if (s.reducedMotion) " · animations réduites" else "") { open(SettingsPage.APPEARANCE, null) }
+            Entrance("t-tr", 0, seen) {
+                CategoryTile(AppIcons.Translate, "Traduction", "${sourceNames.getValue(s.source)} → ${targetNames.getValue(s.target)} · $engine", wide = true) { open(SettingsPage.TRANSLATION, null) }
+            }
+            Entrance("t-rd", 1, seen) {
+                TileRow {
+                    CategoryTile(AppIcons.Eye, "Lecture", "Texte ×${String.format(Locale.FRANCE, "%.1f", s.textScale)} · ${s.maxPrefetchPages} page(s) en avance" + if (s.hideBarsWhileReading) " · barres masquées" else "", Modifier.weight(1f)) { open(SettingsPage.READING, null) }
+                    CategoryTile(
+                        AppIcons.Palette, "Apparence",
+                        "${mascotName(s.themeMascot)} · accent ${accentName(s.themeAccent)} · fond ${backgroundName(s.themeBackground)}" + when (s.motion) { "sobre" -> " · mouvement sobre"; "aucun" -> " · sans animation"; else -> "" },
+                        Modifier.weight(1f), mascot = true,
+                    ) { open(SettingsPage.APPEARANCE, null) }
+                }
+            }
             SectionLabel("Texte et modèles")
-            SectionRow(Icons.Filled.Search, "Reconnaissance du texte", (if (s.enhancedOcr && graph.paddleModels.available) "Lecture renforcée" else "Lecture standard") + (if (s.autoReread) " · relecture Gemma" else "")) { open(SettingsPage.OCR, null) }
-            SectionRow(AppIcons.Undo, "Centre de corrections", correctionsSummary(graph)) { open(SettingsPage.CORRECTIONS, null) }
-            SectionRow(AppIcons.Bookmark, "Glossaire", "${graph.glossary.terms.size + graph.glossary.seriesTerms.size} terme(s)") { open(SettingsPage.GLOSSARY, null) }
-            SectionRow(AppIcons.Block, "Textes et images ignorés", if (graph.ignored.texts.isEmpty() && graph.ignored.images.isEmpty()) "Rien d'ignoré pour l'instant" else "${graph.ignored.texts.size} texte(s) · ${graph.ignored.images.size} image(s)") { open(SettingsPage.IGNORED, null) }
-            SectionRow(AppIcons.CloudDownload, "Modèles de traduction", if (readyModels > 0) "$readyModels modèle(s) Gemma prêt(s)" else "Aucun modèle Gemma téléchargé") { open(SettingsPage.MODELS, null) }
+            Entrance("t-ocr", 2, seen) {
+                TileRow {
+                    CategoryTile(Icons.Filled.Search, "Reconnaissance du texte", (if (s.enhancedOcr && graph.paddleModels.available) "Lecture renforcée" else "Lecture standard") + (if (s.autoReread) " · relecture Gemma" else ""), Modifier.weight(1f)) { open(SettingsPage.OCR, null) }
+                    CategoryTile(AppIcons.Undo, "Centre de corrections", correctionsSummary(graph), Modifier.weight(1f)) { open(SettingsPage.CORRECTIONS, null) }
+                }
+            }
+            Entrance("t-gl", 3, seen) {
+                TileRow {
+                    CategoryTile(AppIcons.Bookmark, "Glossaire", "${graph.glossary.terms.size + graph.glossary.seriesTerms.size} terme(s)", Modifier.weight(1f)) { open(SettingsPage.GLOSSARY, null) }
+                    CategoryTile(AppIcons.Block, "Textes et images ignorés", if (graph.ignored.texts.isEmpty() && graph.ignored.images.isEmpty()) "Rien d'ignoré pour l'instant" else "${graph.ignored.texts.size} texte(s) · ${graph.ignored.images.size} image(s)", Modifier.weight(1f)) { open(SettingsPage.IGNORED, null) }
+                }
+            }
+            Entrance("t-md", 4, seen) {
+                CategoryTile(AppIcons.CloudDownload, "Modèles de traduction", if (readyModels > 0) "$readyModels modèle(s) Gemma prêt(s)" else "Aucun modèle Gemma téléchargé", wide = true) { open(SettingsPage.MODELS, null) }
+            }
             SectionLabel("Application")
-            SectionRow(AppIcons.Globe, "Navigation", if (s.blockAds) "Publicités bloquées" else "Publicités autorisées") { open(SettingsPage.BROWSING, null) }
-            SectionRow(AppIcons.Storage, "Données", "Cache ${String.format(Locale.FRANCE, "%.0f", graph.cache.diskBytes() / 1_048_576.0)} Mo · modèles ${String.format(Locale.FRANCE, "%.1f", graph.llm.usedBytes() / 1_000_000_000.0)} Go") { open(SettingsPage.DATA, null) }
-            SectionRow(AppIcons.Tune, "Avancé", "GPU, filtres, diagnostic et journaux") { open(SettingsPage.ADVANCED, null) }
+            Entrance("t-nav", 5, seen) {
+                TileRow {
+                    CategoryTile(AppIcons.Globe, "Navigation", if (s.blockAds) "Publicités bloquées" else "Publicités autorisées", Modifier.weight(1f)) { open(SettingsPage.BROWSING, null) }
+                    CategoryTile(AppIcons.Storage, "Données", "Cache ${String.format(Locale.FRANCE, "%.0f", graph.cache.diskBytes() / 1_048_576.0)} Mo · modèles ${String.format(Locale.FRANCE, "%.1f", graph.llm.usedBytes() / 1_000_000_000.0)} Go", Modifier.weight(1f)) { open(SettingsPage.DATA, null) }
+                }
+            }
+            Entrance("t-adv", 6, seen) {
+                CategoryTile(AppIcons.Tune, "Avancé", "GPU, filtres, diagnostic et journaux", wide = true) { open(SettingsPage.ADVANCED, null) }
+            }
         }
         Spacer(Modifier.height(16.dp))
     }
 }
 
-/** Champ de recherche en forme de pastille de verre, avec une croix pour l'effacer. */
+/** Deux tuiles côte à côte, de même hauteur. */
+@Composable
+private fun TileRow(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp), content = content)
+}
+
+/**
+ * Tuile d'une page de réglages : une pâte qui se creuse et penche sous le doigt, avec sa pastille d'icône (la mascotte pour l'apparence), son titre et un résumé de ce
+ * qui est réglé. [wide] : toute la largeur, en ligne.
+ */
+@Composable
+private fun CategoryTile(icon: ImageVector, title: String, summary: String, modifier: Modifier = Modifier, wide: Boolean = false, mascot: Boolean = false, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    MochiCard(if (wide) modifier.fillMaxWidth() else modifier.fillMaxHeight(), onClick = onClick, contentPadding = 14.dp) {
+        val blob: @Composable () -> Unit = {
+            if (mascot) Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) { MascotPortrait(42.dp, always = true, animated = false) }
+            else IconBlob(icon, size = 42.dp)
+        }
+        if (wide) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                blob()
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                blob()
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+            Spacer(Modifier.height(2.dp))
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Champ de recherche creusé dans la pâte, avec une croix (qui jaillit dès qu'il y a du texte) pour l'effacer. */
 @Composable
 internal fun SearchField(query: String, onQuery: (String) -> Unit, hint: String = "Rechercher un réglage") {
     val cs = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
-    Row(
-        Modifier.fillMaxWidth().height(50.dp).clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.07f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape)
-            .padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.Search, null, Modifier.size(22.dp), tint = cs.onSurfaceVariant)
-        Spacer(Modifier.width(10.dp))
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (query.isEmpty()) Text(hint, style = MaterialTheme.typography.bodyLarge, color = cs.onSurfaceVariant)
-            BasicTextField(
-                value = query, onValueChange = onQuery, singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge.copy(color = cs.onSurface),
-                cursorBrush = SolidColor(cs.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Effacer la recherche", Modifier.size(20.dp), tint = cs.onSurfaceVariant) }
-    }
+    MochiField(
+        query, onQuery, Modifier.fillMaxWidth(), placeholder = hint, leading = Icons.Filled.Search,
+        imeAction = ImeAction.Search, onImeAction = { focusManager.clearFocus() },
+        trailing = {
+            PopIn(query.isNotEmpty(), grow = false, origin = androidx.compose.ui.graphics.TransformOrigin.Center) {
+                MochiIconButton(Icons.Filled.Close, "Effacer la recherche", { onQuery("") }, size = 42.dp, iconSize = 20.dp, tint = cs.onSurfaceVariant)
+            }
+        },
+    )
 }
 
 /** Réglages qui correspondent à la recherche, sur une seule carte ; un appui ouvre la page au bon endroit. */
@@ -374,38 +467,16 @@ private fun SearchResults(query: String, onPick: (Target) -> Unit) {
         Text("Aucun réglage ne correspond à « ${query.trim()} ».", Modifier.padding(horizontal = 6.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         return
     }
-    GlassCard(Modifier.fillMaxWidth(), contentPadding = 6.dp) {
+    MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp) {
         hits.forEachIndexed { i, h ->
-            if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 10.dp))
-            Row(
-                Modifier.fillMaxWidth().clickable { searchTargets[h.id]?.let(onPick) }.padding(horizontal = 10.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            if (i > 0) SoftDivider(Modifier.padding(vertical = 10.dp))
+            PressRow({ searchTargets[h.id]?.let(onPick) }, Modifier.fillMaxWidth()) {
                 Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(h.title, style = MaterialTheme.typography.titleMedium)
                     Text(h.path, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
                 Icon(Icons.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
             }
-        }
-    }
-}
-
-@Composable
-private fun SectionRow(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    GlassCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = 14.dp) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Brush.linearGradient(listOf(cs.primaryContainer, cs.secondaryContainer))),
-                contentAlignment = Alignment.Center,
-            ) { Icon(icon, null, Modifier.size(23.dp), tint = cs.onPrimaryContainer) }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2)
-            }
-            Icon(Icons.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
         }
     }
 }
@@ -429,7 +500,7 @@ private fun TranslationSettings(graph: AppGraph, focus: String?, open: (Settings
         SettingsGroup("Langues", "langues") {
             SubTitle("Langue du texte à traduire")
             ChipGrid(SourceLang.values().map { it to sourceNames.getValue(it) }, s.source) { l -> store.update { it.copy(source = l) } }
-            HorizontalDivider()
+            SoftDivider()
             SubTitle("Traduire vers")
             ChipGrid(TargetLang.values().map { it to targetNames.getValue(it) }, s.target) { l -> store.update { it.copy(target = l) } }
         }
@@ -439,17 +510,21 @@ private fun TranslationSettings(graph: AppGraph, focus: String?, open: (Settings
                 TranslationEngineChoice.GEMMA_E2B to "Gemma 4 E2B : avec contexte (${gb(LlmModels.E2B.sizeBytes)} Go)",
                 TranslationEngineChoice.GEMMA_E4B to "Gemma 4 E4B : meilleure qualité, plus lent (${gb(LlmModels.E4B.sizeBytes)} Go)",
             )
-            TranslationEngineChoice.values().forEach { c ->
-                val spec = LlmModels.specFor(c)
-                val available = spec == null || graph.llm.ready[spec.id] == true
-                ChoiceRow(engineNames.getValue(c), s.engine == c, available, if (!available) "À télécharger dans Modèles de traduction" else null) { store.update { it.copy(engine = c) } }
-            }
-            HorizontalDivider()
+            val engines = TranslationEngineChoice.values().toList()
+            ChoiceList(
+                engines.map { c ->
+                    val spec = LlmModels.specFor(c)
+                    val available = spec == null || graph.llm.ready[spec.id] == true
+                    ChoiceItem(engineNames.getValue(c), if (!available) "À télécharger dans Modèles de traduction" else null, available)
+                },
+                engines.indexOf(s.engine),
+            ) { i -> store.update { it.copy(engine = engines[i]) } }
+            SoftDivider()
             LinkRow("Modèles de traduction", "Gemma 4 et langues ML Kit") { open(SettingsPage.MODELS, null) }
         }
         SettingsGroup("Options", "options") {
             SwitchRow("Traduire les onomatopées", "Désactivé (recommandé) : les bruitages (CRACK, BOOM…) restent tels quels.", s.translateSfx) { v -> store.update { it.copy(translateSfx = v) } }
-            HorizontalDivider()
+            SoftDivider()
             LinkRow("Glossaire", "Noms et termes à traduire toujours pareil") { open(SettingsPage.GLOSSARY, null) }
         }
     }
@@ -460,70 +535,142 @@ private fun AppearanceSettings(graph: AppGraph, focus: String?) {
     val store = graph.settingsStore
     val s = store.settings
     val cs = MaterialTheme.colorScheme
+    val m = LocalMatter.current
+    val motion = LocalMotion.current
+    val haptics = rememberHaptics()
     PageScroll(focus) {
         SettingsGroup("Mascotte", "mascotte") {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ThemeChoices.mascots.forEach { id ->
                     val sel = s.themeMascot == id
-                    val shape = RoundedCornerShape(18.dp)
+                    val src = remember { MutableInteractionSource() }
+                    val fx = rememberPressFx(src)
+                    val lift = remember { Animatable(if (sel) 1f else 0f) }
+                    LaunchedEffect(sel) { lift.animateTo(if (sel) 1f else 0f, if (sel) motion.pop() else motion.exit()) }
+                    val shape = Forms.tile
                     Column(
-                        Modifier.width(96.dp).clip(shape).background(Color.White.copy(alpha = if (sel) 0.13f else 0.05f))
-                            .border(if (sel) 2.5.dp else 1.dp, if (sel) cs.primary else Color.White.copy(alpha = 0.14f), shape)
-                            .clickable { store.update { it.copy(themeMascot = id, showMascot = true) } }.padding(8.dp),
+                        Modifier.width(104.dp)
+                            .pressTransform(fx, PressStyle.TILE, motion)
+                            .graphicsLayer { val k = 1f + 0.04f * lift.value; scaleX = k; scaleY = k }
+                            .pate(m, shape, if (sel) Pate.RAISED else Pate.FLAT)
+                            .drawWithCache {
+                                val outline = shape.createOutline(size, layoutDirection, this)
+                                val ring = Stroke(2.5.dp.toPx())
+                                onDrawWithContent { drawContent(); val l = lift.value.coerceIn(0f, 1f); if (l > 0.01f) drawOutline(outline, cs.primary.copy(alpha = l), style = ring) }
+                            }
+                            .selectable(selected = sel, interactionSource = src, indication = null, role = Role.RadioButton) { if (!sel) haptics.tick(); store.update { it.copy(themeMascot = id, showMascot = true) } }
+                            .padding(8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         // la mascotte choisie s'anime, les autres attendent
-                        MascotPortrait(68.dp, name = id, always = true, animated = sel)
-                        Text(mascotName(id), style = MaterialTheme.typography.labelMedium, color = if (sel) cs.primary else cs.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                        MascotPortrait(72.dp, name = id, always = true, animated = sel)
+                        Text(mascotName(id), style = MaterialTheme.typography.labelLarge, color = if (sel) cs.primary else cs.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }
             Hint(mascotBlurb(s.themeMascot))
             Hint("Elle vit dans la barre d'onglets et traduit d'un appui (Lecture › Mascotte). On peut la lancer : elle rebondit puis revient à sa place.")
-            HorizontalDivider()
+            SoftDivider()
             SwitchRow("Mascotte dans les en-têtes", "Celle de la barre d'onglets reste : c'est elle qui traduit.", s.showMascot) { v -> store.update { it.copy(showMascot = v) } }
         }
         SettingsGroup("Couleurs", "couleurs") {
             SubTitle("Couleur d'accent")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                ThemeChoices.accents.forEach { name ->
-                    val (c1, c2) = accentSwatch(name)
-                    val sel = s.themeAccent == name
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { store.update { it.copy(themeAccent = name) } }) {
-                        Box(
-                            Modifier.size(46.dp).clip(CircleShape).background(Brush.linearGradient(listOf(c1, c2)))
-                                .then(if (sel) Modifier.border(3.dp, Color.White, CircleShape) else Modifier.border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape)),
-                            contentAlignment = Alignment.Center,
-                        ) { if (sel) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(22.dp)) }
-                        Text(accentName(name).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall, color = if (sel) cs.primary else cs.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-                    }
-                }
+                ThemeChoices.accents.forEach { name -> AccentSwatch(name, s.themeAccent == name) { store.update { it.copy(themeAccent = name) } } }
             }
-            HorizontalDivider()
+            SoftDivider()
             SubTitle("Fond")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("crepuscule" to "Crépuscule", "nuit" to "Nuit", "noir" to "Noir pur").forEach { (id, label) ->
-                    val sel = s.themeBackground == id
-                    val h = accentHueOf(s.themeAccent)
-                    val preview = when (id) {
-                        "noir" -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
-                        "nuit" -> Brush.verticalGradient(listOf(Color.hsv(h, 0.62f, 0.095f), Color.hsv(h, 0.62f, 0.095f)))
-                        else -> Brush.verticalGradient(listOf(Color.hsv(h, 0.78f, 0.075f), Color.hsv((h + 8f) % 360f, 0.66f, 0.22f)))
-                    }
-                    Column(Modifier.weight(1f).clickable { store.update { it.copy(themeBackground = id) } }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp)).background(preview)
-                                .border(if (sel) 2.5.dp else 1.dp, if (sel) cs.primary else Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) { if (sel) Icon(Icons.Filled.Check, null, tint = cs.primary) }
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = if (sel) cs.primary else cs.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
-                    }
+                    BackgroundChoice(id, label, s.themeBackground == id, accentHueOf(s.themeAccent), Modifier.weight(1f)) { store.update { it.copy(themeBackground = id) } }
                 }
             }
         }
         SettingsGroup("Mouvement", "mouvement") {
-            SwitchRow("Animations réduites", "Mascotte calme (ni respiration ni rebonds élastiques), sans fondus ni glissements.", s.reducedMotion) { v -> store.update { it.copy(reducedMotion = v) } }
+            val ids = ThemeChoices.motions
+            Segmented(listOf("Vivant", "Sobre", "Aucun"), ids.indexOf(s.motion).coerceAtLeast(0), { i -> store.update { it.copy(motion = ids[i]) } }, Modifier.fillMaxWidth(), fill = true)
+            Hint(
+                when (s.motion) {
+                    "sobre" -> "Sobre : fondus courts, sans rebond, sans déformation ni inclinaison ; la mascotte se tient calme."
+                    "aucun" -> "Aucun : rien ne s'anime, tout change d'un coup. La mascotte reste calme mais se laisse toujours lancer."
+                    else -> "Vivant : ce qu'on touche s'écrase et rebondit comme une pâte, les cartes penchent sous le doigt, les choix glissent d'une place à l'autre."
+                },
+            )
+            Hint("Le réglage « Supprimer les animations » d'Android coupe aussi tout mouvement.")
         }
+    }
+}
+
+/** Pastille d'accent : une petite boule de pâte éclairée, sa couleur et son parfum de mochi ; choisie, un anneau l'entoure et une coche jaillit. */
+@Composable
+private fun AccentSwatch(name: String, sel: Boolean, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
+    val haptics = rememberHaptics()
+    val (c1, c2) = accentSwatch(name)
+    val src = remember { MutableInteractionSource() }
+    val fx = rememberPressFx(src)
+    val ring = remember { Animatable(if (sel) 1f else 0f) }
+    LaunchedEffect(sel) { ring.animateTo(if (sel) 1f else 0f, if (sel) motion.pop() else motion.exit()) }
+    Column(
+        Modifier.selectable(selected = sel, interactionSource = src, indication = null, role = Role.RadioButton) { if (!sel) haptics.tick(); onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(50.dp).pressTransform(fx, PressStyle.ICON, motion).drawBehind {
+                val r = size.minDimension / 2f
+                val k = ring.value
+                // anneau de sélection (il gonfle avec un rebond)
+                if (k > 0.01f) drawCircle(Color.White.copy(alpha = 0.9f * k.coerceIn(0f, 1f)), r * (0.86f + 0.14f * k), style = Stroke(2.5.dp.toPx()))
+                val br = r * 0.74f
+                drawCircle(Color.Black.copy(alpha = 0.35f), br, Offset(center.x, center.y + 2.dp.toPx()))
+                drawCircle(Brush.radialGradient(listOf(lerp(c1, Color.White, 0.35f), c1, lerp(c2, Color.Black, 0.25f)), center = Offset(center.x - br * 0.35f, center.y - br * 0.4f), radius = br * 1.6f), br)
+                drawOval(Color.White.copy(alpha = 0.75f), topLeft = Offset(center.x - br * 0.55f, center.y - br * 0.72f), size = Size(br * 0.55f, br * 0.32f))
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (ring.value > 0.05f) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(20.dp).graphicsLayer { val k = ring.value; scaleX = k; scaleY = k })
+        }
+        Text(accentName(name).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, color = if (sel) cs.primary else cs.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+        Text(accentFlavor(name), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant.copy(alpha = 0.7f))
+    }
+}
+
+/** Aperçu d'un fond : une petite fenêtre de pâte qui montre le fond (avec sa lune pour le crépuscule) ; choisie, un anneau d'accent et une coche. */
+@Composable
+private fun BackgroundChoice(id: String, label: String, sel: Boolean, h: Float, modifier: Modifier, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
+    val haptics = rememberHaptics()
+    val src = remember { MutableInteractionSource() }
+    val fx = rememberPressFx(src)
+    val ring = remember { Animatable(if (sel) 1f else 0f) }
+    LaunchedEffect(sel) { ring.animateTo(if (sel) 1f else 0f, if (sel) motion.pop() else motion.exit()) }
+    val shape = Forms.tile
+    Column(modifier.selectable(selected = sel, interactionSource = src, indication = null, role = Role.RadioButton) { if (!sel) haptics.tick(); onClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.fillMaxWidth().height(66.dp).pressTransform(fx, PressStyle.TILE, motion).clip(shape).drawWithCache {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                val fill = when (id) {
+                    "noir" -> Brush.verticalGradient(listOf(Color.Black, Color.Black))
+                    "nuit" -> Brush.verticalGradient(listOf(Color.hsv(h, 0.62f, 0.095f), Color.hsv(h, 0.62f, 0.095f)))
+                    else -> Brush.verticalGradient(listOf(Color.hsv(h, 0.78f, 0.075f), Color.hsv((h + 8f) % 360f, 0.66f, 0.22f)))
+                }
+                val moon = Brush.radialGradient(listOf(Color.hsv((h + 12f) % 360f, 0.40f, 1f).copy(alpha = 0.28f), Color.Transparent), center = Offset(size.width * 0.82f, size.height * 0.1f), radius = size.width * 0.7f)
+                val rim = Stroke(1.dp.toPx()); val ringStroke = Stroke(2.5.dp.toPx())
+                onDrawBehind {
+                    drawOutline(outline, fill)
+                    if (id == "crepuscule") drawRect(moon)
+                    drawOutline(outline, Color.White.copy(alpha = 0.16f), style = rim)
+                    val k = ring.value.coerceIn(0f, 1f)
+                    if (k > 0.01f) drawOutline(outline, cs.primary.copy(alpha = k), style = ringStroke)
+                }
+            },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (ring.value > 0.05f) Icon(Icons.Filled.Check, null, tint = cs.primary, modifier = Modifier.graphicsLayer { val k = ring.value; scaleX = k; scaleY = k })
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = if (sel) cs.primary else cs.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
     }
 }
 
@@ -535,21 +682,21 @@ private fun ReadingSettings(graph: AppGraph, focus: String?) {
         SettingsGroup("Mascotte", "mascotte") {
             Hint("Un appui sur la mascotte de la barre d'onglets traduit la page, un second revient à l'original. Blanche : page originale ; en couleur : page traduite. Un appui long ouvre les réglages rapides (langue, taille du texte, onomatopées, « Retraduire la page »).")
             Hint("Glissez-la pour la déplacer ou la lancer : elle rebondit sur les bords puis revient à sa place. Un glissement ne déclenche jamais la traduction.")
-            HorizontalDivider()
-            val bounceName = when { s.mascotBounce < 0.42f -> "souple"; s.mascotBounce < 0.74f -> "moyen"; else -> "élastique" }
-            Text("Rebond contre les bords : $bounceName", style = MaterialTheme.typography.titleMedium)
-            Slider(value = s.mascotBounce, onValueChange = { v -> store.update { it.copy(mascotBounce = v) } }, valueRange = 0.2f..0.9f)
+            SoftDivider()
+            fun bounceName(v: Float) = when { v < 0.42f -> "souple"; v < 0.74f -> "moyen"; else -> "élastique" }
+            SliderHeader("Rebond contre les bords", bounceName(s.mascotBounce))
+            MochiSlider(s.mascotBounce, { v -> store.update { it.copy(mascotBounce = v) } }, valueRange = 0.2f..0.9f, label = { bounceName(it) })
         }
         SettingsGroup("Affichage", "affichage") {
             SwitchRow("Masquer les barres en lisant", "Les barres se rangent quand vous descendez dans la page.", s.hideBarsWhileReading) { v -> store.update { it.copy(hideBarsWhileReading = v) } }
-            HorizontalDivider()
+            SoftDivider()
             Text("Taille du texte traduit : ${String.format(Locale.FRANCE, "%.1f", s.textScale)}×", style = MaterialTheme.typography.titleMedium)
-            Slider(value = s.textScale, onValueChange = { v -> store.update { it.copy(textScale = v) } }, valueRange = 0.5f..2f)
+            MochiSlider(s.textScale, { v -> store.update { it.copy(textScale = v) } }, valueRange = 0.5f..2f, label = { String.format(Locale.FRANCE, "%.1f×", it) })
             Hint("Pour l'appliquer à la page ouverte : « Retraduire la page » dans le menu ⋮ de la barre d'adresse.")
         }
         SettingsGroup("Préparation en avance", "avance") {
             Text("Pages préparées en avance : ${s.maxPrefetchPages}", style = MaterialTheme.typography.titleMedium)
-            Slider(value = s.maxPrefetchPages.toFloat(), onValueChange = { v -> store.update { it.copy(maxPrefetchPages = v.toInt()) } }, valueRange = 0f..10f, steps = 9)
+            MochiSlider(s.maxPrefetchPages.toFloat(), { v -> store.update { it.copy(maxPrefetchPages = v.roundToInt()) } }, valueRange = 0f..10f, steps = 9, label = { "${it.roundToInt()}" })
             Hint("Moins de pages, moins de chauffe. La préparation se suspend toute seule si le téléphone chauffe.")
             if (graph.controller.thermalHot) Hint("Le téléphone est chaud : préparation suspendue pour l'instant.", MaterialTheme.colorScheme.secondary)
         }
@@ -571,9 +718,9 @@ private fun OcrSettings(graph: AppGraph, focus: String?) {
         }
         SettingsGroup("Relecture par Gemma", "relecture") {
             SwitchRow("Relecture des textes difficiles (Gemma)", "Gemma relit sur l'image les lectures douteuses (manuscrit, incliné…) avant de traduire. Appuyez une fois sur « Tester » ; ensuite c'est automatique.", s.autoReread) { v -> store.update { it.copy(autoReread = v) } }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                GhostButton("Tester la relecture", { graph.visionTest.run() }, enabled = !graph.visionTest.running)
-                if (graph.visionTest.running) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SoftButton("Tester la relecture", { graph.visionTest.run() }, enabled = !graph.visionTest.running, compact = true)
+                if (graph.visionTest.running) MochiLoader()
             }
             if (graph.visionTest.summary.isNotEmpty()) Hint(graph.visionTest.summary)
         }
@@ -584,7 +731,6 @@ private fun OcrSettings(graph: AppGraph, focus: String?) {
 private fun BrowsingSettings(graph: AppGraph, focus: String?) {
     val store = graph.settingsStore
     val s = store.settings
-    val cs = MaterialTheme.colorScheme
     PageScroll(focus) {
         SettingsGroup("Publicités", "pubs") {
             SwitchRow("Bloquer les publicités", "Régies, pop-ups, redirections et liens invisibles. Désactivable site par site depuis le menu ⋮ du navigateur.", s.blockAds) { v -> store.update { it.copy(blockAds = v) } }
@@ -594,16 +740,16 @@ private fun BrowsingSettings(graph: AppGraph, focus: String?) {
             if (sites.isEmpty()) Hint("Aucun. Éteignez le bloqueur d'un site depuis le menu ⋮ du navigateur.")
             for (site in sites) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(site, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { store.update { st -> st.copy(adAllowSites = (st.adAllowSiteSet - site).joinToString(",")) } }) { Text("Rétablir") }
+                TextAction("Rétablir", { store.update { st -> st.copy(adAllowSites = (st.adAllowSiteSet - site).joinToString(",")) } })
             }
             val targets = s.adAllowTargetSet.sorted()
             if (targets.isNotEmpty()) {
-                HorizontalDivider()
+                SoftDivider()
                 SubTitle("Sites autorisés comme destination")
                 Hint("Autorisés avec « Ouvrir » : les pages de lecture ne peuvent pas vous y envoyer d'elles-mêmes.")
                 for (site in targets) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(site, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { store.update { st -> st.copy(adAllowTargets = (st.adAllowTargetSet - site).joinToString(",")) } }) { Text("Retirer") }
+                    TextAction("Retirer", { store.update { st -> st.copy(adAllowTargets = (st.adAllowTargetSet - site).joinToString(",")) } })
                 }
             }
         }
@@ -622,7 +768,7 @@ internal fun ignoredScopeLabel(scope: String): String {
 @Composable
 internal fun IgnoredThumb(file: java.io.File) {
     val bmp = remember(file.path, file.lastModified()) { try { BitmapFactory.decodeFile(file.path)?.asImageBitmap() } catch (_: Throwable) { null } }
-    Box(Modifier.size(width = 72.dp, height = 54.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f)), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(width = 72.dp, height = 54.dp).clip(Squircle(10.dp)).drawBehind { drawRect(Color.White.copy(alpha = 0.06f)) }, contentAlignment = Alignment.Center) {
         if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
 }
@@ -646,16 +792,16 @@ internal fun ColumnScope.IgnoredTextRows(graph: AppGraph) {
     Hint("Ces textes restent tels quels sur les pages : ils ne sont pas traduits. Pour en ajouter, appui long sur une traduction puis « Ignorer ce texte… ».")
     if (store.texts.isEmpty()) Text("Aucun texte ignoré.", style = MaterialTheme.typography.bodyMedium)
     store.texts.toList().forEachIndexed { i, r ->
-        if (i > 0) HorizontalDivider()
+        if (i > 0) SoftDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(r.text.replace('\n', ' '), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(ignoredScopeLabel(r.scope), style = MaterialTheme.typography.labelSmall, color = cs.primary)
             }
-            TextButton(onClick = {
+            TextAction("Retirer", {
                 store.removeText(r.scope, r.text); c.reprocessForText(r.text)
                 Toast.makeText(ctx, "Texte rétabli", Toast.LENGTH_SHORT).show()
-            }) { Text("Retirer") }
+            })
         }
     }
 }
@@ -671,7 +817,7 @@ internal fun ColumnScope.IgnoredImageRows(graph: AppGraph) {
     Hint("Bandeaux de début ou de fin de chapitre : l'image n'est ni lue ni traduite. Pour en ajouter, appui long sur l'image puis « Ne jamais traduire cette image ».")
     if (store.images.isEmpty()) Text("Aucune image ignorée.", style = MaterialTheme.typography.bodyMedium)
     store.images.toList().forEachIndexed { i, r ->
-        if (i > 0) HorizontalDivider()
+        if (i > 0) SoftDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IgnoredThumb(store.thumbFile(r.id))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
@@ -681,10 +827,10 @@ internal fun ColumnScope.IgnoredImageRows(graph: AppGraph) {
                     style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = {
+            TextAction("Retirer", {
                 store.removeImage(r.id); c.reprocessForImages()
                 Toast.makeText(ctx, "Image rétablie", Toast.LENGTH_SHORT).show()
-            }) { Text("Retirer") }
+            })
         }
     }
 }
@@ -704,25 +850,62 @@ private fun DataSettings(graph: AppGraph, focus: String?) {
                 "Les illustrations et les synopsis de la bibliothèque viennent d'abord de la page de l'œuvre sur le site lu. Quand elle n'en donne pas, ils sont cherchés sur AniList (annuaire public d'œuvres) : seul le titre de l'œuvre lui est envoyé, et le résultat n'est gardé que si le titre est exactement le même.",
                 s.coversOnline,
             ) { v -> store.update { it.copy(coversOnline = v) } }
+            SoftDivider()
             SwitchRow(
                 "Synopsis en français",
                 "Le résumé d'une œuvre est traduit en français sur le téléphone, avec le moteur de traduction choisi pour la lecture : une seule fois par œuvre, à l'ouverture de sa fiche, et seulement quand aucun chapitre ne se traduit. L'original reste lisible d'un appui (« Voir l'original »).",
                 s.synopsisFr,
             ) { v -> store.update { it.copy(synopsisFr = v) } }
-            GhostButton("Chercher les illustrations et synopsis manquants", {
+            SoftButton("Chercher les illustrations et synopsis manquants", {
                 graph.coverFetcher.retry(graph.library.library.series())
                 Toast.makeText(ctx, "Recherche lancée : les images arrivent une à une dans la bibliothèque", Toast.LENGTH_LONG).show()
-            })
+            }, compact = true)
             Hint("Chaque essai, réussi ou non, est noté dans le journal (Avancé › Diagnostic) avec sa raison.")
         }
         SettingsGroup("Stockage", "stockage") {
+            StorageBar(cacheBytes, appBytes, modelBytes)
             Text("Cache de traductions : ${String.format(Locale.FRANCE, "%.1f", cacheBytes / 1_048_576.0)} Mo", style = MaterialTheme.typography.bodyMedium)
             Text("Stockage de l'application : ${String.format(Locale.FRANCE, "%.1f", appBytes / 1_048_576.0)} Mo", style = MaterialTheme.typography.bodyMedium)
             Text("Modèles Gemma stockés : ${String.format(Locale.FRANCE, "%.2f", modelBytes / 1_000_000_000.0)} Go", style = MaterialTheme.typography.bodyMedium)
-            GhostButton("Vider le cache", {
+            SoftButton("Vider le cache", {
                 graph.cache.clear(); graph.controller.clearOverlays(); cacheBytes = graph.cache.diskBytes()
                 Toast.makeText(ctx, "Cache vidé", Toast.LENGTH_SHORT).show()
-            })
+            }, compact = true)
+        }
+    }
+}
+
+/** Répartition du stockage en une barre de pâte : cache, modèles, reste de l'application (les parts se remplissent en arrivant). */
+@Composable
+private fun StorageBar(cache: Long, app: Long, models: Long) {
+    val cs = MaterialTheme.colorScheme
+    val m = LocalMatter.current
+    val motion = LocalMotion.current
+    val total = (app + models).coerceAtLeast(1L).toFloat()
+    val other = (app - cache).coerceAtLeast(0L)
+    val parts = listOf(cache / total to cs.primary, models / total to cs.tertiary, other / total to cs.secondary)
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, motion.fill()) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(
+            Modifier.fillMaxWidth().height(12.dp).well(m, CircleShape).clip(CircleShape).drawBehind {
+                var x = 0f
+                val g = grow.value
+                for ((f, c) in parts) {
+                    val w = size.width * f * g
+                    if (w > 0.5f) drawRect(Brush.verticalGradient(listOf(lerp(c, Color.White, 0.2f), c)), topLeft = Offset(x, 0f), size = Size(w, size.height))
+                    x += w
+                }
+            },
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            listOf("Cache" to cs.primary, "Modèles" to cs.tertiary, "Application" to cs.secondary).forEach { (label, c) ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).drawBehind { drawCircle(c) })
+                    Spacer(Modifier.width(5.dp))
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                }
+            }
         }
     }
 }
@@ -739,56 +922,58 @@ private fun AdvancedSettings(graph: AppGraph, focus: String?) {
     PageScroll(focus) {
         SettingsGroup("Performance", "performance") {
             SwitchRow("Accélération GPU (expérimental)", "Plus rapide pour Gemma, mais peut échouer selon le téléphone (repli automatique sur le processeur).", s.useGpu) { v -> store.update { it.copy(useGpu = v) } }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                GhostButton("Tester CPU / GPU", { graph.gpuTest.run() }, enabled = !graph.gpuTest.running)
-                if (graph.gpuTest.running) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SoftButton("Tester CPU / GPU", { graph.gpuTest.run() }, enabled = !graph.gpuTest.running, compact = true)
+                if (graph.gpuTest.running) MochiLoader()
             }
             if (graph.gpuTest.summary.isNotEmpty()) Hint(graph.gpuTest.summary)
         }
         SettingsGroup("Diagnostic", "diagnostic") {
-            var journalTick by remember { mutableStateOf(0) }
+            var journalTick by remember { mutableIntStateOf(0) }
             val entries = remember(journalTick) { graph.journal.entries() }
             val kb = remember(journalTick) { graph.journal.sizeBytes() / 1024 }
             SwitchRow("Diagnostic de la détection", "Encadre le texte repéré (vert : utilisé, rouge : rejeté, avec la confiance). Désactive le cache.", s.diagnostic) { v -> store.update { it.copy(diagnostic = v) } }
-            HorizontalDivider()
+            SoftDivider()
             SwitchRow(
                 "Mode collecte (provisoire)",
                 "Traduit les chapitres sans rien afficher ni effacer, uniquement pour remplir le journal : ouvrez un chapitre, la traduction démarre seule, une jauge montre l'avancement et le chapitre suivant s'ouvre tout seul jusqu'à « Arrêter » ou la fin de la série. Le cache est ignoré (chaque page est retraduite et notée) et le journal peut grossir jusqu'à 40 Mo. Exportez-le ensuite avec le bouton ci-dessous.",
                 s.collectOnly,
             ) { v -> store.update { it.copy(collectOnly = v) }; graph.controller.resetCollect() }
-            HorizontalDivider()
+            SoftDivider()
             Text("Journal de traduction", style = MaterialTheme.typography.titleMedium)
             Hint("$entries entrée(s), $kb Ko : texte lu, traduction et problèmes repérés, page par page. Il reste sur le téléphone ; exportez-le pour signaler des erreurs.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GradientButton("Exporter", { graph.journal.share(ctx) }, enabled = entries > 0)
-                GhostButton("Effacer", { graph.journal.clear(); journalTick++ }, enabled = entries > 0)
+                PrimaryButton("Exporter", { graph.journal.share(ctx) }, enabled = entries > 0, compact = true)
+                SoftButton("Effacer", { graph.journal.clear(); journalTick++ }, enabled = entries > 0, compact = true)
             }
         }
         SettingsGroup("Bloqueur de publicités", "bloqueur") {
             Text("Listes de filtres", style = MaterialTheme.typography.titleMedium)
             Hint(graph.adFilters.summary)
             Hint("Issues d'uBlock Origin, EasyList et HaGeZi ; mises à jour toutes seules tous les quelques jours quand l'application est ouverte.")
-            GhostButton(if (graph.adFilters.updating) "Mise à jour…" else "Mettre à jour maintenant", { graph.adFilters.updateAsync { updateMsg = it } }, enabled = !graph.adFilters.updating)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                SoftButton(if (graph.adFilters.updating) "Mise à jour…" else "Mettre à jour maintenant", { graph.adFilters.updateAsync { updateMsg = it } }, enabled = !graph.adFilters.updating, compact = true)
+                if (graph.adFilters.updating) MochiLoader()
+            }
             updateMsg?.let { Hint(it, cs.primary) }
-            HorizontalDivider()
+            SoftDivider()
             Text("Journal du bloqueur", style = MaterialTheme.typography.titleMedium)
             Hint("${graph.adFilters.log.total()} action(s) depuis le démarrage. Utile si une image n'apparaît pas : il dit quelle règle l'a bloquée.")
-            GhostButton("Voir le journal", { logOpen = true })
+            SoftButton("Voir le journal", { logOpen = true }, compact = true)
         }
     }
     if (logOpen) {
         val text = graph.adFilters.log.export()
-        AlertDialog(
-            onDismissRequest = { logOpen = false },
-            title = { Text("Journal du bloqueur") },
-            text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Text(text.take(12000), style = MaterialTheme.typography.bodySmall) } },
-            confirmButton = {
-                TextButton(onClick = {
+        MochiDialog(
+            onDismissRequest = { logOpen = false }, title = "Journal du bloqueur",
+            buttons = { d ->
+                TextAction("Effacer", { d.close { graph.adFilters.log.clear(); logOpen = false } })
+                TextAction("Fermer", { d.close { logOpen = false } })
+                PrimaryButton("Partager", {
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text)
                     ctx.startActivity(android.content.Intent.createChooser(send, "Partager le journal").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                }) { Text("Partager") }
+                }, compact = true)
             },
-            dismissButton = { Row { TextButton(onClick = { graph.adFilters.log.clear(); logOpen = false }) { Text("Effacer") }; TextButton(onClick = { logOpen = false }) { Text("Fermer") } } },
-        )
+        ) { Text(text.take(12000), style = MaterialTheme.typography.bodySmall) }
     }
 }

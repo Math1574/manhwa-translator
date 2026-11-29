@@ -3,6 +3,11 @@ package app.manhwa
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,6 +54,7 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
     val gl = graph.glossary
     val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
     val version = graph.edits.version
     val chapters = remember(version) { Corrections.byChapter(graph.edits.snapshot(), graph.edits.originsSnapshot()) }
     val retained = remember(version, gl.corrections.size) { Corrections.orphanRetained(graph.edits.snapshot().flatMap { it.edits }, gl.current(null)) }
@@ -63,7 +69,7 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
 
         SettingsGroup("Textes et images ignorés ($ignoredCount)", "ignores") {
             IgnoredTextRows(graph)
-            HorizontalDivider()
+            SoftDivider()
             IgnoredImageRows(graph)
         }
 
@@ -80,7 +86,7 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
                 SubTitle(ignoredScopeLabel(series))
                 list.forEach { t -> TermRow(t.source, t.target, "Retirer") { gl.removeForSeries(series, t.source) } }
             }
-            HorizontalDivider()
+            SoftDivider()
             LinkRow("Ajouter ou modifier des termes", "Ouvre le glossaire", openGlossary)
         }
 
@@ -90,8 +96,8 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
             chapters.forEachIndexed { i, ch ->
                 val key = ch.url ?: "?"
                 val isOpen = expanded[key] ?: (i == 0)
-                if (i > 0) HorizontalDivider()
-                Row(Modifier.fillMaxWidth().clickable { expanded[key] = !isOpen }, verticalAlignment = Alignment.CenterVertically) {
+                if (i > 0) SoftDivider()
+                PressRow({ expanded[key] = !isOpen }, Modifier.fillMaxWidth()) {
                     Column(Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(ch.title, style = MaterialTheme.typography.titleMedium)
                         Text(
@@ -99,26 +105,29 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
                             style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                         )
                     }
-                    Icon(if (isOpen) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight, if (isOpen) "Replier" else "Déplier", tint = cs.onSurfaceVariant)
+                    // le chevron tourne d'un quart de tour à l'ouverture
+                    val turn = remember { Animatable(if (isOpen) 1f else 0f) }
+                    LaunchedEffect(isOpen) { turn.animateTo(if (isOpen) 1f else 0f, motion.select()) }
+                    Icon(Icons.Filled.KeyboardArrowRight, if (isOpen) "Replier" else "Déplier", Modifier.graphicsLayer { rotationZ = 90f * turn.value }, tint = cs.onSurfaceVariant)
                 }
-                if (isOpen) {
+                PopIn(isOpen, origin = TransformOrigin(0.5f, 0f)) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ch.items.forEach { item ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).padding(end = 8.dp)) {
                                 Text(item.label, style = MaterialTheme.typography.labelMedium, color = cs.primary)
                                 Text(item.detail, style = MaterialTheme.typography.bodyMedium)
                             }
-                            TextButton(onClick = {
+                            TextAction("Défaire", {
                                 c.undoCorrections(listOf(item))
                                 Toast.makeText(ctx, "Correction défaite", Toast.LENGTH_SHORT).show()
-                            }) { Text("Défaire") }
+                            })
                         }
                     }
-                    if (ch.items.size > 1) TextButton(onClick = { confirm = ch }) { Text("Tout défaire pour ce chapitre") }
-                }
+                    if (ch.items.size > 1) TextAction("Tout défaire pour ce chapitre", { confirm = ch })
+                } }
             }
             if (retained.isNotEmpty()) {
-                HorizontalDivider()
+                SoftDivider()
                 SubTitle("Traductions retenues (${retained.size})")
                 Hint("Une traduction écrite à la main est reprise chaque fois que le même texte est lu. Celles-ci ne sont plus liées à une correction listée ci-dessus (rétablie depuis l'éditeur, par exemple).")
                 retained.forEach { r -> TermRow(r.source, r.translation, "Retirer") { gl.removeCorrection(r.source) } }
@@ -126,18 +135,18 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
         }
     }
     confirm?.let { ch ->
-        AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("Défaire les corrections de ce chapitre ?") },
-            text = { Text("${ch.items.size} correction(s) de « ${ch.title} » seront retirées : les traductions automatiques reviennent sur ces pages.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    c.undoCorrections(ch.items); confirm = null
-                    Toast.makeText(ctx, "Corrections défaites", Toast.LENGTH_SHORT).show()
-                }) { Text("Tout défaire") }
+        MochiDialog(
+            onDismissRequest = { confirm = null }, title = "Défaire les corrections de ce chapitre ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirm = null } })
+                PrimaryButton("Tout défaire", {
+                    d.close {
+                        c.undoCorrections(ch.items); confirm = null
+                        Toast.makeText(ctx, "Corrections défaites", Toast.LENGTH_SHORT).show()
+                    }
+                }, compact = true)
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Annuler") } },
-        )
+        ) { Text("${ch.items.size} correction(s) de « ${ch.title} » seront retirées : les traductions automatiques reviennent sur ces pages.", style = MaterialTheme.typography.bodyMedium) }
     }
 }
 
@@ -146,6 +155,6 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
 private fun TermRow(source: String, target: String, action: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("$source  →  $target", Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = onClick) { Text(action) }
+        TextAction(action, onClick)
     }
 }

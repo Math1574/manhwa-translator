@@ -1,10 +1,23 @@
+@file:OptIn(androidx.compose.animation.ExperimentalSharedTransitionApi::class)
+
 package app.manhwa
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,41 +28,35 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.manhwa.core.BrowsingLibrary
@@ -64,20 +71,53 @@ import app.manhwa.core.SeriesSort
 /** Part de la page à partir de laquelle on propose de reprendre là où l'on s'était arrêté (en dessous, on repart du début). */
 private fun resumeAt(percent: Int, done: Boolean) = if (!done && percent in 4..93) percent else 0
 
-/** Ce qui est tapé ou choisi dans la liste des œuvres : conservé quand on ouvre une œuvre puis qu'on revient. */
+/** Ce qui est tapé ou choisi dans la liste des œuvres : conservé quand on ouvre une œuvre puis qu'on revient (avec l'endroit où la liste était défilée). */
 private class LibraryUi {
     var query by mutableStateOf("")
     var filter by mutableStateOf(SeriesFilter.ALL)
+    val seen = librarySeen
+}
+
+/** Lignes, chapitres et jauges déjà apparus (pendant la session) : revenir à la bibliothèque ne rejoue pas leur arrivée. */
+private val librarySeen = HashSet<Any>()
+
+/** Page de la bibliothèque : la liste, la fiche d'une œuvre et ses sous-pages, l'historique. [depth] : profondeur (pour le sens des transitions). */
+@Immutable
+private data class Route(val kind: Int, val key: String? = null) {
+    val depth get() = when (kind) { HOME -> 0; SERIES, HISTORY -> 1; else -> 2 }
+    companion object { const val HOME = 0; const val SERIES = 1; const val GLOSSARY = 2; const val MEMORY = 3; const val HISTORY = 4 }
+}
+
+// ---------- couverture partagée entre la liste et la fiche ----------
+
+/** Scènes de la transition partagée (la couverture vole de la ligne de la liste à l'en-tête de la fiche, et retour). Nulles : pas de vol. */
+private val LocalSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
+private val LocalRouteScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
+
+/** La couverture de l'œuvre [key] est la même d'une page à l'autre : elle passe de l'une à l'autre en volant (position, taille), au lieu de disparaître et réapparaître. */
+@Composable
+internal fun Modifier.sharedCover(key: String): Modifier {
+    val shared = LocalSharedScope.current ?: return this
+    val anim = LocalRouteScope.current ?: return this
+    return with(shared) {
+        this@sharedCover.sharedElement(
+            rememberSharedContentState("cover:$key"), anim,
+            boundsTransform = { _, _ -> spring(0.8f, 340f, Rect.VisibilityThreshold) },
+            clipInOverlayDuringTransition = OverlayClip(Forms.cover),
+        )
+    }
 }
 
 /**
  * Bibliothèque : œuvres lues (recherche, filtre En cours / Terminées / Favoris, tri), chapitres de chaque œuvre, pages enregistrées et historique. La reprise de lecture est sur l'accueil.
  * [onOpen] reçoit l'adresse et l'avancement à reprendre (0 = depuis le début). Les titres sont toujours simples : l'œuvre et le chapitre, pas le titre brut de la page.
+ * Passer d'une page à l'autre s'enfonce (vers une fiche) ou remonte (vers la liste) ; la couverture de l'œuvre vole de la liste à la fiche.
  */
 @Composable
 fun LibraryScreen(graph: AppGraph, onOpen: (url: String, resumeAt: Int) -> Unit) {
     val lib = graph.library.library
     val ui = remember { LibraryUi() }
+    val listState = rememberLazyListState()
     var seriesKey by remember { mutableStateOf<String?>(null) }
     var history by remember { mutableStateOf(false) }
     var glossary by remember { mutableStateOf(false) }
@@ -87,17 +127,45 @@ fun LibraryScreen(graph: AppGraph, onOpen: (url: String, resumeAt: Int) -> Unit)
     val entry = if (key == null) null else lib.series().firstOrNull { it.key == key }
     val exists = key == null || entry != null
     if (key != null && !exists) LaunchedEffect(key) { seriesKey = null; glossary = false; memory = false }
-    when {
-        history -> HistoryPage(graph, onBack = { history = false }, onOpen = { u -> onOpen(u, 0) })
-        key != null && entry != null && glossary -> SubPageBody("Glossaire · ${entry.title}", onBack = { glossary = false }) { GlossaryScreen(graph, key to entry.title) }
-        key != null && entry != null && memory -> SubPageBody("Mémoire · ${entry.title}", onBack = { memory = false }) { SeriesMemoryScreen(graph, key) }
-        key != null && exists -> SeriesPage(graph, key, onBack = { seriesKey = null }, onGlossary = { glossary = true }, onMemory = { memory = true }, onOpen = onOpen)
-        else -> LibraryHome(graph, ui, onOpenSeries = { seriesKey = it }, onHistory = { history = true }, onOpen = onOpen)
+    val route = when {
+        history -> Route(Route.HISTORY)
+        key != null && entry != null && glossary -> Route(Route.GLOSSARY, key)
+        key != null && entry != null && memory -> Route(Route.MEMORY, key)
+        key != null && exists -> Route(Route.SERIES, key)
+        else -> Route(Route.HOME)
+    }
+    val motion = LocalMotion.current
+    SharedTransitionLayout {
+        AnimatedContent(
+            targetState = route, label = "bibliothèque",
+            transitionSpec = {
+                if (motion.none) EnterTransition.None togetherWith ExitTransition.None
+                else if (targetState.depth >= initialState.depth) {
+                    // on s'enfonce : la page arrive d'un peu plus près, l'autre recule
+                    (fadeIn(motion.fade(220)) + scaleIn(motion.enter(), initialScale = motion.startScale(0.94f))) togetherWith
+                        (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(1.04f)))
+                } else {
+                    (fadeIn(motion.fade(220)) + scaleIn(motion.enter(), initialScale = motion.startScale(1.04f))) togetherWith
+                        (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(0.94f)))
+                }
+            },
+        ) { r ->
+            CompositionLocalProvider(LocalSharedScope provides (if (motion.lively) this@SharedTransitionLayout else null), LocalRouteScope provides this) {
+                val e = r.key?.let { k -> lib.series().firstOrNull { it.key == k } }
+                when (r.kind) {
+                    Route.HISTORY -> HistoryPage(graph, onBack = { history = false }, onOpen = { u -> onOpen(u, 0) })
+                    Route.GLOSSARY -> if (e != null) SubPageBody("Glossaire · ${e.title}", onBack = { glossary = false }) { GlossaryScreen(graph, e.key to e.title) }
+                    Route.MEMORY -> if (e != null) SubPageBody("Mémoire · ${e.title}", onBack = { memory = false }) { SeriesMemoryScreen(graph, e.key) }
+                    Route.SERIES -> if (r.key != null) SeriesPage(graph, r.key, onBack = { seriesKey = null }, onGlossary = { glossary = true }, onMemory = { memory = true }, onOpen = onOpen)
+                    else -> LibraryHome(graph, ui, listState, onOpenSeries = { seriesKey = it }, onHistory = { history = true }, onOpen = onOpen)
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun LibraryHome(graph: AppGraph, ui: LibraryUi, onOpenSeries: (String) -> Unit, onHistory: () -> Unit, onOpen: (String, Int) -> Unit) {
+private fun LibraryHome(graph: AppGraph, ui: LibraryUi, listState: LazyListState, onOpenSeries: (String) -> Unit, onHistory: () -> Unit, onOpen: (String, Int) -> Unit) {
     val lib = graph.library.library
     val cs = MaterialTheme.colorScheme
     val now = System.currentTimeMillis()
@@ -108,12 +176,11 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, onOpenSeries: (String) -
     val saved = remember(lib.favorites, ui.query) {
         lib.favorites.map { it to PageTitles.simple(it.url, it.title) }.filter { (f, t) -> LibraryView.matches(ui.query, t.main, t.detail ?: "", PageTitles.site(f.url)) }
     }
-    val seen = remember { HashSet<Any>() }
     val read = series.sumOf { it.doneChapters }
     val finished = series.count { it.finished }
     // les illustrations qui manquent sont cherchées en arrière-plan, celles de l'écran d'abord ; elles apparaissent une à une
     LaunchedEffect(shown, series) { graph.coverFetcher.request(shown); graph.coverFetcher.request(series) }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             ScreenHeader(
                 "Bibliothèque",
@@ -124,8 +191,8 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, onOpenSeries: (String) -
         }
         if (series.isEmpty()) {
             item {
-                GlassCard(Modifier.fillMaxWidth(), contentPadding = 22.dp) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MascotPortrait(132.dp) }
+                MochiCard(Modifier.fillMaxWidth(), contentPadding = 22.dp, shape = Forms.hero) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MascotPortrait(132.dp, always = true) }
                     Spacer(Modifier.height(8.dp))
                     Text("Rien à reprendre pour l'instant", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(6.dp))
@@ -142,26 +209,22 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, onOpenSeries: (String) -
                     Box(Modifier.weight(1f)) { SearchField(ui.query, { ui.query = it }, "Rechercher une œuvre") }
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(AppIcons.Sort, "Trier", tint = if (sort != SeriesSort.RECENT) cs.primary else cs.onSurfaceVariant) }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        MochiIconButton(AppIcons.Sort, "Trier", { menu = true }, tint = if (sort != SeriesSort.RECENT) cs.primary else cs.onSurfaceVariant)
+                        MochiMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             SeriesSort.values().forEach { option ->
-                                val mark: (@Composable () -> Unit)? = if (option == sort) { { Icon(Icons.Filled.Check, null, Modifier.size(18.dp)) } } else null
-                                DropdownMenuItem(
-                                    text = { Text(option.label) }, leadingIcon = mark,
-                                    onClick = { menu = false; graph.settingsStore.update { it.copy(librarySort = option.id) } },
-                                )
+                                MochiMenuItem(option.label, { menu = false; graph.settingsStore.update { it.copy(librarySort = option.id) } }, checked = option == sort)
                             }
                         }
                     }
-                    IconButton(onClick = onHistory) { Icon(AppIcons.Clock, "Historique", tint = cs.onSurfaceVariant) }
+                    MochiIconButton(AppIcons.Clock, "Historique", onHistory, tint = cs.onSurfaceVariant)
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SeriesFilter.values().forEach { f ->
-                        FilterChip(selected = ui.filter == f, onClick = { ui.filter = f }, label = { Text("${f.label} (${counts[f] ?: 0})") })
-                    }
-                }
+                val filters = SeriesFilter.values().toList()
+                ChipRow(
+                    filters.map { f -> "${f.label} (${counts[f] ?: 0})" }, filters.indexOf(ui.filter), { i -> ui.filter = filters[i] },
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
+                )
             }
             if (shown.isEmpty()) {
                 item {
@@ -172,22 +235,22 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, onOpenSeries: (String) -
                             ui.filter == SeriesFilter.FINISHED -> "Aucune œuvre terminée : ouvrez une œuvre et choisissez « Terminée »."
                             else -> "Aucune œuvre en cours."
                         },
-                        color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
             }
-            items(shown.withIndex().toList(), key = { it.value.key }) { (i, e) -> Entrance(e.key, i + 1, seen) { SeriesRow(graph, e, now) { onOpenSeries(e.key) } } }
+            items(shown.withIndex().toList(), key = { it.value.key }) { (i, e) -> Entrance(e.key, i + 1, ui.seen) { SeriesRow(graph, e, now, ui.seen) { onOpenSeries(e.key) } } }
         }
         if (saved.isNotEmpty()) {
             item { SectionLabel("Pages enregistrées") }
             items(saved, key = { "f" + it.first.url }) { (f, t) ->
-                GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(f.url, 0) }, contentPadding = 14.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                MochiCard(Modifier.fillMaxWidth(), onClick = { onOpen(f.url, 0) }, contentPadding = 0.dp, style = PressStyle.ROW) {
+                    Row(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(t.main, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(listOfNotNull(t.detail, PageTitles.site(f.url)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
                         }
-                        IconButton(onClick = { graph.library.removeFavorite(f.url) }) { Icon(Icons.Filled.Delete, "Retirer") }
+                        MochiIconButton(Icons.Filled.Delete, "Retirer", { graph.library.removeFavorite(f.url) }, tint = cs.onSurfaceVariant)
                     }
                 }
             }
@@ -197,26 +260,29 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, onOpenSeries: (String) -
 }
 
 /**
- * Synopsis de l'œuvre : cinq lignes, puis « Lire la suite » quand le texte est plus long ; un appui déplie ou replie. Il s'affiche en français dès que la traduction faite sur le téléphone est là
- * ([french]), avec « Voir l'original » pour lire le texte du site ; en attendant (ou si la traduction n'est pas possible) c'est l'original, avec la mention « Traduction en cours… » tant qu'elle se fait.
+ * Synopsis de l'œuvre : cinq lignes, puis « Lire la suite » quand le texte est plus long ; un appui déplie ou replie (la carte s'ouvre en douceur). Il s'affiche en
+ * français dès que la traduction faite sur le téléphone est là ([french]), avec « Voir l'original » pour lire le texte du site ; en attendant (ou si la traduction
+ * n'est pas possible) c'est l'original, avec la mention « Traduction en cours… » tant qu'elle se fait.
  */
 @Composable
 private fun SynopsisCard(original: String, french: String?, translating: Boolean) {
     val cs = MaterialTheme.colorScheme
+    val motion = LocalMotion.current
     var showOriginal by remember(original) { mutableStateOf(false) }
     val text = if (french != null && !showOriginal) french else original
     var expanded by remember(text) { mutableStateOf(false) }
     var overflow by remember(text) { mutableStateOf(false) }
-    GlassCard(Modifier.fillMaxWidth(), onClick = { expanded = !expanded }, contentPadding = 16.dp) {
+    MochiCard(Modifier.fillMaxWidth(), onClick = { expanded = !expanded }, contentPadding = 16.dp, style = PressStyle.ROW) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Synopsis", style = MaterialTheme.typography.titleSmall, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
             if (french != null) {
-                Text(
-                    if (showOriginal) "Voir la traduction" else "Voir l'original", style = MaterialTheme.typography.labelLarge, color = cs.primary,
-                    modifier = Modifier.clip(CircleShape).clickable { showOriginal = !showOriginal }.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                TextAction(if (showOriginal) "Voir la traduction" else "Voir l'original", { showOriginal = !showOriginal })
             } else if (translating) {
-                Text("Traduction en cours…", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MochiLoader(size = 14.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Traduction en cours…", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                }
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -224,6 +290,7 @@ private fun SynopsisCard(original: String, french: String?, translating: Boolean
             text, style = MaterialTheme.typography.bodyMedium,
             maxLines = if (expanded) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis,
             onTextLayout = { if (!expanded) overflow = it.hasVisualOverflow },
+            modifier = if (motion.none) Modifier else Modifier.animateContentSize(motion.glide()),
         )
         if (overflow || expanded) {
             Spacer(Modifier.height(6.dp))
@@ -232,52 +299,42 @@ private fun SynopsisCard(original: String, french: String?, translating: Boolean
     }
 }
 
-/** Pastille de statut (« Terminée »). */
+/** Une œuvre de la liste : couverture (qui volera vers la fiche), titre, statut, avancement en chapitres (jauge) et cœur. */
 @Composable
-private fun StatusChip(text: String, color: Color) {
-    Text(
-        text, style = MaterialTheme.typography.labelMedium, color = color,
-        modifier = Modifier.clip(CircleShape).background(color.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 2.dp),
-    )
-}
-
-@Composable
-private fun SeriesRow(graph: AppGraph, e: SeriesEntry, now: Long, onClick: () -> Unit) {
+private fun SeriesRow(graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableSet<Any>, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    GlassCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = 0.dp) {
+    MochiCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = 0.dp) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            CoverTile(graph, e.key, e.title, Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp).width(58.dp).height(84.dp))
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp)) {
+                CoverTile(graph, e.key, e.title, Modifier.width(60.dp).height(86.dp), raised = true, shared = true)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // la pastille « Terminée » suit le titre : la ligne de détails garde toute la largeur et ne se coupe jamais au milieu d'une date
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (e.finished) StatusChip("Terminée", cs.primary)
-                    Text(
-                        listOfNotNull(
-                            if (e.chapters > 0) "${e.chapters} chapitre${if (e.chapters > 1) "s" else ""}" else null,
-                            if (e.doneChapters > 0) "${e.doneChapters} lu${if (e.doneChapters > 1) "s" else ""}" else null,
-                            RelativeTime.fr(now, e.lastVisited),
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
-                    )
+                    Text(e.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (e.finished) StatusPill("Terminée", cs.primary)
                 }
-                if (e.chapters > 0 && e.doneChapters > 0) {
-                    LinearProgressIndicator(
-                        progress = { (e.doneChapters.toFloat() / e.chapters).coerceIn(0f, 1f) }, color = cs.primary, trackColor = Color.White.copy(alpha = 0.10f),
-                        modifier = Modifier.fillMaxWidth(0.7f).padding(top = 4.dp).height(4.dp).clip(CircleShape),
-                    )
-                }
-            }
-            IconButton(onClick = { graph.library.toggleSeriesFavorite(e.key, e.title) }) {
-                Icon(
-                    if (e.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (e.favorite) "Retirer des favoris" else "Ajouter aux favoris",
-                    tint = if (e.favorite) cs.secondary else cs.onSurfaceVariant,
+                Text(
+                    listOfNotNull(
+                        if (e.chapters > 0) "${e.chapters} chapitre${if (e.chapters > 1) "s" else ""}" else null,
+                        if (e.doneChapters > 0) "${e.doneChapters} lu${if (e.doneChapters > 1) "s" else ""}" else null,
+                        RelativeTime.fr(now, e.lastVisited),
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
+                if (e.chapters > 0 && e.doneChapters > 0) {
+                    MochiProgress((e.doneChapters.toFloat() / e.chapters).coerceIn(0f, 1f), Modifier.fillMaxWidth(0.72f).padding(top = 4.dp), height = 5.dp, key = "row:" + e.key + e.doneChapters, seen = seen)
+                }
             }
+            PopToggle(
+                e.favorite, Icons.Filled.Favorite, Icons.Filled.FavoriteBorder, if (e.favorite) "Retirer des favoris" else "Ajouter aux favoris",
+                { graph.library.toggleSeriesFavorite(e.key, e.title) }, Modifier.padding(end = 4.dp),
+            )
         }
     }
 }
 
-/** Fiche d'une œuvre : continuer, chapitre suivant, page de l'œuvre et liste des chapitres avec leur avancement. */
+/** Fiche d'une œuvre : en-tête à sa couleur (couverture, titre, statut), continuer, chapitre suivant, page de l'œuvre et liste des chapitres avec leur avancement. */
 @Composable
 private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGlossary: () -> Unit, onMemory: () -> Unit, onOpen: (String, Int) -> Unit) {
     val lib = graph.library.library
@@ -289,17 +346,17 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
     var confirm by remember { mutableStateOf(false) }
     var chapterQuery by remember { mutableStateOf("") }
     val shownChapters = remember(chapters, chapterQuery) { LibraryView.chapters(chapters, chapterQuery) }
-    val seen = remember { HashSet<Any>() }
+    val seen = librarySeen
     if (entry == null) return
     LaunchedEffect(key) { graph.coverFetcher.request(listOf(entry)) }
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text("Oublier cette œuvre ?") },
-            text = { Text("Ses chapitres, leur avancement et son favori seront retirés de la bibliothèque. Les traductions déjà calculées restent en cache.") },
-            confirmButton = { Button(onClick = { confirm = false; graph.library.removeSeries(key); graph.covers.forget(key); onBack() }) { Text("Oublier") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Annuler") } },
-        )
+        MochiDialog(
+            onDismissRequest = { confirm = false }, title = "Oublier cette œuvre ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirm = false } })
+                PrimaryButton("Oublier", { d.close { confirm = false; graph.library.removeSeries(key); graph.covers.forget(key); onBack() } }, compact = true)
+            },
+        ) { Text("Ses chapitres, leur avancement et son favori seront retirés de la bibliothèque. Les traductions déjà calculées restent en cache.", style = MaterialTheme.typography.bodyMedium) }
     }
     val synopsis = graph.covers.synopsis.textOf(key)
     val synopsisFr = graph.covers.synopsis.frenchOf(key)
@@ -312,88 +369,63 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
+                MochiIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onBack)
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { graph.library.toggleSeriesFavorite(key, entry.title) }) {
-                    Icon(
-                        if (entry.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, if (entry.favorite) "Retirer des favoris" else "Ajouter aux favoris",
-                        tint = if (entry.favorite) cs.secondary else cs.onSurfaceVariant,
-                    )
-                }
+                PopToggle(entry.favorite, Icons.Filled.Favorite, Icons.Filled.FavoriteBorder, if (entry.favorite) "Retirer des favoris" else "Ajouter aux favoris", { graph.library.toggleSeriesFavorite(key, entry.title) })
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Plus d'actions") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Chercher l'illustration") }, onClick = { menu = false; graph.coverFetcher.retry(listOf(entry)) })
-                        DropdownMenuItem(text = { Text("Oublier cette œuvre") }, onClick = { menu = false; confirm = true })
+                    MochiIconButton(Icons.Filled.MoreVert, "Plus d'actions", { menu = true })
+                    MochiMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        MochiMenuItem("Chercher l'illustration", { menu = false; graph.coverFetcher.retry(listOf(entry)) })
+                        MochiMenuItem("Oublier cette œuvre", { menu = false; confirm = true }, destructive = true)
                     }
                 }
             }
         }
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                CoverTile(graph, key, entry.title, Modifier.width(96.dp).height(138.dp))
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(entry.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    Text(entry.host, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            // en-tête : une pâte éclairée de la couleur de l'œuvre
+            MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp, shape = Forms.hero, tint = seriesColor(key)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CoverTile(graph, key, entry.title, Modifier.width(108.dp).height(156.dp), raised = true, shared = true)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(entry.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        Text(entry.host, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                        Spacer(Modifier.height(4.dp))
+                        Segmented(listOf("En cours", "Terminée"), if (entry.finished) 1 else 0, { i -> graph.library.setFinished(key, i == 1) }, compact = true)
+                    }
+                }
+                PopIn(entry.finished) {
+                    Text("Elle repasse en cours dès que vous ouvrez un nouveau chapitre.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
                 }
             }
         }
         if (synopsis != null) item { SynopsisCard(synopsis, synopsisFr, key in graph.synopsisFrench.pending) }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = !entry.finished, onClick = { graph.library.setFinished(key, false) }, label = { Text("En cours") })
-                    FilterChip(selected = entry.finished, onClick = { graph.library.setFinished(key, true) }, label = { Text("Terminée") })
-                }
-                if (entry.finished) Text("Elle repasse en cours dès que vous ouvrez un nouveau chapitre.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 if (nextUrl != null) {
-                    GradientButton("Lire le chapitre suivant", { onOpen(nextUrl, 0) }, Modifier.fillMaxWidth())
-                    GhostButton("Relire · ${entry.chapter ?: "dernière page"}", { onOpen(entry.lastUrl, 0) }, Modifier.fillMaxWidth())
+                    PrimaryButton("Lire le chapitre suivant", { onOpen(nextUrl, 0) }, Modifier.fillMaxWidth())
+                    SoftButton("Relire · ${entry.chapter ?: "dernière page"}", { onOpen(entry.lastUrl, 0) }, Modifier.fillMaxWidth())
                 } else {
-                    GradientButton(
+                    PrimaryButton(
                         if (resume > 0) "Reprendre · ${entry.chapter ?: "dernière page"} ($resume %)" else "Continuer · ${entry.chapter ?: "dernière page"}",
                         { onOpen(entry.lastUrl, resume) }, Modifier.fillMaxWidth(),
                     )
                 }
-                if (seriesUrl != null) GhostButton("Page de l'œuvre sur le site", { onOpen(seriesUrl, 0) }, Modifier.fillMaxWidth())
+                if (seriesUrl != null) SoftButton("Page de l'œuvre sur le site", { onOpen(seriesUrl, 0) }, Modifier.fillMaxWidth())
             }
         }
         item {
             val n = graph.glossary.seriesTerms.count { it.series == key }
-            GlassCard(Modifier.fillMaxWidth(), onClick = onGlossary, contentPadding = 14.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Bookmark, null, Modifier.size(22.dp), tint = cs.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Glossaire de cette œuvre", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            if (n == 0) "Aucun terme : noms et mots à traduire comme vous le voulez" else "$n terme${if (n > 1) "s" else ""} propre${if (n > 1) "s" else ""} à cette œuvre",
-                            style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
-                        )
-                    }
-                    Icon(Icons.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
-                }
-            }
+            LinkCard(
+                AppIcons.Bookmark, "Glossaire de cette œuvre",
+                if (n == 0) "Aucun terme : noms et mots à traduire comme vous le voulez" else "$n terme${if (n > 1) "s" else ""} propre${if (n > 1) "s" else ""} à cette œuvre",
+                onGlossary,
+            )
         }
         item {
             // ce que la traduction a retenu de l'œuvre (personnages, narrateur, termes, lettres mal lues) : à voir et à corriger
             val mem = remember(key) { try { graph.seriesMemory.stored(key).let { m -> synchronized(m) { m.view(null, Lexicon.peek()) } } } catch (_: Throwable) { null } }
-            GlassCard(Modifier.fillMaxWidth(), onClick = onMemory, contentPadding = 14.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Book, null, Modifier.size(22.dp), tint = cs.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text("Mémoire de cette œuvre", style = MaterialTheme.typography.titleMedium)
-                        Text(memorySummary(mem), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                    }
-                    Icon(Icons.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
-                }
-            }
+            LinkCard(AppIcons.Book, "Mémoire de cette œuvre", memorySummary(mem), onMemory)
         }
         item { SectionLabel(if (chapterQuery.isBlank()) "Chapitres (${chapters.size})" else "Chapitres (${shownChapters.size} sur ${chapters.size})") }
         if (chapters.size > 8) item { SearchField(chapterQuery, { chapterQuery = it }, "Chercher un chapitre (numéro ou mot)") }
@@ -401,44 +433,47 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
         items(shownChapters.withIndex().toList(), key = { it.value.url }) { (i, ch) ->
             Entrance(ch.url, i, seen) {
                 // un chapitre s'ouvre en haut : l'endroit où l'on s'était arrêté est proposé par le bouton « Reprendre à N % » (et par « Reprendre » plus haut), pas imposé
-                GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(ch.url, 0) }, contentPadding = 0.dp) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                MochiCard(Modifier.fillMaxWidth(), onClick = { onOpen(ch.url, 0) }, contentPadding = 0.dp) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                             Text(ch.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val chipColor = if (ch.done) cs.primary else if (ch.percent > 0) cs.tertiary else cs.onSurfaceVariant
-                                Text(
-                                    if (ch.done) "Lu" else if (ch.percent > 0) "En cours · ${ch.percent} %" else "Ouvert",
-                                    style = MaterialTheme.typography.labelMedium, color = chipColor,
-                                    modifier = Modifier.clip(CircleShape).background(chipColor.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 2.dp),
-                                )
+                                StatusPill(if (ch.done) "Lu" else if (ch.percent > 0) "En cours · ${ch.percent} %" else "Ouvert", chipColor)
                                 Text(RelativeTime.fr(now, ch.lastVisited), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                             }
                             // part du chapitre déjà traduite (notée pendant la lecture) ; rien n'est affiché pour un chapitre lu avant que ce suivi existe
-                            if (ch.translated > 0) {
-                                Text(
-                                    "Traduit à ${ch.translated} %", style = MaterialTheme.typography.labelMedium, color = cs.secondary,
-                                    modifier = Modifier.padding(top = 4.dp).clip(CircleShape).background(cs.secondary.copy(alpha = 0.14f)).padding(horizontal = 9.dp, vertical = 2.dp),
-                                )
-                            }
+                            if (ch.translated > 0) StatusPill("Traduit à ${ch.translated} %", cs.secondary, Modifier.padding(top = 5.dp))
                             if (!ch.done && ch.percent > 0) {
-                                LinearProgressIndicator(
-                                    progress = { ch.percent / 100f }, color = cs.tertiary, trackColor = Color.White.copy(alpha = 0.10f),
-                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp, end = 14.dp).height(4.dp).clip(CircleShape),
-                                )
+                                MochiProgress(ch.percent / 100f, Modifier.fillMaxWidth().padding(top = 7.dp, end = 14.dp), color = cs.tertiary, height = 5.dp, key = ch.url + ch.percent, seen = seen)
                             }
                         }
-                        IconButton(onClick = { graph.library.markDone(ch.url, !ch.done) }) {
-                            Icon(
-                                AppIcons.DoneAll, if (ch.done) "Marquer comme non lu" else "Marquer comme lu",
-                                tint = if (ch.done) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.45f),
-                            )
-                        }
+                        PopToggle(
+                            ch.done, AppIcons.DoneAll, AppIcons.DoneAll, if (ch.done) "Marquer comme non lu" else "Marquer comme lu",
+                            { graph.library.markDone(ch.url, !ch.done) }, colorOn = cs.primary, colorOff = cs.onSurfaceVariant.copy(alpha = 0.45f),
+                        )
                     }
                 }
             }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+/** Carte qui mène à une autre page : pastille d'icône, titre, résumé et chevron. */
+@Composable
+internal fun LinkCard(icon: ImageVector, title: String, summary: String, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    MochiCard(Modifier.fillMaxWidth(), onClick = onClick, contentPadding = 14.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBlob(icon, size = 40.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            Icon(Icons.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+        }
     }
 }
 
@@ -453,25 +488,29 @@ private fun HistoryPage(graph: AppGraph, onBack: () -> Unit, onOpen: (String) ->
     val rows = remember(titled, query) {
         (if (query.isBlank()) titled else titled.filter { (h, t) -> LibraryView.matches(query, t.main, t.detail ?: "", PageTitles.site(h.url)) }).take(200)
     }
+    val seen = remember { HashSet<Any>() }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") }
-                Text("Historique", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                TextButton(onClick = { graph.library.clearHistory() }, enabled = lib.history.isNotEmpty()) { Text("Tout effacer") }
+                MochiIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onBack)
+                Text("Historique", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                TextAction("Tout effacer", { graph.library.clearHistory() }, enabled = lib.history.isNotEmpty())
             }
         }
         if (lib.history.isNotEmpty()) item { SearchField(query, { query = it }, "Rechercher dans l'historique") }
         if (lib.history.isEmpty()) item { Text("Aucune page ouverte pour l'instant.", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp)) }
         else if (rows.isEmpty()) item { Text("Aucune page ne correspond.", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp)) }
-        items(rows, key = { "h" + it.first.url }) { (h, t) ->
-            GlassCard(Modifier.fillMaxWidth(), onClick = { onOpen(h.url) }, contentPadding = 0.dp) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                        Text(t.main, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(t.detail, PageTitles.site(h.url), RelativeTime.fr(now, h.visitedAt)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+        items(rows.withIndex().toList(), key = { "h" + it.value.first.url }) { (i, row) ->
+            val (h, t) = row
+            Entrance(h.url, i, seen) {
+                MochiCard(Modifier.fillMaxWidth(), onClick = { onOpen(h.url) }, contentPadding = 0.dp, style = PressStyle.ROW) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                            Text(t.main, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOfNotNull(t.detail, PageTitles.site(h.url), RelativeTime.fr(now, h.visitedAt)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+                        }
+                        MochiIconButton(Icons.Filled.Delete, "Supprimer", { graph.library.removeHistory(h.url) }, tint = cs.onSurfaceVariant)
                     }
-                    IconButton(onClick = { graph.library.removeHistory(h.url) }) { Icon(Icons.Filled.Delete, "Supprimer") }
                 }
             }
         }

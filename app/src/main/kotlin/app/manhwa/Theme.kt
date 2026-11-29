@@ -46,10 +46,13 @@ private fun accentOf(name: String): Accent = when (name) {
     else -> Accent(262f, Color(0xFFB69CFF), Color(0xFF1E0B50), Color(0xFF4A2CA6), Color(0xFFE9DFFF), Color(0xFFF0A6FF), Color(0xFF3F0A52), Color(0xFF6A2A86), Color(0xFFFBDDFF), Color(0xFFFFC56B))
 }
 
-/** Réglages visuels exposés aux écrans : fond choisi, mascotte, animations réduites, teinte de l'accent. */
-class Look(val background: String, val mascot: Boolean, val reducedMotion: Boolean, val hue: Float, val mascotName: String = "mochi")
+/** Réglages visuels exposés aux écrans : fond choisi, mascotte, mouvement (vivant, sobre, aucun), teinte de l'accent. */
+class Look(val background: String, val mascot: Boolean, val motion: String, val hue: Float, val mascotName: String = "mochi") {
+    /** Mouvement sobre ou coupé : la mascotte se tient calme. */
+    val reducedMotion: Boolean get() = motion != "vivant"
+}
 
-val LocalLook = compositionLocalOf { Look("crepuscule", true, false, 262f) }
+val LocalLook = compositionLocalOf { Look("crepuscule", true, "vivant", 262f) }
 
 private fun schemeFor(accent: Accent, background: String): ColorScheme {
     val h = accent.hue
@@ -82,18 +85,19 @@ private fun appTypography(): Typography {
         headlineLarge = b.headlineLarge.copy(fontFamily = Heading, fontWeight = FontWeight.SemiBold),
         headlineMedium = b.headlineMedium.copy(fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = 29.sp, lineHeight = 34.sp),
         headlineSmall = b.headlineSmall.copy(fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 29.sp),
-        titleLarge = b.titleLarge.copy(fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = 21.sp),
-        titleMedium = b.titleMedium.copy(fontFamily = Body, fontWeight = FontWeight.Bold, fontSize = 16.sp),
-        titleSmall = b.titleSmall.copy(fontFamily = Heading, fontWeight = FontWeight.Medium, fontSize = 14.sp, letterSpacing = 0.4.sp),
+        titleLarge = b.titleLarge.copy(fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 26.sp),
+        titleMedium = b.titleMedium.copy(fontFamily = Body, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 21.sp),
+        titleSmall = b.titleSmall.copy(fontFamily = Heading, fontWeight = FontWeight.Medium, fontSize = 14.sp, letterSpacing = 0.3.sp),
         bodyLarge = b.bodyLarge.copy(fontFamily = Body, fontWeight = FontWeight.Normal),
         bodyMedium = b.bodyMedium.copy(fontFamily = Body, fontWeight = FontWeight.Normal),
         bodySmall = b.bodySmall.copy(fontFamily = Body, fontWeight = FontWeight.Normal),
-        labelLarge = b.labelLarge.copy(fontFamily = Body, fontWeight = FontWeight.Bold),
-        labelMedium = b.labelMedium.copy(fontFamily = Body, fontWeight = FontWeight.SemiBold),
+        labelLarge = b.labelLarge.copy(fontFamily = Body, fontWeight = FontWeight.Bold, letterSpacing = 0.2.sp),
+        labelMedium = b.labelMedium.copy(fontFamily = Heading, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
         labelSmall = b.labelSmall.copy(fontFamily = Body, fontWeight = FontWeight.SemiBold),
     )
 }
 
+// (formes des quelques éléments Material restants ; les nôtres ont des coins continus : voir Forms)
 private val ManhwaShapes = Shapes(
     extraSmall = RoundedCornerShape(10.dp),
     small = RoundedCornerShape(14.dp),
@@ -105,9 +109,11 @@ private val ManhwaShapes = Shapes(
 @Composable
 fun ManhwaTheme(settings: AppSettings, content: @Composable () -> Unit) {
     val accent = accentOf(settings.themeAccent)
-    val look = Look(settings.themeBackground, settings.showMascot, settings.reducedMotion, accent.hue, settings.themeMascot)
+    val look = Look(settings.themeBackground, settings.showMascot, settings.motion, accent.hue, settings.themeMascot)
     val scheme = remember(settings.themeAccent, settings.themeBackground) { schemeFor(accent, settings.themeBackground) }
-    CompositionLocalProvider(LocalLook provides look) {
+    val matter = remember(settings.themeAccent, settings.themeBackground) { matterFor(accent.hue, settings.themeBackground, accent.primary, accent.container) }
+    val motion = remember(settings.motion) { motionOf(settings.motion) }
+    CompositionLocalProvider(LocalLook provides look, LocalMatter provides matter, LocalMotion provides motion) {
         MaterialTheme(colorScheme = scheme, shapes = ManhwaShapes, typography = remember { appTypography() }, content = content)
     }
 }
@@ -118,40 +124,14 @@ fun accentHueOf(name: String): Float = accentOf(name).hue
 /** Couleurs de l'aperçu d'un accent dans les réglages (pastille). */
 fun accentSwatch(name: String): Pair<Color, Color> = accentOf(name).let { it.primary to it.secondary }
 
-/**
- * Lueur violette douce autour de l'élément quand [active] (on le touche, il est sélectionné) : trois halos de plus en plus larges et transparents, qui s'allument vite et
- * s'éteignent lentement. Dessinée derrière l'élément et hors de ses bornes.
- */
-@Composable
-fun Modifier.glow(active: Boolean, color: Color, corner: Dp = 16.dp, spread: Dp = 14.dp, strength: Float = 0.22f): Modifier {
-    val a by animateFloatAsState(if (active) 1f else 0f, tween(if (active) 90 else 360), label = "glow")
-    return this.drawBehind {
-        if (a > 0.01f) {
-            val sp = spread.toPx(); val cr = corner.toPx()
-            for (i in 3 downTo 1) {
-                val g = sp * i / 3f
-                drawRoundRect(
-                    color = color.copy(alpha = strength * a * (4 - i) / 3f),
-                    topLeft = Offset(-g, -g), size = Size(size.width + 2 * g, size.height + 2 * g), cornerRadius = CornerRadius(cr + g),
-                )
-            }
-        }
-    }
-}
-
-/** Clic avec lueur violette tant qu'on appuie (en plus de l'ondulation habituelle). */
-@Composable
-fun Modifier.glowClickable(corner: Dp = 16.dp, enabled: Boolean = true, onClick: () -> Unit): Modifier {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    return this.glow(pressed, MaterialTheme.colorScheme.primary, corner).clickable(interactionSource = src, indication = LocalIndication.current, enabled = enabled, onClick = onClick)
-}
-
-/** Couleur propre à une œuvre (stable : déduite de son titre), pour sa pastille dans la bibliothèque. */
+/** Couleur propre à une œuvre (stable : déduite de son titre), pour sa pastille dans la bibliothèque et la lueur de sa carte. */
 fun seriesColor(key: String): Color {
     val h = (key.hashCode().toLong() and 0x7fffffffL) % 360L
     return Color.hsv(h.toFloat(), 0.42f, 0.62f)
 }
+
+/** Noms des accents comme des parfums de mochi (le violet est l'ube, l'émeraude le matcha…) : affichés sous le nom de la couleur. */
+fun accentFlavor(name: String): String = when (name) { "indigo" -> "myrtille"; "rose" -> "sakura"; "emeraude" -> "matcha"; "ambre" -> "kinako"; else -> "ube" }
 
 private fun vec(name: String, path: String): ImageVector =
     ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()

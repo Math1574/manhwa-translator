@@ -1745,8 +1745,11 @@ fun artEraseTests() {
 
     T.test("réglages : apparence mémorisée, valeurs inconnues ramenées aux valeurs par défaut") {
         val d = AppSettings(); T.ok(d.themeAccent == "violet" && d.themeBackground == "crepuscule" && !d.reducedMotion && d.showMascot, "défauts")
-        val r = AppSettings.parse(AppSettings(themeAccent = "rose", themeBackground = "noir", reducedMotion = true, showMascot = false).serialize())
-        T.ok(r.themeAccent == "rose" && r.themeBackground == "noir" && r.reducedMotion && !r.showMascot, "aller-retour")
+        val r = AppSettings.parse(AppSettings(themeAccent = "rose", themeBackground = "noir", motion = "sobre", showMascot = false).serialize())
+        T.ok(r.themeAccent == "rose" && r.themeBackground == "noir" && r.reducedMotion && r.motion == "sobre" && !r.showMascot, "aller-retour")
+        T.ok(AppSettings.parse(AppSettings(motion = "aucun").serialize()).motion == "aucun", "mouvement : aucun retenu")
+        T.ok(AppSettings.parse("reducedMotion=true").motion == "sobre" && AppSettings.parse("reducedMotion=false").motion == "vivant", "ancien réglage « animations réduites » repris")
+        T.ok(AppSettings.parse("motion=tourbillon").motion == "vivant" && d.motion == "vivant", "mouvement inconnu : vivant")
         val bad = AppSettings.parse("themeAccent=fluo\nthemeBackground=arc-en-ciel\nthemeMascot=licorne\n"); T.ok(bad.themeAccent == "violet" && bad.themeBackground == "crepuscule" && bad.themeMascot == "mochi", "inconnu : défaut")
         T.ok(AppSettings().themeMascot == "mochi", "mascotte par défaut")
         T.ok(AppSettings.parse("themeMascot=hibou\n").themeMascot == "mochi", "ancienne mascotte : remplacée par le mochi")
