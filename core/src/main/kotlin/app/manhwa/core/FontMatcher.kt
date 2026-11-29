@@ -92,17 +92,6 @@ object FontMatcher {
         return if (perim == 0) 0f else 2f * area / perim / h
     }
 
-    /** Score d'une famille (sans épaississement ni inclinaison) pour une ligne : ressemblance de forme, déformation imposée, écart de graisse. Null si la ligne ne peut pas être dessinée. */
-    fun lineScore(l: LineInk, r: GlyphRenderer, family: String): Float? {
-        val g = r.render(l.text, family, 0f, 0f, l.w, l.h) ?: return null
-        var inter = 0; var uni = 0
-        for (i in l.mask.indices) { val a = l.mask[i]; val b = g.mask[i]; if (a && b) inter++; if (a || b) uni++ }
-        val iou = if (uni == 0) 0f else inter.toFloat() / uni
-        val so = strokeRatio(l.mask, l.w, l.h); val sc = strokeRatio(g.mask, l.w, l.h)
-        val weightPenalty = if (so > 0f && sc > 0f) 0.6f * abs(ln(sc / so)) else 0f
-        return iou - 0.30f * abs(ln(max(g.stretch, 1e-3f))) - weightPenalty
-    }
-
     /**
      * Inclinaison d'une ligne, dans l'unité de l'inclinaison de texte d'Android (0 = droit ; environ −0,2 pour de l'italique incliné vers la droite). Méthode classique de redressement :
      * on cisaille l'encre de plusieurs valeurs et on garde celle qui rend les colonnes les plus « pointues » (les traits verticaux s'alignent). Robuste aux lignes soudées ou bruitées,

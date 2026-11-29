@@ -62,16 +62,4 @@ object Sites {
     private val shortSecondLevel = hashSetOf("co", "com", "org", "net", "gov", "ac", "edu", "ne", "or")
 
     fun sameSite(a: String?, b: String?): Boolean = a != null && b != null && registrable(a) == registrable(b)
-
-    /** Vrai si l'hôte ou l'un de ses domaines parents (a.b.c → a.b.c, b.c, c) figure dans l'ensemble. */
-    fun hostInSet(host: String, set: Set<String>): Boolean {
-        if (set.isEmpty()) return false
-        var d = host
-        while (true) {
-            if (d in set) return true
-            val i = d.indexOf('.')
-            if (i < 0) return false
-            d = d.substring(i + 1)
-        }
-    }
 }

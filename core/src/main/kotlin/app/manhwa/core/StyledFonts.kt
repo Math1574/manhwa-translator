@@ -18,8 +18,8 @@ import kotlin.math.max
  * quand le lettrage est celui d'une candidate, elle est retrouvée dans près de la moitié des cas (la plupart des autres sont ceux où une police ordinaire convient aussi).
  */
 object StyledFonts {
-    /** Ce que le choix ordinaire ne connaît pas d'un bloc : texte d'origine, texte clair sur fond sombre, bloc dans une bulle. */
-    class Hint(val source: String, val lightOnDark: Boolean, val inBubble: Boolean = false)
+    /** Ce que le choix ordinaire ne connaît pas d'un bloc : texte d'origine, texte clair sur fond sombre. */
+    class Hint(val source: String, val lightOnDark: Boolean)
 
     /** Police stylisée retenue pour un bloc, et la raison (journal de diagnostic). */
     class Pick(val id: String, val reason: String)

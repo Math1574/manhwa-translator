@@ -22,7 +22,6 @@ data class AppSettings(
     val autoTranslate: Boolean = true,
     val mode: QualityMode = QualityMode.FAST,
     val maxPrefetchPages: Int = 3,
-    val cacheMaxMb: Int = 50,
     val engine: TranslationEngineChoice = TranslationEngineChoice.MLKIT,
     val useGpu: Boolean = false,
     val diagnostic: Boolean = false,
@@ -77,14 +76,13 @@ data class AppSettings(
     fun sanitized() = copy(
         textScale = textScale.coerceIn(0.5f, 2.0f),
         maxPrefetchPages = maxPrefetchPages.coerceIn(0, 10),
-        cacheMaxMb = cacheMaxMb.coerceIn(10, 500),
         mascotBounce = mascotBounce.coerceIn(0.2f, 0.9f),
     )
 
     fun serialize(): String = Properties().also {
         it["source"] = source.name; it["target"] = target.name; it["textScale"] = textScale.toString()
         it["autoTranslate"] = autoTranslate.toString(); it["mode"] = mode.name
-        it["maxPrefetchPages"] = maxPrefetchPages.toString(); it["cacheMaxMb"] = cacheMaxMb.toString()
+        it["maxPrefetchPages"] = maxPrefetchPages.toString()
         it["schema"] = "2"; it["engine"] = engine.name; it["useGpu"] = useGpu.toString(); it["diagnostic"] = diagnostic.toString(); it["enhancedOcr"] = enhancedOcr.toString(); it["refinePass"] = refinePass.toString(); it["blockAds"] = blockAds.toString(); it["autoReread"] = autoReread.toString(); it["translateSfx"] = translateSfx.toString()
         it["themeAccent"] = themeAccent; it["themeBackground"] = themeBackground; it["motion"] = motion; it["reducedMotion"] = reducedMotion.toString(); it["showMascot"] = showMascot.toString(); it["themeMascot"] = themeMascot; it["adAllowSites"] = adAllowSites; it["adAllowTargets"] = adAllowTargets
         it["readTranslate"] = readTranslate.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString(); it["mascotBounce"] = mascotBounce.toString()
@@ -103,7 +101,6 @@ data class AppSettings(
                 if (p.getProperty("schema") == "2") (p.getProperty("autoTranslate")?.toBooleanStrictOrNull() ?: d.autoTranslate) else true, // anciens réglages : lecture sans interaction par défaut
                 en("mode", QualityMode.values(), d.mode),
                 p.getProperty("maxPrefetchPages")?.toIntOrNull() ?: d.maxPrefetchPages,
-                p.getProperty("cacheMaxMb")?.toIntOrNull() ?: d.cacheMaxMb,
                 en("engine", TranslationEngineChoice.values(), d.engine),
                 p.getProperty("useGpu")?.toBooleanStrictOrNull() ?: d.useGpu,
                 p.getProperty("diagnostic")?.toBooleanStrictOrNull() ?: d.diagnostic,

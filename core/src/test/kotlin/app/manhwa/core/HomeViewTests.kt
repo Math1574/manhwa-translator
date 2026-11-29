@@ -46,16 +46,6 @@ fun homeViewTests() {
         T.eq("Zulu Quest", HomeView.ongoing(l.series()).first().title, "la plus récente d'abord")
     }
 
-    T.test("pastille : initiales des deux premiers mots utiles, ou deux premiers signes") {
-        T.eq("BA", HomeView.initials("The Beginning After The End"))
-        T.eq("SL", HomeView.initials("Solo Leveling"))
-        T.eq("So", HomeView.initials("Solo"))
-        T.eq("PP", HomeView.initials("Le Petit Prince"), "article ignoré")
-        T.eq("나혼", HomeView.initials("나혼자만레벨업"), "écriture sans espaces : les deux premiers signes")
-        T.eq("?", HomeView.initials("  !!  "))
-        T.eq("Ho", HomeView.initials("the Hobbit"), "mot vide ignoré, un seul mot")
-    }
-
     T.test("sites : clé, page d'accueil et nom lisibles") {
         T.eq("alpha.test", HomeView.siteKey("https://www.Alpha.test/comics/x/chapter/1?a=1#z"))
         T.eq("10.0.2.2:8000", HomeView.siteKey("http://10.0.2.2:8000/comics/x"))

@@ -62,9 +62,8 @@ class TranslationBatcher(
 
     private val thread = Thread({ loop() }, "traduction-groupee").apply { isDaemon = true; start() }
 
-    /** Pour les tests et le diagnostic : nombre d'appels faits au moteur et taille du dernier groupe. */
+    /** Pour les tests et le diagnostic : nombre d'appels faits au moteur. */
     @Volatile var engineCalls = 0; private set
-    @Volatile var lastBatchPages = 0; private set
 
     override fun usesGlossaryPrompt(): Boolean = engine.usesGlossaryPrompt()
 
@@ -167,7 +166,6 @@ class TranslationBatcher(
                 val ms = System.currentTimeMillis() - t0
                 var at = 0
                 for (r in batch) { r.result = combined.subList(at, at + r.texts.size).toList(); at += r.texts.size; r.pages = batch.size; r.engineMs = ms; r.detail = groupDetail }
-                lastBatchPages = batch.size
             } else if (batch.size == 1) {
                 batch[0].error = failure ?: IllegalStateException("traduction impossible")
             } else {
@@ -183,7 +181,6 @@ class TranslationBatcher(
                     } catch (e: Throwable) { r.error = e }
                     engineCalls++
                 }
-                lastBatchPages = 1
             }
         } finally {
             batch.forEach { if (it.result == null && it.error == null) it.error = IllegalStateException("traduction interrompue"); it.done.countDown() }

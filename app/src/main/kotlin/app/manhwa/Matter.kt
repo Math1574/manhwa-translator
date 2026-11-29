@@ -110,7 +110,6 @@ class Squircle(val radius: Dp, val smoothing: Float = 0.6f) : Shape {
  * graphique découpe directement : c'est le cas des couvertures.
  */
 object Forms {
-    val chip = Squircle(12.dp)
     val tile = Squircle(16.dp)
     val field = Squircle(18.dp)
     val card = Squircle(24.dp)
@@ -187,7 +186,6 @@ fun rememberHaptics(): Haptics {
 /** Couleurs de la pâte, dérivées de la teinte d'accent et du fond choisi. */
 @Immutable
 class Matter(
-    val hue: Float,
     /** Cartes, groupes de réglages. */
     val pate: Color,
     /** Barre d'onglets, panneaux, menus, fenêtres : plus claire en haut, opaque. */
@@ -213,7 +211,6 @@ fun matterFor(hue: Float, background: String, primary: Color, container: Color):
     val noir = background == "noir"
     val nuit = background == "nuit"
     return Matter(
-        hue = hue,
         pate = when { noir -> Color.hsv(hue, 0.30f, 0.105f); nuit -> Color.hsv(hue, 0.48f, 0.175f, 0.94f); else -> Color.hsv(hue, 0.50f, 0.205f, 0.86f) },
         // opaque : un menu ou une fenêtre posés sur une liste ne doivent laisser transparaître aucun texte (même 3 % se lisent en fantôme sur un fond sombre)
         floatTop = if (noir) Color.hsv(hue, 0.30f, 0.16f) else Color.hsv(hue, 0.40f, 0.27f),

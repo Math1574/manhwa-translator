@@ -65,12 +65,6 @@ class ResultCache(private val dir: File, private val maxEntries: Int = 64, priva
         evictDisk()
     }
 
-    @Synchronized fun remove(key: CacheKey) {
-        if (isolated) { priv.remove(key.id); return }
-        memory.remove(key.id)
-        File(dir, key.id + ".page").delete()
-    }
-
     @Synchronized fun diskBytes(): Long = dir.listFiles { f -> f.name.endsWith(".page") }?.sumOf { it.length() } ?: 0L
 
     @Synchronized fun clear() {
@@ -96,8 +90,6 @@ class ResultCache(private val dir: File, private val maxEntries: Int = 64, priva
                 append(esc(b.source)).append('\t').append(esc(b.repaired)).append('\t').append(esc(b.translated)).append('\t').append(b.kind).append('\t').append(b.bubble?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "").append('\t').append(b.zone?.let { "${it.left},${it.top},${it.right},${it.bottom}" } ?: "").append('\n')
             }
         }
-
-        fun decode(s: String): PageResult = decodeEntry(s).first
 
         /** La page et la version du glossaire avec laquelle elle a été traduite (0 si le fichier date d'avant ce suivi). */
         private fun decodeEntry(s: String): Pair<PageResult, Long> {

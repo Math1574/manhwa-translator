@@ -48,9 +48,6 @@ object StyleMatcher {
     const val ART_GROUP_DIST = 9.0f
     /** Une police à empattement n'est candidate que si les montants sont nettement plus épais que les barres (ln du rapport, mesure du groupe). */
     const val SERIF_CONTRAST = 0.45f
-    /** Bonus (au maximum) aux polices choisies pour un autre groupe fiable de la même page, proches en style : un bloc sur dessin se range volontiers derrière ses voisins. */
-    const val PEER_BONUS = 0.10f
-    const val PEER_KERNEL = 6.0f
     /** Poids de la ressemblance de forme (IoU) et de l'écart de largeur naturelle (ln du rapport) : une police beaucoup plus large ou plus étroite que l'original ne lui ressemble pas. */
     const val IOU_W = 0.6f
     const val WIDTH_W = 1.5f
@@ -67,9 +64,6 @@ object StyleMatcher {
     /** Au-delà de cette graisse absolue (trait / hauteur de lettre, telle que la chaîne la mesure), les contreformes se referment et le texte devient pénible à lire : pénalité douce. */
     const val ABS_HEAVY = 0.21f
     const val ABS_HEAVY_W = 6.0f
-    /** Deux blocs de la même page à moins de cette distance de style qui ont reçu des polices différentes sont réunis si cela coûte peu à chacun (marge de score). */
-    const val SAME_RADIUS = 5.5f
-    const val SAME_TOLERANCE = 0.15f
     /**
      * Famille de style : la mesure de la classe de style (distance minimale aux polices de la bibliothèque de chaque classe) est fiable, même sur des blocs bruités, bien plus que le choix d'une
      * police précise. SCRIPT = comic, écriture et brush (lettrage de bulle) ; CONDENSED = condensés et titres gras ; SANS ; SERIF = empattement et machine à écrire.
@@ -101,17 +95,6 @@ object StyleMatcher {
      */
     @Suppress("UNUSED_PARAMETER")
     private fun space(r: Regime) = StyleModel.flat
-
-    /**
-     * Apparence d'un bloc : type (dans une bulle ou texte libre), couleur du texte (clair ou foncé) et contour. Dans un même chapitre, des blocs de même apparence ont presque toujours le même
-     * lettrage dans l'original (même personnage, même rôle) : ils doivent recevoir la même police, quelle que soit la précision de la mesure de chacun.
-     */
-    fun identOf(inBubble: Boolean, textColor: Int, background: Int, outlined: Boolean): String {
-        fun lum(c: Int) = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
-        // texte clair seulement s'il est franchement plus clair que le fond : la couleur détectée d'un texte noir sur fond blanc est parfois le blanc du fond
-        val light = lum(textColor) > 140 && lum(textColor) > lum(background) + 25
-        return (if (inBubble) "B" else "F") + (if (light) "L" else "D") + (if (outlined) "O" else "P")
-    }
 
     fun project(sp: StyleModel.Space, raw: FloatArray): FloatArray {
         val n = StyleModel.DIM_IN; val m = StyleModel.DIM_OUT
@@ -220,8 +203,6 @@ object StyleMatcher {
                 if (list.size > perSeries) list.removeAt(0)
             }
         }
-
-        @Synchronized fun clear() = series.clear()
     }
 
     /** Décision d'un bloc : police retenue, classement détaillé du groupe (pour le journal), indication que la mémoire de série a pesé dans le choix, famille de style retenue. */

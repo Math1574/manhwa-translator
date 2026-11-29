@@ -21,7 +21,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.LaunchedEffect
@@ -220,9 +218,6 @@ class CoverFetcher(
         private set
     /** D'où vient la dernière illustration trouvée : « site » ou « annuaire » (tests automatiques). */
     @Volatile var lastSource: String = ""
-        private set
-    /** D'où vient le dernier synopsis trouvé : « site » ou « annuaire » (tests automatiques). */
-    @Volatile var lastSynopsisSource: String = ""
         private set
     /** Adresse de l'annuaire : celle d'AniList, remplacée par un faux serveur dans les tests automatiques. */
     @Volatile var directory: String = AniListCovers.ENDPOINT
@@ -413,7 +408,6 @@ class CoverFetcher(
             ok = store.saveSynopsis(w.key, found, source)
             if (!ok) notes.add("synopsis refusé (le même texte pour une autre œuvre : c'est celui du site)")
         } else store.synopsisFailed(w.key)
-        if (ok) lastSynopsisSource = source
         log(JSONObject().put("t", System.currentTimeMillis()).put("type", "synopsis").put("series", w.title).put("ok", ok).put("source", if (ok) source else "").put("why", notes.joinToString(" ; ")).put("page", from))
     }
 

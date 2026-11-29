@@ -17,7 +17,8 @@ want() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
 # relevé de fond toutes les 30 s (heure, mémoire disponible, mémoire de l'émulateur), dans reports/hostmem_PARTIE.txt
 ( while true; do echo "$(date +%H:%M:%S) $(free -m | awk '/^Mem:/ {print $7}') $(emurss)" >> $OUT/reports/hostmem_$PART.txt; sleep 30; done ) >/dev/null 2>&1 &
 HOSTMEM_PID=$!
-trap 'kill $HOSTMEM_PID 2>/dev/null' EXIT
+LOGCAT_PID=
+trap 'kill $HOSTMEM_PID $LOGCAT_PID 2>/dev/null' EXIT
 
 adb wait-for-device
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard 2>/dev/null || true
@@ -107,7 +108,11 @@ emu_alive() {
   # rapports de plantage de l'émulateur (le lanceur les range dans /tmp/android-runner)
   ls -la /tmp/android-runner 2>/dev/null | tail -8 | sed 's/^/  [émulateur] /' | tee -a $OUT/run.log
   find /tmp /home -xdev -mmin -150 -name "*.dmp" 2>/dev/null | head -5 | sed 's/^/  [minidump] /' | tee -a $OUT/run.log
+  find /tmp/android-runner -type f -mmin -30 2>/dev/null | head -8 | sed 's/^/  [émulateur, fichiers récents] /' | tee -a $OUT/run.log
+  [ -s $OUT/reports/ui_logstream.txt ] && tail -40 $OUT/reports/ui_logstream.txt | cut -c1-240 | sed 's/^/  [journal avant la perte] /' | tee -a $OUT/run.log
   ps -eo pid,rss,comm --sort=-rss 2>/dev/null | head -6 | sed 's/^/  [processus] /' | tee -a $OUT/run.log
+  # arrêt sans trace dans le noyau : tueur de mémoire du système (systemd-oomd) ou autre service ? (journal du système, 15 dernières minutes)
+  sudo -n journalctl --since "-15 min" --no-pager 2>/dev/null | grep -i -E "oomd|out of memory|killed|qemu|emulator|memory pressure|core dump|segfault" | tail -15 | sed 's/^/  [système] /' | tee -a $OUT/run.log
   exit 3
 }
 uidump() { emu_alive; adb shell uiautomator dump /sdcard/ui_$1.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui_$1.xml > "$OUT/reports/ui_$1.xml" 2>/dev/null; }
@@ -203,14 +208,21 @@ fi
 if want ui; then
 # --- interface : plein écran d'un appui, onglets, bouton Original | Traduit, bibliothèque par œuvre, réglages en sections ---
 say "=== interface"
+# journal de l'émulateur relevé en continu pendant toute l'interface (avertissements et erreurs) : si l'émulateur disparaît, ses dernières lignes disent ce
+# qu'il faisait (le journal interne de l'émulateur disparaît avec lui) ; ramené à ses 3000 dernières lignes à la fin de la scène
+adb logcat -v time '*:W' > $OUT/reports/ui_logstream.txt 2>/dev/null &
+LOGCAT_PID=$!
 # l'émulateur affiche parfois « Pixel Launcher ne répond plus » : cette fenêtre absorbe le premier appui, on la ferme avant de commencer
 for k in 1 2 3; do
   uidump anr; if grep -q "isn't responding\|not responding" "$OUT/reports/ui_anr.xml" 2>/dev/null; then tapt anr "Wait" || adb shell input keyevent KEYCODE_BACK; sleep 1; else break; fi
 done
 adb shell am force-stop $PKG
 adb shell "run-as $PKG rm -f files/ui.json"
+# barres fixes (« mt_hidebars false ») : les contrôles qui suivent posent le doigt à des positions relevées sur l'écran ; dans le test complet, le bloqueur de publicités
+# les fixait déjà avant cette scène (la partie « interface » seule ne le joue pas : les barres se rangeaient en lisant et décalaient la page sous le doigt)
 adb shell am start -n $PKG/app.manhwa.MainActivity --es mt_url "http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/1.html" --es mt_engine MLKIT --es mt_source EN \
-   --es mt_target FR --es mt_models "fr" --es mt_timeout 200 --es mt_report ui.json --es mt_fullscreen true --es mt_watch true --es mt_undo_ms 20000 --es mt_anilist "http://10.0.2.2:8000/anilist" >/dev/null
+   --es mt_target FR --es mt_models "fr" --es mt_timeout 200 --es mt_report ui.json --es mt_fullscreen true --es mt_watch true --es mt_undo_ms 20000 --es mt_anilist "http://10.0.2.2:8000/anilist" \
+   --es mt_hidebars false >/dev/null
 for i in $(seq 1 40); do sleep 6; adb shell "run-as $PKG ls files/ui.json" 2>/dev/null | grep -q ui.json && break; done
 adb exec-out "run-as $PKG cat files/ui.json" > $OUT/reports/fs.json
 sleep 5
@@ -847,6 +859,8 @@ chk "page perdue : l'incident est reconnu et la page est rouverte" $([ "$(stv re
 chk "page perdue : la même adresse est rouverte et traduite de nouveau" $([ "$(stv url)" = "$CH2" ] && [ "$(okst waitst prog 2/2 90)" = 1 ] && echo 1 || echo 0)
 uidump rg; shot ui 71
 chk "page perdue : aucune fenêtre d'erreur du système (ni « ne répond pas », ni « s'arrête »)" $([ "$(hasnot rg "isn't responding")" = 1 ] && [ "$(hasnot rg 'keeps stopping')" = 1 ] && [ "$(hasnot rg 'has stopped')" = 1 ] && echo 1 || echo 0)
+kill $LOGCAT_PID 2>/dev/null; LOGCAT_PID=
+tail -3000 $OUT/reports/ui_logstream.txt > $OUT/reports/ui_logstream.tmp 2>/dev/null && mv $OUT/reports/ui_logstream.tmp $OUT/reports/ui_logstream.txt
 # diagnostic : plantages ou blocages système pendant le scénario
 adb logcat -d -v brief 2>/dev/null | grep -iE "ANR in|Application Not Responding|FATAL EXCEPTION|AndroidRuntime|Process .* has died|am_crash|am_anr" | tail -30 > $OUT/reports/ui_logcat.txt
 echo "  [journal système] $(wc -l < $OUT/reports/ui_logcat.txt) ligne(s) d'ANR ou de plantage" | tee -a $OUT/run.log

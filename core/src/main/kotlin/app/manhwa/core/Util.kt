@@ -49,8 +49,6 @@ object ColorMath {
     }
 
     fun textColorFor(bg: Int): Int = if (luminance(bg) > 0.5f) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-
-    fun css(rgb: Int): String = "#%06x".format(rgb and 0xFFFFFF)
 }
 
 object UrlInput {

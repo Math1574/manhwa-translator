@@ -31,11 +31,4 @@ class AdBlocker(domains: Iterable<String>) {
         val n = if (parts[parts.size - 2] in twoLevel && parts.last().length == 2) 3 else 2
         return parts.takeLast(n).joinToString(".")
     }
-
-    /** Une navigation de page entière déclenchée sans geste de l'utilisateur vers un autre site est une redirection publicitaire. */
-    fun isSuspiciousRedirect(targetHost: String?, pageHost: String?, hasGesture: Boolean, isRedirect: Boolean): Boolean {
-        if (targetHost.isNullOrEmpty() || pageHost.isNullOrEmpty()) return false
-        if (sameSite(targetHost.lowercase(), pageHost.lowercase())) return false
-        return !hasGesture || (isRedirect && isBlocked(targetHost))
-    }
 }
