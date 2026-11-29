@@ -1039,9 +1039,10 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
             val nowShown = sim.presence > 0.02f
             if (nowShown != shown) shown = nowShown
             if (!nowShown) { delay(150); continue }
-            // la position (lue par la couche) n'est écrite que si elle change : une pelote posée ne remet pas sa couche à jour à chaque image,
-            // et l'accessibilité (qui suit les déplacements des éléments) n'est prévenue que lorsqu'elle bouge vraiment
-            layerX.floatValue = sim.x - sizePx / 2f; layerY.floatValue = sim.y - sizePx / 2f
+            // position de la boîte de toucher (lue par sa couche) : écrite seulement si elle change, et pas du tout pendant qu'on tient la pelote (le geste reste
+            // attaché à la boîte où il a commencé) : la suivre ferait redessiner toute l'application à chaque image du glissement. L'accessibilité (qui suit
+            // les déplacements des éléments) n'est prévenue que lorsqu'elle bouge vraiment.
+            if (!sim.held) { layerX.floatValue = sim.x - sizePx / 2f; layerY.floatValue = sim.y - sizePx / 2f }
             val sig = sim.pose.signature(sim.x, sim.y)
             if (sig != lastSig) { lastSig = sig; tick.longValue = now }
             // cadence : pleine quand quelque chose bouge vite ; sinon une douzaine d'images par seconde (respiration, duvet : moins d'un demi-pixel d'une image à l'autre) ;
@@ -1093,7 +1094,7 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
                             down.consume()
                             fun layerPos(p: Offset): Offset {
                                 val c = coords[0]
-                                return if (c != null && c.isAttached) c.localToRoot(p) - Offset(geo[0], geo[1]) else Offset(sim.x - sizePx / 2f + p.x, sim.y - sizePx / 2f + p.y)
+                                return if (c != null && c.isAttached) c.localToRoot(p) - Offset(geo[0], geo[1]) else Offset(layerX.floatValue + p.x, layerY.floatValue + p.y)
                             }
                             val start = layerPos(down.position)
                             // une pelote qui file ou revient de loin est rattrapée : l'appui court ne déclenche alors rien
