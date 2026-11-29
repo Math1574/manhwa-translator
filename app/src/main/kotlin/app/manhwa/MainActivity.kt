@@ -204,7 +204,7 @@ private fun Root(graph: AppGraph) {
     }
     // la mascotte : un appui court = Original | Traduit (ou retour à la lecture depuis un autre onglet) ; un glissement la lance ; un appui long = réglages rapides
     MascotLayer(
-        dock, mascotFeed, MascotKind.of(look.mascotName), look.hue, look.reducedMotion, mascotDescription,
+        dock, mascotFeed, MascotKind.of(look.mascotName), look.hue, look.reducedMotion, c.ninja, mascotDescription,
         onTap = {
             when {
                 tab != 0 -> tab = 0

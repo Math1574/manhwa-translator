@@ -2,6 +2,7 @@ package app.manhwa
 
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import android.view.WindowManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -14,13 +15,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,7 +52,14 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
@@ -557,6 +568,8 @@ class MascotSim {
      * l'écran ne la redessine qu'à ces sauts, aux clignements et quand son ventre se remplit, pour laisser le processeur et la carte graphique à la traduction.
      */
     var working = false; private set
+    /** Pelote décorative au calme (en-têtes, accueil) : ni respiration, ni duvet, ni balancement, clignements nets, et pas de sommeil ; elle regarde encore autour d'elle. */
+    var quiet = false
     /** Lecture en saccades : temps avant le prochain saut d'yeux, et position dans les trois lignes de quatre arrêts. */
     private var readT = 0f; private var readIdx = -1; private var sweeping = false
     /** Secondes avant le prochain changement visible quand rien d'autre ne bouge : clignement, ou saut d'yeux pendant la lecture (pour espacer les images). */
@@ -761,7 +774,7 @@ class MascotSim {
         // touffes : elles traînent derrière l'accélération, puis se balancent ; elles s'affaissent quand la pelote dort ou se fait discrète
         if (prevVx.isNaN()) prevVx = vx
         accX += (((vx - prevVx) / dt.coerceAtLeast(1e-3f)) - accX) * min(1f, dt * 12f); prevVx = vx
-        val sway = if (reduced || calm || working) 0f else sin(clock * 2.3f) * (if (asleep) 5f else 3f)
+        val sway = if (reduced || calm || working || quiet) 0f else sin(clock * 2.3f) * (if (asleep) 5f else 3f)
         val swT = (-accX / u * 0.25f).coerceIn(-28f, 28f) + sway
         val sdt = dt.coerceAtMost(1f / 30f)
         val sw = 14f; val sz = if (reduced) 1f else 0.30f
@@ -773,7 +786,7 @@ class MascotSim {
 
         // sommeil : rien ne bouge, rien ne se traduit, personne ne touche l'écran depuis un moment
         if (held || free || running || !visible || sp > u) idle = 0f else idle += dt
-        if (!asleep && idle > SLEEP_AFTER) asleep = true
+        if (!asleep && idle > SLEEP_AFTER && !quiet) asleep = true
         if (asleep && (held || running)) wake(false)
 
         // humeur
@@ -825,7 +838,7 @@ class MascotSim {
         if (abs(lookTY - lookY) < 0.004f) lookY = lookTY
 
         // discrète (lecture), au travail ou animations réduites : changements nets, en une image (clignement, ventre qui monte d'un cran) au lieu de petites animations
-        val snap = (calm || working || reduced) && !held && !free
+        val snap = (calm || working || reduced || quiet) && !held && !free
         snapBlink = snap
         // clignements (pas en dormant)
         if (asleep) blink = -1f
@@ -855,8 +868,8 @@ class MascotSim {
         if (abs(lift - liftT) < 0.004f) lift = liftT
 
         // respiration (lente et profonde en dormant ; arrêtée pendant la lecture et pendant le travail, où elle se concentre), duvet qui ondule (plus vite en mouvement)
-        val still = (calm || reduced || (working && sp <= 0.6f * u && !held)) && shown != MascotMood.DIZZY   // le tournis garde ses spirales qui tournent
-        val bT = if (reduced || calm || working) 0f else if (asleep) 1.3f else 0.8f
+        val still = (calm || reduced || quiet || (working && sp <= 0.6f * u && !held)) && shown != MascotMood.DIZZY   // le tournis garde ses spirales qui tournent
+        val bT = if (reduced || calm || working || quiet) 0f else if (asleep) 1.3f else 0.8f
         breathAmp = if (working && bT == 0f) 0f else breathAmp + (bT - breathAmp) * min(1f, dt * 2f)
         if (abs(breathAmp - bT) < 0.01f) breathAmp = bT
         breathPhase += dt * (if (asleep) 0.55f else 1f) * TAU / 3.4f
@@ -923,6 +936,9 @@ object MascotProbe {
     @Volatile var maxAway = 0
 }
 
+/** Pelotes décoratives : durée (ns) pendant laquelle elles respirent après leur apparition ou un appui, avant de se tenir tranquilles. */
+private const val FIGURE_LIVELY_NS = 8_000_000_000L
+
 /**
  * Attente (ms) jusqu'au prochain multiple de [periodMs] de l'horloge des images : les pelotes à l'écran (barre et en-tête) se redessinent dans les mêmes images
  * au lieu d'en ajouter chacune à son rythme.
@@ -936,7 +952,8 @@ private fun alignedPause(frameNanos: Long, periodMs: Long): Long = periodMs - (f
  * laisse tout passer à la page. La position est appliquée par la couche graphique (ni recomposition ni nouvelle mise en page à chaque image).
  */
 @Composable
-fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float, reduced: Boolean, description: String, onTap: () -> Unit, onLongPress: () -> Boolean) {
+@OptIn(ExperimentalComposeUiApi::class)
+fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float, reduced: Boolean, secure: Boolean, description: String, onTap: () -> Unit, onLongPress: () -> Boolean) {
     val density = LocalDensity.current
     val view = LocalView.current
     val sim = remember { MascotSim() }
@@ -946,6 +963,7 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
     val layerX = remember { mutableFloatStateOf(0f) }; val layerY = remember { mutableFloatStateOf(0f) }
     var shown by remember { mutableStateOf(false) }
     val geo = remember { FloatArray(4) }     // origine de la couche dans la racine (x, y), largeur, hauteur
+    val boxW = remember { mutableIntStateOf(0) }; val boxH = remember { mutableIntStateOf(0) }
     val sizePx = with(density) { MASCOT_SIZE.toPx() }
     val perchPx = with(density) { MASCOT_PERCH.toPx() }
     val marginPx = with(density) { 14.dp.toPx() }
@@ -992,10 +1010,25 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
         }
     }
 
-    Box(Modifier.fillMaxSize().onGloballyPositioned { val o = it.positionInRoot(); geo[0] = o.x; geo[1] = o.y; geo[2] = it.size.width.toFloat(); geo[3] = it.size.height.toFloat() }) {
-        if (shown) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned {
+        val o = it.positionInRoot(); geo[0] = o.x; geo[1] = o.y; geo[2] = it.size.width.toFloat(); geo[3] = it.size.height.toFloat()
+        if (boxW.intValue != it.size.width) boxW.intValue = it.size.width
+        if (boxH.intValue != it.size.height) boxH.intValue = it.size.height
+    }) {
+        if (shown && boxW.intValue > 0 && boxH.intValue > 0) {
+            // Le dessin vit dans une fenêtre à part, transparente et insensible au toucher, posée sur l'application : quand la pelote respire, cligne ou lit,
+            // seule cette fenêtre (vide hormis la pelote) est redessinée, jamais la page web ni le reste de l'écran. Recréée si le mode Ninja change (protection des captures).
+            key(secure) {
+                Popup(popupPositionProvider = MascotPopupPosition, properties = MASCOT_POPUP) {
+                    Canvas(Modifier.size(with(density) { boxW.intValue.toDp() }, with(density) { boxH.intValue.toDp() })) {
+                        tick.longValue
+                        if (!sim.x.isNaN()) painter.paint(this, Offset(sim.x, sim.y), R, kind, pal, sim.pose)
+                    }
+                }
+            }
+            // toucher et accessibilité : une boîte invisible qui suit la pelote (elle ne bouge, et ne fait redessiner l'application, que quand la pelote se déplace)
             val coords = remember { arrayOfNulls<LayoutCoordinates>(1) }
-            Canvas(
+            Box(
                 Modifier
                     .graphicsLayer { translationX = layerX.floatValue; translationY = layerY.floatValue }
                     .size(MASCOT_SIZE)
@@ -1036,6 +1069,9 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
                                         continue
                                     }
                                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                                    // points intermédiaires d'un lot de mouvements (application occupée) : sans eux, la vitesse d'un lancer rapide serait lue comme nulle
+                                    val hs = ch.historical
+                                    for (i in hs.indices) tracker.addPosition(hs[i].uptimeMillis, layerPos(hs[i].position))
                                     val pos = layerPos(ch.position)
                                     tracker.addPosition(ch.uptimeMillis, pos)
                                     if (!dragging && !longDone && (pos - start).getDistance() > slop) {
@@ -1062,13 +1098,29 @@ fun MascotLayer(dock: MascotDock, feed: MascotFeed, kind: MascotKind, hue: Float
                             }
                         }
                     },
-            ) {
-                tick.longValue
-                painter.paint(this, Offset(size.width / 2f, size.height / 2f), R, kind, pal, sim.pose)
-            }
+            )
         }
     }
 }
+
+/** La fenêtre de dessin de la pelote couvre exactement la couche de l'application (même coin). */
+private object MascotPopupPosition : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
+        IntOffset(anchorBounds.left, anchorBounds.top)
+}
+
+/**
+ * Fenêtre de dessin : ne prend ni le toucher (tout passe à l'application dessous) ni le focus, ne change rien aux gestes du système (retour par le bord),
+ * ne se ferme ni par « retour » ni par un appui ailleurs ; protégée des captures comme l'application (mode Ninja).
+ */
+private val MASCOT_POPUP = PopupProperties(
+    flags = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+    inheritSecurePolicy = true,
+    dismissOnBackPress = false,
+    dismissOnClickOutside = false,
+    excludeFromSystemGesture = false,
+    usePlatformDefaultWidth = false,
+)
 
 /** Le nid de la barre d'onglets : un creux doux où la pelote se pose ; il s'éclaire quand la page est traduite et mesure son centre pour la pelote. */
 @Composable
@@ -1108,6 +1160,9 @@ fun MascotFigure(size: Dp, kind: MascotKind, hue: Float, modifier: Modifier = Mo
     val tick = remember { mutableLongStateOf(0L) }
     val red by rememberUpdatedState(reduced)
     val cx = remember { mutableFloatStateOf(0f) }; val cy = remember { mutableFloatStateOf(0f) }
+    // dernier appui (horloge des images) : la pelote respire quelques secondes après son apparition ou un appui, puis se tient tranquille (clignements, coups d'œil),
+    // pour ne pas faire redessiner l'écran en continu
+    val touchedAt = remember { longArrayOf(0L) }
     LaunchedEffect(sim) {
         var last = 0L
         var lastSig = 0L
@@ -1115,13 +1170,20 @@ fun MascotFigure(size: Dp, kind: MascotKind, hue: Float, modifier: Modifier = Mo
             val now = withFrameNanos { it }
             val dt = if (last == 0L) 1f / 30f else (now - last) / 1e9f
             last = now
+            if (touchedAt[0] == 0L) touchedAt[0] = now
             val w = cx.floatValue; val h = cy.floatValue
             if (w <= 0f) { delay(50); continue }
             sim.unit = R; sim.reduced = red
+            sim.quiet = now - touchedAt[0] > FIGURE_LIVELY_NS
             sim.step(dt, w, h, -1e6f, -1e6f, 1e6f, 1e6f, true, true, false, false, false, 0f, 0, 0)
             val sig = sim.pose.signature(sim.x, sim.y)
             if (sig != lastSig) { lastSig = sig; tick.longValue = now }
-            val pause = when { sim.busy -> 0L; red -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L); sim.asleep -> alignedPause(now, 120L); else -> alignedPause(now, 80L) }
+            val pause = when {
+                sim.busy -> 0L
+                red || sim.quiet -> (sim.nextBlinkIn * 1000f).toLong().coerceIn(16L, 250L)
+                sim.asleep -> alignedPause(now, 120L)
+                else -> alignedPause(now, 80L)
+            }
             if (pause > 0L) delay(pause)
         }
     }
@@ -1131,6 +1193,7 @@ fun MascotFigure(size: Dp, kind: MascotKind, hue: Float, modifier: Modifier = Mo
             .pointerInput(sim) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
+                    touchedAt[0] = 0L      // l'horloge des images la remet à l'heure à l'image suivante
                     sim.tapBounce()
                     do { val e = awaitPointerEvent() } while (e.changes.any { it.pressed })
                 }
