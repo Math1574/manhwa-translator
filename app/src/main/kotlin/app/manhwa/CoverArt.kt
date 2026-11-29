@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -82,7 +83,16 @@ class CoverStore(private val dir: File) {
     /** Registre des synopsis (même dossier). État aussi : la fiche d'une œuvre se redessine quand son synopsis arrive. */
     var synopsis by mutableStateOf(SynopsisBook.parse(try { File(dir, "synopsis.tsv").takeIf { it.exists() }?.readText() } catch (_: Throwable) { null }))
         private set
-    private val memory = LruCache<String, ImageBitmap>(32)
+    private val memory = LruCache<String, ImageBitmap>(48)
+    // Les illustrations sont décodées en tâche de fond, jamais pendant qu'un écran se compose : ouvrir la bibliothèque ou une fiche n'attend pas la lecture des
+    // fichiers. [landed] change quand une illustration décodée arrive en mémoire (les écrans qui l'attendaient se redessinent) ; [gen] écarte une lecture
+    // devenue périmée (illustration remplacée ou œuvre oubliée pendant le décodage) ; [failed] : fichier illisible, inutile de réessayer à chaque image.
+    private var landed by mutableIntStateOf(0)
+    private val pending = HashSet<String>()
+    private val failed = HashSet<String>()
+    private val gen = HashMap<String, Int>()
+    private val main = Handler(Looper.getMainLooper())
+    private val decoder = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mt-covers").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
 
     private fun file(key: String) = File(dir, CoverPick.fileKey(key) + ".jpg")
     private fun writeIndex() { try { dir.mkdirs(); File(dir, "index.tsv").writeText(book.serialize()) } catch (_: Throwable) {} }
@@ -117,14 +127,35 @@ class CoverStore(private val dir: File) {
     /** Essai sans résultat : l'œuvre sera réessayée plus tard, quelques fois au plus. */
     fun synopsisFailed(key: String) { synopsis = synopsis.failed(key, System.currentTimeMillis()); writeSynopsis() }
 
-    /** L'illustration de l'œuvre, ou null (pas encore trouvée, ou fichier illisible). Fil principal. */
+    /** L'illustration de l'œuvre, ou null : pas encore trouvée, pas encore décodée (elle arrive aussitôt prête, en tâche de fond) ou fichier illisible. Fil principal. */
     fun get(key: String): ImageBitmap? {
+        landed
         if (!book.has(key)) return null
         memory.get(key)?.let { return it }
-        val bmp = try { BitmapFactory.decodeFile(file(key).path)?.asImageBitmap() } catch (_: Throwable) { null } ?: return null
-        memory.put(key, bmp)
-        return bmp
+        load(key)
+        return null
     }
+
+    /** Décode d'avance les illustrations de ces œuvres (les plus récentes au démarrage) : la bibliothèque et l'accueil les trouvent déjà prêtes. Fil principal. */
+    fun warm(keys: List<String>) { for (k in keys) if (book.has(k) && memory.get(k) == null) load(k) }
+
+    /** Lance le décodage de l'illustration [key] (une seule fois à la fois) ; elle rejoint la mémoire sur le fil principal. */
+    private fun load(key: String) {
+        if (key in failed || !pending.add(key)) return
+        val f = file(key)
+        val g = gen[key] ?: 0
+        decoder.execute {
+            val bmp = try { BitmapFactory.decodeFile(f.path)?.asImageBitmap()?.also { it.prepareToDraw() } } catch (_: Throwable) { null }
+            main.post {
+                pending.remove(key)
+                if ((gen[key] ?: 0) != g) return@post
+                if (bmp == null) failed.add(key) else { memory.put(key, bmp); landed++ }
+            }
+        }
+    }
+
+    /** L'illustration de [key] change (nouvelle, ou oubliée) : la copie en mémoire et un décodage en cours ne valent plus. */
+    private fun drop(key: String) { memory.remove(key); failed.remove(key); gen[key] = (gen[key] ?: 0) + 1 }
 
     /** Faut-il la chercher (jamais essayée, ou essai raté il y a assez longtemps) ? */
     fun wanted(key: String): Boolean = book.wanted(key, System.currentTimeMillis())
@@ -133,7 +164,7 @@ class CoverStore(private val dir: File) {
     fun save(key: String, url: String, jpeg: ByteArray): Boolean {
         val now = System.currentTimeMillis()
         val r = book.saved(key, url, now)
-        for (k in r.dropped + key) { memory.remove(k); try { file(k).delete() } catch (_: Throwable) {} }
+        for (k in r.dropped + key) { drop(k); try { file(k).delete() } catch (_: Throwable) {} }
         var next = r.book
         var kept = r.accepted
         if (kept) {
@@ -152,7 +183,7 @@ class CoverStore(private val dir: File) {
 
     /** L'œuvre est oubliée : son illustration et son synopsis aussi. */
     fun forget(key: String) {
-        memory.remove(key)
+        drop(key)
         try { file(key).delete() } catch (_: Throwable) {}
         book = book.forget(key)
         writeIndex()
@@ -637,7 +668,7 @@ class CoverFetcher(
  * (couverture tenue en main), sinon à plat. L'image arrive en fondu quand elle vient d'être trouvée.
  */
 @Composable
-fun CoverTile(graph: AppGraph, key: String, title: String, modifier: Modifier = Modifier, raised: Boolean = false, shared: Boolean = false, light: PressFx? = null) {
+fun CoverTile(graph: AppGraph, key: String, title: String, modifier: Modifier = Modifier, raised: Boolean = false, light: PressFx? = null) {
     val bmp = graph.covers.get(key)
     val m = LocalMatter.current
     val motion = LocalMotion.current
@@ -646,8 +677,7 @@ fun CoverTile(graph: AppGraph, key: String, title: String, modifier: Modifier = 
     val shownAtStart = remember(key) { bmp != null }
     val fade = remember(key) { androidx.compose.animation.core.Animatable(if (shownAtStart) 1f else 0f) }
     LaunchedEffect(bmp != null) { if (bmp != null) fade.animateTo(1f, motion.fade(320)) }
-    // couverture partagée (bibliothèque) : elle vole d'une page à l'autre ; le vol englobe tout le dessin, ombre comprise
-    val outer = if (shared) Modifier.sharedCover(key).then(modifier) else modifier
+    val outer = modifier
     // posée : une ombre douce dessinée (une couverture défile avec sa liste : pas d'ombre recalculée à chaque image)
     val base = if (raised) outer.softShadow(shape, alpha = 0.55f, spread = 8.dp, offsetY = 5.dp) else outer
     Box(base.clip(shape).then(if (light != null) Modifier.pressLight(light, shape, 0.16f) else Modifier), contentAlignment = Alignment.Center) {

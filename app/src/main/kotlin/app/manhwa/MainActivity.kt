@@ -2,10 +2,12 @@ package app.manhwa
 
 import android.app.Activity
 import android.os.Bundle
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -16,7 +18,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -40,7 +41,10 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -83,6 +87,26 @@ class MainActivity : ComponentActivity() {
             ManhwaTheme(graph.settingsStore.settings) { Root(graph) }
         }
     }
+}
+
+/**
+ * Le clavier est-il ouvert ? Lu dans les marges de la fenêtre à chaque mise en page (le clavier qui s'ouvre ou se ferme redimensionne la fenêtre), sans dépendre de la
+ * façon dont l'application reçoit ces marges.
+ */
+@Composable
+private fun rememberImeVisible(): State<Boolean> {
+    val view = LocalView.current
+    val state = remember { mutableStateOf(false) }
+    DisposableEffect(view) {
+        val check = ViewTreeObserver.OnGlobalLayoutListener {
+            val up = ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (up != state.value) state.value = up
+        }
+        view.viewTreeObserver.addOnGlobalLayoutListener(check)
+        check.onGlobalLayout()
+        onDispose { view.viewTreeObserver.removeOnGlobalLayoutListener(check) }
+    }
+    return state
 }
 
 @Composable
@@ -148,13 +172,18 @@ private fun Root(graph: AppGraph) {
     val shownTab = if (tab != 0) tab else lastOther
     SideEffect { if (tab != 0) lastOther = tab }
 
+    // Clavier ouvert (recherche, adresse, glossaire…) : la barre d'onglets se range et la mascotte s'efface. Sa fenêtre de dessin (posée sur toute l'application,
+    // insensible au toucher) passerait sinon AU-DESSUS du clavier, et Android bloque les appuis qui traversent la fenêtre d'une autre application pour atteindre
+    // le clavier : on ne pourrait plus rien taper. La fenêtre est donc retirée tant que le clavier est là.
+    val imeUp = rememberImeVisible()
+
     // Mascotte : nid au bout de la barre d'onglets, mochi dessiné au-dessus de toute l'application (il flotte quand la barre se range)
     val dock = remember { MascotDock() }
-    val barVisible = !c.fullscreen && !readingFree
+    val barVisible = !c.fullscreen && !readingFree && !imeUp.value
     SideEffect { dock.barShown = barVisible }
     val mascotFeed = remember(c) {
         object : MascotFeed {
-            override val visible get() = !c.fullscreen && !c.quickOpen && c.editTarget == null
+            override val visible get() = !c.fullscreen && !c.quickOpen && c.editTarget == null && !imeUp.value
             override val barShown get() = dock.barShown
             // en couleur : page traduite ; sur l'accueil (aucune page), traduction des chapitres en marche
             override val active get() = if (c.currentUrl.isNotEmpty()) c.active else c.translateOn
@@ -194,8 +223,8 @@ private fun Root(graph: AppGraph) {
     Scaffold(
         containerColor = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground,
         bottomBar = {
-            AnimatedVisibility(visible = !c.fullscreen && !readingFree, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                MochiNavBar(tabs, tab, onReselect = reselect, nest = { MascotNest(dock, lit = if (c.currentUrl.isNotEmpty()) c.translateOn && c.active else c.translateOn) }) { tab = it }
+            AnimatedVisibility(visible = barVisible, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                MochiNavBar(tabs, tab, onReselect = reselect, nest = { MascotNest(dock, lit = if (c.currentUrl.isNotEmpty()) c.translateOn && c.active else c.translateOn) }) { if (it == 1) UiProbe.tap(UiProbe.LIBRARY); tab = it }
             }
         },
     ) { pad ->
@@ -207,7 +236,8 @@ private fun Root(graph: AppGraph) {
             val motion = LocalMotion.current
             AnimatedVisibility(
                 visible = tab != 0,
-                enter = if (motion.none) EnterTransition.None else fadeIn(motion.fade(200)) + slideInHorizontally(motion.enter()) { it / 7 } + scaleIn(motion.enter(), initialScale = motion.startScale(0.985f)),
+                // réponse dès la première image : la page apparaît déjà à moitié visible et ne glisse que d'un peu (le mouvement accompagne, il ne fait pas attendre)
+                enter = if (motion.none) EnterTransition.None else fadeIn(motion.fade(150), initialAlpha = 0.45f) + slideInHorizontally(motion.enter()) { it / 14 },
                 exit = if (motion.none) ExitTransition.None else fadeOut(motion.exit()) + slideOutHorizontally(motion.exit()) { it / 9 },
             ) {
                 AppBackground(Modifier.fillMaxSize()) {
@@ -216,8 +246,8 @@ private fun Root(graph: AppGraph) {
                         transitionSpec = {
                             val dir = if (targetState > initialState) 1 else -1
                             if (motion.none) EnterTransition.None togetherWith ExitTransition.None
-                            else (fadeIn(motion.fade(200)) + slideInHorizontally(motion.enter()) { w -> dir * w / 6 }) togetherWith
-                                (fadeOut(motion.exit()) + slideOutHorizontally(motion.exit()) { w -> -dir * w / 10 })
+                            else (fadeIn(motion.fade(150), initialAlpha = 0.35f) + slideInHorizontally(motion.enter()) { w -> dir * w / 9 }) togetherWith
+                                (fadeOut(motion.exit()) + slideOutHorizontally(motion.exit()) { w -> -dir * w / 12 })
                         },
                     ) { t ->
                         when (t) {
@@ -231,7 +261,7 @@ private fun Root(graph: AppGraph) {
     }
     // la mascotte : un appui court = Original | Traduit (ou retour à la lecture depuis un autre onglet) ; un glissement la lance ; un appui long = réglages rapides
     MascotLayer(
-        dock, mascotFeed, MascotKind.of(look.mascotName), look.hue, look.reducedMotion, c.ninja, mascotDescription,
+        dock, mascotFeed, MascotKind.of(look.mascotName), look.hue, look.reducedMotion, c.ninja, mascotDescription, suspended = imeUp.value,
         onTap = {
             when {
                 tab != 0 -> tab = 0

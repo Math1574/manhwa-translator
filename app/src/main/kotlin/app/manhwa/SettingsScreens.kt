@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -168,11 +169,11 @@ fun SettingsRoot(graph: AppGraph) {
         transitionSpec = {
             if (motion.none) EnterTransition.None togetherWith ExitTransition.None
             else if (targetState != SettingsPage.HOME) {
-                (fadeIn(motion.fade(200)) + scaleIn(motion.enter(), initialScale = motion.startScale(0.93f)) + slideInVertically(motion.enter()) { it / 24 }) togetherWith
-                    (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(1.04f)))
+                (fadeIn(motion.fade(160), initialAlpha = 0.3f) + scaleIn(motion.enter(), initialScale = motion.startScale(0.96f)) + slideInVertically(motion.enter()) { it / 32 }) togetherWith
+                    (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(1.03f)))
             } else {
-                (fadeIn(motion.fade(200)) + scaleIn(motion.enter(), initialScale = motion.startScale(1.04f))) togetherWith
-                    (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(0.93f)))
+                (fadeIn(motion.fade(160), initialAlpha = 0.3f) + scaleIn(motion.enter(), initialScale = motion.startScale(1.03f))) togetherWith
+                    (fadeOut(motion.exit()) + scaleOut(motion.exit(), targetScale = motion.startScale(0.96f)))
             }
         },
     ) { p ->
@@ -257,13 +258,18 @@ internal fun SettingsGroup(title: String?, anchor: String? = null, content: @Com
         val shape = Forms.card
         Column(
             Modifier.fillMaxWidth()
+                // le halo est fait de deux formes pleines un peu plus grandes que le groupe, posées dessous (une lueur large et un liseré net qui dépasse de 2 dp) :
+                // un trait épais tracé le long des coins continus est bien plus lourd à dessiner (et faisait tomber l'émulateur de test)
                 .drawWithCache {
-                    val outline = shape.createOutline(size, layoutDirection, this)
-                    val ring = Stroke(2.dp.toPx()); val halo = Stroke(7.dp.toPx())
-                    onDrawWithContent {
-                        drawContent()
+                    val g = 7.dp.toPx(); val r = 2.dp.toPx()
+                    val glow = shape.createOutline(Size(size.width + 2 * g, size.height + 2 * g), layoutDirection, this)
+                    val ring = shape.createOutline(Size(size.width + 2 * r, size.height + 2 * r), layoutDirection, this)
+                    onDrawBehind {
                         val f = flash.value
-                        if (f > 0.01f) { drawOutline(outline, cs.primary.copy(alpha = 0.22f * f), style = halo); drawOutline(outline, cs.primary.copy(alpha = f), style = ring) }
+                        if (f > 0.01f) {
+                            translate(-g, -g) { drawOutline(glow, cs.primary.copy(alpha = 0.22f * f)) }
+                            translate(-r, -r) { drawOutline(ring, cs.primary.copy(alpha = f)) }
+                        }
                     }
                 }
                 .pate(m, shape, Pate.FLAT)

@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -454,3 +455,28 @@ fun Modifier.pressLight(fx: PressFx, shape: Shape, strength: Float = 0.12f): Mod
         }
     }
 }
+
+// ---------- mesure de la réactivité (tests) ----------
+
+/**
+ * Temps entre l'appui qui ouvre un écran et le premier dessin de cet écran (relevé par les tests de bout en bout, dans l'état de l'application). Une simple heure
+ * notée à l'appui et lue au dessin : rien d'autre n'est fait, rien n'est alloué.
+ */
+object UiProbe {
+    const val LIBRARY = 1
+    const val SERIES = 2
+    @Volatile private var tapNs = 0L
+    @Volatile private var pending = 0
+    @Volatile var libraryMs = -1L; private set
+    @Volatile var seriesMs = -1L; private set
+    fun tap(what: Int) { tapNs = System.nanoTime(); pending = what }
+    fun drawn(what: Int) {
+        if (pending != what) return
+        pending = 0
+        val ms = (System.nanoTime() - tapNs) / 1_000_000L
+        if (what == LIBRARY) libraryMs = ms else seriesMs = ms
+    }
+}
+
+/** Note le premier dessin de l'écran [what] après l'appui qui l'a ouvert (voir [UiProbe]). */
+fun Modifier.probeDrawn(what: Int): Modifier = this.drawWithContent { drawContent(); UiProbe.drawn(what) }

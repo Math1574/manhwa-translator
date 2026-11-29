@@ -165,7 +165,10 @@ emu_alive() {
   adb devices -l 2>&1 | tee -a $OUT/run.log
   hostmem
   # arrêté par le système faute de mémoire ? (journal du noyau de la machine de test)
-  sudo -n dmesg -T 2>/dev/null | grep -i -E "out of memory|killed process|oom" | tail -8 | sed 's/^/  [noyau] /' | tee -a $OUT/run.log
+  sudo -n dmesg -T 2>/dev/null | grep -i -E "out of memory|killed process|oom|segfault|qemu|traps:|general protection" | tail -12 | sed 's/^/  [noyau] /' | tee -a $OUT/run.log
+  # rapports de plantage de l'émulateur (le lanceur les range dans /tmp/android-runner)
+  ls -la /tmp/android-runner 2>/dev/null | tail -8 | sed 's/^/  [émulateur] /' | tee -a $OUT/run.log
+  find /tmp /home -xdev -mmin -150 -name "*.dmp" 2>/dev/null | head -5 | sed 's/^/  [minidump] /' | tee -a $OUT/run.log
   ps -eo pid,rss,comm --sort=-rss 2>/dev/null | head -6 | sed 's/^/  [processus] /' | tee -a $OUT/run.log
   exit 3
 }
@@ -686,6 +689,7 @@ for scale in 0 1; do
   t0=$(date +%s); tour s$scale; t1=$(date +%s)
   adb shell dumpsys gfxinfo $PKG > $OUT/reports/gfx_s$scale.txt 2>/dev/null
   if [ -n "$REC" ]; then adb shell pkill -INT screenrecord >/dev/null 2>&1; sleep 2; wait $REC 2>/dev/null; adb pull /sdcard/tour.mp4 $OUT/shots/tour-anim.mp4 >/dev/null 2>&1; adb shell rm -f /sdcard/tour.mp4; fi
+  appstate; say "réactivité (échelle $scale) : appui → premier dessin de la bibliothèque $(stv libraryMs) ms, d'une fiche $(stv seriesMs) ms"
   say "mouvement (échelle $scale) : visite en $((t1 - t0)) s ; $(grep -E 'Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile|Number Slow UI thread|Number Slow issue draw commands' $OUT/reports/gfx_s$scale.txt | head -8 | tr -s ' ' | paste -sd ';')"
 done
 adb shell settings put global animator_duration_scale 0; sleep 1
