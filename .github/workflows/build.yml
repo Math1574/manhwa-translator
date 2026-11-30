@@ -14,11 +14,8 @@ on:
       parties:
         description: 'suite quick : tout (traduction et interface en parallèle), ui (interface seule, pour un changement qui ne touche pas la traduction) ou trad (traduction seule)'
         default: 'tout'
-      gpu:
-        description: 'rendu graphique de l émulateur : swiftshader_indirect (par défaut) ou swangle_indirect (ANGLE sur SwiftShader, autre chemin de rendu de l hôte)'
-        default: 'swiftshader_indirect'
 concurrency:
-  group: build-${{ github.ref }}-${{ github.event.inputs.suite || 'quick' }}-${{ github.event.inputs.gpu || 'swiftshader_indirect' }}
+  group: build-${{ github.ref }}-${{ github.event.inputs.suite || 'quick' }}
   cancel-in-progress: true
 permissions:
   contents: write
@@ -244,7 +241,6 @@ jobs:
           cores: 4
           disable-animations: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu ${{ github.event.inputs.gpu || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim
           script: bash ci/e2e.sh
       - name: Rassembler les résultats de cette partie
         if: always()
