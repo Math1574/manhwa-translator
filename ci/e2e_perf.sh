@@ -9,6 +9,8 @@
 # Variables et fonctions héritées de ci/e2e.sh : PKG, OUT, say.
 
 PERF=$OUT/reports/perf.tsv
+# durée maximale d'une scène : une version qui n'a pas fini est notée avec ce qu'elle a fait (images traitées sur le total)
+PERF_CAP=600
 printf 'version\tscène\tdurée_s\trapport_ms\timages\tlecture_méd_ms\tdessin_méd_ms\tdessin_total_ms\tcpu_appli_s\tcpu_page_s\tcpu_compo_s\timages_écran\tsaccadées_pct\tp50_ms\tp90_ms\tp99_ms\tfil_UI_lent\téchéances_manquées\n' > $PERF
 
 perf_install() { # $1 apk
@@ -29,20 +31,20 @@ perf_run() { # version scène page source(EN|AUTO) défiler(0|1) cache(on|off) [
   local ver=$1 scene=$2 page=$3 src=$4 scroll=$5 cache=$6; shift 6
   local tag="${ver//+/_}_$scene"
   say "=== perf $ver / $scene ($page, $src, défilement $scroll, cache $cache)"
-  adb shell am force-stop $PKG; sleep 1
+  adb shell am force-stop $PKG; sleep 1; adb logcat -c
   adb shell "run-as $PKG rm -f files/report.json"
   # cache des traductions (repris au réaffichage) : la commande est posée avant le lancement, l'application la lit dès qu'elle démarre
   adb shell "echo 'testcache $cache' | run-as $PKG sh -c 'cat > files/cmd.txt'"
   adb shell ps -A -o TIME,NAME > $OUT/reports/perf_${tag}.ps0 2>/dev/null
   adb shell am start -n $PKG/app.manhwa.MainActivity --es mt_url "http://10.0.2.2:8000/$page" --es mt_engine MLKIT --es mt_source $src --es mt_target FR \
-     --es mt_models fr --es mt_timeout 1200 --es mt_watch true "$@" >/dev/null
+     --es mt_models fr --es mt_timeout $PERF_CAP --es mt_watch true "$@" >/dev/null
   sleep 2
   adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
   local start=$(date +%s) up=1
   while :; do
     sleep 3
     if adb shell "run-as $PKG ls files/report.json" 2>/dev/null | grep -q report.json; then break; fi
-    if [ $(( $(date +%s) - start )) -gt 1500 ]; then say "perf : délai dépassé sans rapport"; break; fi
+    if [ $(( $(date +%s) - start )) -gt $(( PERF_CAP + 60 )) ]; then say "perf : délai dépassé sans rapport"; break; fi
     # lecture : la page monte puis redescend (même trajet pour toutes les versions)
     if [ "$scroll" = 1 ]; then
       if [ $up = 1 ]; then adb shell input swipe 540 1700 540 900 500; up=0; else adb shell input swipe 540 900 540 1700 500; up=1; fi
@@ -57,6 +59,8 @@ perf_run() { # version scène page source(EN|AUTO) défiler(0|1) cache(on|off) [
   python3 ci/perf_row.py "$ver" "$scene" $OUT/reports/perf_${tag}.json $OUT/reports/perf_${tag}.gfx $OUT/reports/perf_${tag}.threads \
      $OUT/reports/perf_${tag}.ps0 $OUT/reports/perf_${tag}.ps1 $secs >> $PERF 2>> $OUT/run.log
   tail -1 $PERF | sed 's/^/  [mesure] /' | tee -a $OUT/run.log
+  # dessins repris ou non (clé du dessin : partie changée), au plus 12 lignes
+  adb logcat -d -s MT 2>/dev/null | grep -a "dessin : " | grep -a "non repris" | head -12 | cut -c1-600 | sed 's/^/  [dessin] /' | tee -a $OUT/run.log
   # le rapport complet (superpositions en images) est lourd : seules les durées sont gardées
   python3 -c "
 import json,sys
@@ -90,10 +94,10 @@ perf_version() { # nom apk scènes...
 }
 
 REF281=$(ls /tmp/ref/281/*.apk 2>/dev/null | head -1); REF294=$(ls /tmp/ref/294/*.apk 2>/dev/null | head -1)
-perf_version v294 "$REF294" trad reaff auto ia iareaff
 perf_version essai apk/app-debug.apk trad reaff auto ia iareaff
-perf_version essai+spin apk/app-debug.apk trad auto
+perf_version essai+spin apk/app-debug.apk trad
 perf_version essai+prio apk/app-debug.apk trad
+perf_version v294 "$REF294" trad
 perf_version v281 "$REF281" trad
 say "=== perf : tableau"
 column -t -s $'\t' $PERF | tee -a $OUT/run.log

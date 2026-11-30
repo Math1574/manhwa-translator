@@ -1901,14 +1901,18 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             // dessin repris tel quel s'il a déjà été fait avec exactement les mêmes données (page réaffichée : voir RenderCache) ; sinon dessiné, puis mis de côté
             var renderHit = false
             fun drawPage(page: PageResult, map: Map<Int, RenderEdit>): JSONObject {
-                val key = if (debug == null && !s.diagnostic) renderKey(keysById[c.id], page, usedEdits, s, pageSeries) else null
+                val parts = if (debug == null && !s.diagnostic) renderParts(keysById[c.id], page, usedEdits, s, pageSeries) else null
+                val key = parts?.let { RenderCache.key(it) }
                 if (key != null) graph.renderCache.get(key)?.let { e ->
                     try { val j = JSONObject(e.payload); graph.fontMemory.replay(e.tape); renderHit = true; return j } catch (_: Throwable) {}
                 }
+                if (testing && parts != null) renderMissDiag(keysById[c.id], parts, c.id)
                 val fails0 = graph.lama.fails.get()
                 val (j, tape) = graph.fontMemory.recording { PageRenderer.render(fonts, workBytes, page, s, debug, graph.fontMemory, pageSeries, map) }
                 // un effacement par IA qui a échoué (mémoire, modèle) n'est pas gardé : la prochaine fois, la page sera redessinée, peut-être avec lui
-                if (key != null && graph.lama.fails.get() == fails0) graph.renderCache.put(key, RenderCache.Entry(j.toString(), tape))
+                val kept = key != null && graph.lama.fails.get() == fails0
+                if (kept) graph.renderCache.put(key!!, RenderCache.Entry(j.toString(), tape))
+                if (testing) android.util.Log.i("MT", "dessin : ${c.id} dessiné (${if (kept) "mis de côté" else "non gardé : échec de l'effacement par IA ou mode diagnostic"})")
                 return j
             }
             val json = renderTurns.run({ c.priorityAt(viewportY, viewportH) }) { finishing.remove(c.id); if (testing) android.util.Log.i("MT", "ordre : ${c.id} s'affiche (attente ${SystemClock.uptimeMillis() - tRender} ms)"); synchronized(renderLock) {
@@ -1973,13 +1977,37 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
      * zones, après corrections) et les corrections elles-mêmes (position, police, zone d'effacement…) ; les réglages du dessin ; l'œuvre (mémoire des polices) ;
      * l'effacement par IA (réglage et modèle installé) ; le dictionnaire ; le numéro de version de l'application (le code du dessin change d'une version à l'autre).
      */
-    private fun renderKey(k: CacheKey?, page: PageResult, edits: List<BlockEdit>, s: AppSettings, series: String?): String? {
+    private fun renderParts(k: CacheKey?, page: PageResult, edits: List<BlockEdit>, s: AppSettings, series: String?): List<String>? {
         if (k == null) return null
         val ai = if (s.aiErase) (graph.inpaintPack.modelIfReady()?.length() ?: 0L) else -1L
-        return RenderCache.key(listOf(
+        return listOf(
             "rc1", BuildConfig.BUILD_NUMBER.toString(), k.id, ResultCache.encode(page), edits.joinToString("\u0001") { EditsCodec.encode(it) },
             s.renderSignature(), series ?: "", "ai=$ai", "lex=${Lexicon.peek() != null}",
-        ))
+        )
+    }
+
+    /**
+     * Tests automatiques : une page dont la traduction est reprise mais pas le dessin dit au journal quelle partie de la clé a changé depuis son dernier dessin
+     * (parties gardées à côté, par image : version, image, page, corrections, réglages, œuvre, effacement par IA, dictionnaire).
+     */
+    private fun renderMissDiag(k: CacheKey?, parts: List<String>, id: String) {
+        if (k == null) return
+        try {
+            val dir = java.io.File(ctx.filesDir, "render-diag").apply { mkdirs() }
+            val f = java.io.File(dir, sha256Hex(k.id.toByteArray()).take(24) + ".parts")
+            val names = listOf("format", "version", "image", "page", "corrections", "réglages", "œuvre", "effacement IA", "dictionnaire")
+            if (f.exists()) {
+                val old = f.readText().split("\u0002")
+                val diff = parts.indices.filter { it >= old.size || old[it] != parts[it] }
+                val detail = diff.firstOrNull()?.let { i ->
+                    val a = old.getOrElse(i) { "" }.lines(); val b = parts[i].lines()
+                    val la = a.firstOrNull { it !in b } ?: ""; val lb = b.firstOrNull { it !in a } ?: ""
+                    " — avant : « ${la.take(240)} » ; maintenant : « ${lb.take(240)} »"
+                } ?: ""
+                android.util.Log.i("MT", "dessin : $id non repris, parties changées : ${diff.joinToString { names.getOrElse(it) { "$it" } }}$detail")
+            }
+            f.writeText(parts.joinToString("\u0002"))
+        } catch (_: Throwable) {}
     }
 
     /**
