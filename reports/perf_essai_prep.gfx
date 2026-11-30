@@ -1,0 +1,71 @@
+Applications Graphics Acceleration Info:
+Uptime: 134516 Realtime: 134516
+
+** Graphics info for pid 4820 [app.manhwa.translator] **
+
+Stats since: 52028847583ns
+Total frames rendered: 772
+Janky frames: 660 (85.49%)
+Janky frames (legacy): 431 (55.83%)
+50th percentile: 32ms
+90th percentile: 97ms
+95th percentile: 150ms
+99th percentile: 950ms
+Number Missed Vsync: 99
+Number High input latency: 120
+Number Slow UI thread: 159
+Number Slow bitmap uploads: 19
+Number Slow issue draw commands: 657
+Number Frame deadline missed: 660
+Number Frame deadline missed (legacy): 378
+HISTOGRAM: 5ms=12 6ms=12 7ms=3 8ms=2 9ms=5 10ms=2 11ms=1 12ms=3 13ms=4 14ms=2 15ms=1 16ms=222 17ms=35 18ms=16 19ms=6 20ms=5 21ms=2 22ms=3 23ms=2 24ms=3 25ms=4 26ms=3 27ms=2 28ms=3 29ms=4 30ms=6 31ms=12 32ms=43 34ms=30 36ms=19 38ms=20 40ms=8 42ms=4 44ms=12 46ms=10 48ms=31 53ms=21 57ms=15 61ms=13 65ms=17 69ms=16 73ms=12 77ms=13 81ms=11 85ms=11 89ms=7 93ms=6 97ms=8 101ms=2 105ms=3 109ms=6 113ms=3 117ms=3 121ms=3 125ms=3 129ms=3 133ms=2 150ms=20 200ms=5 250ms=1 300ms=2 350ms=2 400ms=1 450ms=0 500ms=0 550ms=1 600ms=0 650ms=0 700ms=1 750ms=0 800ms=0 850ms=0 900ms=1 950ms=1 1000ms=1 1050ms=0 1100ms=0 1150ms=1 1200ms=0 1250ms=0 1300ms=0 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=0 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=1 2050ms=1 2100ms=1 2150ms=0 2200ms=1 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=1 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 20ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+99th gpu percentile: 4950ms
+GPU HISTOGRAM: 1ms=0 2ms=0 3ms=0 4ms=14 5ms=11 6ms=5 7ms=6 8ms=8 9ms=4 10ms=8 11ms=5 12ms=8 13ms=13 14ms=30 15ms=136 16ms=106 17ms=7 18ms=9 19ms=7 20ms=13 21ms=4 22ms=17 23ms=18 24ms=14 25ms=23 4950ms=306
+
+Pipeline=Skia (OpenGL)
+Memory policy:
+  Max surface area: 2666759
+  Max resource usage: 128.00MB (x48)
+  Background retention: 50% (altUiHidden = true)
+  GPU Context timeout: 10
+Contexts: 2 (stopped = 0)
+CPU Caches:
+  Glyph Cache: 89.75 KB (1 entry)
+  Shadows: 7.17 KB (1 entry)
+  Glyph Count: 24 
+Total CPU memory usage:
+  99244 bytes, 96.92 KB (0.00 bytes is purgeable)
+GPU Caches:
+  Other:
+    Other: 16.50 KB (1 entry)
+    Buffer Object: 7.00 KB (5 entries)
+    StencilAttachment: 1.16 MB (6 entries)
+  Image:
+    Texture: 28.68 KB (9 entries)
+  Scratch:
+    RenderTarget: 6.20 MB (7 entries)
+    Buffer Object: 238.00 KB (7 entries)
+    Texture: 2.00 MB (2 entries)
+Total GPU memory usage:
+  10112316 bytes, 9.64 MB (8.36 MB is purgeable)
+
+Profile data in ms:
+
+	app.manhwa.translator/app.manhwa.MainActivity/android.view.ViewRootImpl@c7b8499 (visibility=0)
+	Pop-Up Window/android.view.ViewRootImpl@cbf26cb (visibility=0)
+View hierarchy:
+
+  app.manhwa.translator/app.manhwa.MainActivity/android.view.ViewRootImpl@c7b8499
+  11 views, 20.49 kB of render nodes
+
+  Pop-Up Window/android.view.ViewRootImpl@cbf26cb
+  2 views, 2.99 kB of render nodes
+
+
+Total ViewRootImpl   : 2
+Total attached Views : 13
+Total RenderNode     : 23.48 kB (used) / 75.05 kB (capacity)
+

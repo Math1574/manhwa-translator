@@ -1,0 +1,40 @@
+===== partie all =====
+Performing Streamed Install
+Success
+Physical size: 1080x2400
+[e2e 04:42:30] === perf : installation de essai
+  [machine] mémoire disponible 8150 Mo ; émulateur 6941 Mo
+Success
+[e2e 04:42:36] === perf essai / prep (index.html, EN, défilement 0, cache off)
+  [machine] mémoire disponible 7486 Mo ; émulateur 7590 Mo
+  [essai / prep] processeur de l'application 30 s ; par fil : RenderThread 12 s, principal 6 s, MLHandler 2 s, Thread-7 2 s, navigateur (côté application) 1 s, Jit thread pool 0 s, HeapTaskDaemon 0 s
+  [mesure] essai	prep	83	84635	0/0	0	0	0	30	0	6	772	85.49	32	97	950	159	660	0
+[e2e 04:44:05] === perf essai / trad (pc_en_long.html, EN, défilement 1, cache on)
+  [machine] mémoire disponible 7069 Mo ; émulateur 7996 Mo
+  [essai / trad] dessins : i1:dessiné 5982 ms (non gardé), i2:dessiné 18216 ms (non gardé), i3:dessiné 660 ms (non gardé), i4:dessiné 8086 ms (non gardé), i5:dessiné 6096 ms (non gardé), i6:dessiné 4287 ms (non gardé), i7:dessiné 455 ms (non gardé), i8:dessiné 2529 ms, i9:dessiné 319 ms, i10:dessiné 2817 ms, i11:dessiné 1260 ms, i12:dessiné 3036 ms, i13:dessiné 399 ms, i14:repris 57 ms, i15:repris 31 ms, i16:repris 132 ms, i17:repris 99 ms, i18:repris 158 ms, i19:repris 107 ms, i20:repris 164 ms, i22:repris 27 ms, i21:repris 6 ms, i23:repris 19 ms, i24:repris 39 ms, i25:repris 13 ms, i28:repris 66 ms, i26:repris 13 ms, i27:repris 7 ms, i29:repris 61 ms, i30:repris 22 ms, i31:dessiné 777 ms (non gardé)
+  [essai / trad] processeur de l'application 191 s ; par fil : page-queue (dessin, effacement) 50 s, lecture-ocr (ML Kit, Paddle, détecteur) 34 s, RenderThread 21 s, warm-up 11 s, Thread-17 10 s, principal 8 s, noncooperative- 8 s
+  [mesure] essai	trad	98	100759	31/31	6018	778	125649	191	2	6	705	94.89	150	300	550	487	669	17
+[e2e 04:45:49] === perf essai / reaff (pc_en_long.html, EN, défilement 1, cache on)
+  [machine] mémoire disponible 5938 Mo ; émulateur 9109 Mo
+  [essai / reaff] dessins : i1:dessiné 1593 ms, i3:repris 24 ms, i2:repris 54 ms, i4:repris 332 ms, i5:repris 20 ms, i7:repris 14 ms, i6:repris 24 ms, i8:repris 49 ms, i10:repris 92 ms, i9:repris 8 ms, i11:repris 89 ms, i13:repris 41 ms, i12:repris 225 ms, i16:repris 139 ms, i14:repris 35 ms, i15:repris 8 ms, i17:repris 21 ms, i18:repris 74 ms, i19:repris 14 ms, i22:repris 34 ms, i20:repris 246 ms, i21:repris 69 ms, i23:repris 18 ms, i24:repris 46 ms, i28:repris 47 ms, i25:repris 12 ms, i27:repris 9 ms, i26:repris 50 ms, i29:repris 36 ms, i30:repris 56 ms, i31:dessiné 852 ms
+  [essai / reaff] processeur de l'application 54 s ; par fil : page-queue (dessin, effacement) 27 s, RenderThread 12 s, principal 4 s, Thread-7 2 s, navigateur (côté application) 2 s, HeapTaskDaemon 2 s, Jit thread pool 2 s
+  [mesure] essai	reaff	37	36546	31/31	0	50	9353	54	1	3	373	93.30	133	250	1050	251	348	29
+[e2e 04:46:30] === perf essai / ia (synth_layouts.html, EN, défilement 0, cache on)
+  [machine] mémoire disponible 5874 Mo ; émulateur 9175 Mo
+  [essai / ia] dessins : i1:dessiné 5305 ms (non gardé), i2:dessiné 2943 ms (non gardé), i3:dessiné 1584 ms (non gardé), i4:dessiné 2115 ms (non gardé), i5:dessiné 8546 ms (non gardé), i6:dessiné 1261 ms (non gardé)
+  [essai / ia] processeur de l'application 113 s ; par fil : lecture-ocr (ML Kit, Paddle, détecteur) 28 s, page-queue (dessin, effacement) 20 s, warm-up 13 s, noncooperative- 10 s, RenderThread 7 s, ocr_segm 5 s, Thread-13 4 s
+  [mesure] essai	ia	54	54531	6/6	4709	4124	26850	113	0	3	261	86.21	21	150	1150	65	225	0
+[e2e 04:47:29] === perf essai / iareaff (synth_layouts.html, EN, défilement 0, cache on)
+  [machine] mémoire disponible 5852 Mo ; émulateur 9188 Mo
+  [essai / iareaff] dessins : i1:dessiné 2987 ms, i2:dessiné 1503 ms, i3:dessiné 1438 ms, i4:dessiné 1252 ms, i5:dessiné 7216 ms, i6:dessiné 1511 ms
+  [essai / iareaff] processeur de l'application 36 s ; par fil : page-queue (dessin, effacement) 17 s, RenderThread 6 s, principal 3 s, Thread-7 2 s, HeapTaskDaemon 2 s, Jit thread pool 1 s, navigateur (côté application) 1 s
+  [mesure] essai	iareaff	30	32543	6/6	0	6540	42497	36	0	2	214	86.92	36	200	1100	67	186	0
+[e2e 04:48:04] === perf : tableau
+  [machine] mémoire disponible 5797 Mo ; émulateur 9244 Mo
+version  scène    durée_s  rapport_ms  images  lecture_méd_ms  dessin_méd_ms  dessin_total_ms  cpu_appli_s  cpu_page_s  cpu_compo_s  images_écran  saccadées_pct  p50_ms  p90_ms  p99_ms  fil_UI_lent  échéances_manquées  dessins_repris
+essai    prep     83       84635       0/0     0               0              0                30           0           6            772           85.49          32      97      950     159          660                 0
+essai    trad     98       100759      31/31   6018            778            125649           191          2           6            705           94.89          150     300     550     487          669                 17
+essai    reaff    37       36546       31/31   0               50             9353             54           1           3            373           93.30          133     250     1050    251          348                 29
+essai    ia       54       54531       6/6     4709            4124           26850            113          0           3            261           86.21          21      150     1150    65           225                 0
+essai    iareaff  30       32543       6/6     0               6540           42497            36           0           2            214           86.92          36      200     1100    67           186                 0
+[e2e 04:48:04] toutes les scènes sont terminées
