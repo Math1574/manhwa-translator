@@ -57,7 +57,7 @@ class PaddleModels(private val ctx: Context, private val jaPack: JapanesePack? =
 
     private fun session(asset: String): OrtSession {
         val bytes = ctx.assets.open(asset).use { it.readBytes() }
-        val opts = OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) }
+        val opts = OrtTuning.options(4)
         return env.createSession(bytes, opts)
     }
 
@@ -397,10 +397,18 @@ class CombinedOcr(
         val ml: OcrResult?; val pp: List<OcrLine>; val dets: List<app.manhwa.core.Detection>; val script: String
         if (parallel) {
             val mlF = POOL.submit(mlTask); val detF = POOL.submit(detTask)
-            val ppF = if (fixed != null) POOL.submit(ppTask(fixed)) else null
+            // écriture « auto » : elle n'est connue qu'après ML Kit (deux passages). PaddleOCR part tout de suite avec celle de l'image précédente (dans un chapitre,
+            // elle ne change presque jamais) ; si ML Kit en trouve une autre, cette lecture est jetée et refaite avec la bonne : le résultat est toujours celui de la bonne écriture
+            val guess = fixed ?: lastAutoScript
+            val ppF = if (guess != null) POOL.submit(ppTask(guess)) else null
             ml = mlF.get()
-            script = fixed ?: scriptFor(ml?.lines ?: emptyList())      // écriture « auto » : on attend ML Kit pour la connaître
-            pp = (ppF ?: POOL.submit(ppTask(script))).get()
+            script = fixed ?: scriptFor(ml?.lines ?: emptyList())
+            pp = if (ppF != null && guess == script) ppF.get() else {
+                // pari perdu : on attend la fin de la lecture lancée (les deux ne se partagent pas les cœurs), puis on lit avec la bonne écriture
+                if (ppF != null) { try { ppF.get() } catch (_: Throwable) {}; OcrDebug.note += " [écriture devinée $guess, lue $script : relu]" }
+                POOL.submit(ppTask(script)).get()
+            }
+            if (fixed == null) lastAutoScript = script
             dets = detF.get()
         } else {
             ml = mlTask.call()
@@ -417,7 +425,9 @@ class CombinedOcr(
 
     private companion object {
         /** Trois fils : un par lecteur (ML Kit, PaddleOCR, détecteur) ; ils restent en vie entre les pages. */
-        val POOL: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "lecture-ocr").also { it.isDaemon = true } }
+        val POOL: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread({ WorkPriority.worker(); r.run() }, "lecture-ocr").also { it.isDaemon = true } }
+        /** Langue « automatique » : écriture trouvée sur l'image précédente (voir [recognize]) ; l'anglais avant la première image (le cas le plus courant). */
+        @Volatile var lastAutoScript: String? = "en"
     }
 
     private fun scriptFor(mlLines: List<OcrLine>): String = when (source) {

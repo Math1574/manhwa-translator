@@ -147,8 +147,7 @@ class LamaInpainter(private val model: () -> File?, private val enabled: () -> B
     private fun open(): OrtSession? {
         val f = model() ?: return null
         return try {
-            val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(4)
+            val opts = OrtTuning.options(4).apply {
                 // tailles d'entrée variables : ni réserve de mémoire qui grandit, ni plan de mémoire figé (la mémoire est rendue après chaque calcul)
                 setCPUArenaAllocator(false)
                 setMemoryPatternOptimization(false)

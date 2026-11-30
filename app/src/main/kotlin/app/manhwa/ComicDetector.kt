@@ -31,7 +31,7 @@ class ComicDetector(private val ctx: Context, private val env: OrtEnvironment) {
 
     @Synchronized private fun load(): OrtSession = session ?: run {
         val bytes = ctx.assets.open(ASSET).use { it.readBytes() }
-        env.createSession(bytes, OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) }).also { session = it }
+        env.createSession(bytes, OrtTuning.options(4)).also { session = it }
     }
 
     /** Charge le modèle à l'avance (la première page ne paie plus ce chargement). */

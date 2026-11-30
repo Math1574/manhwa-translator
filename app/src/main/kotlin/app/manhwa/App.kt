@@ -100,6 +100,8 @@ object ExitReasons {
 class AppGraph(ctx: Context) {
     val settingsStore = SettingsStore(ctx)
     val cache = ResultCache(File(ctx.filesDir, "cache"), maxEntries = 64, maxDiskBytes = 100L * 1024 * 1024)
+    /** Dessin déjà fait des pages traduites (réaffichage sans redessiner, voir [app.manhwa.core.RenderCache]). */
+    val renderCache = app.manhwa.core.RenderCache(File(ctx.filesDir, "render"))
     val glossary = GlossaryStore(File(ctx.filesDir, "glossary.tsv"))
     val models = TranslationModels(ctx)
     val library = LibraryStore(File(ctx.filesDir, "library.tsv"))
@@ -200,9 +202,17 @@ class LibraryStore(private val file: File) {
     /** Appelé après chaque enregistrement (le raccourci « Reprendre la lecture » de l'icône s'y met à jour). */
     var onChanged: ((BrowsingLibrary) -> Unit)? = null
 
+    // écriture du fichier et mise à jour du raccourci de l'icône sur un fil à part, dans l'ordre : elles se faisaient sur le fil principal toutes les 4 s pendant la
+    // lecture (l'avancement change à chaque défilement), et le raccourci passe par le système (plusieurs millisecondes) : une image d'écran perdue à chaque fois
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "mt-library").apply { isDaemon = true } }
+
     private fun write() {
-        try { file.writeText(library.serialize()); dirty = false; lastWrite = System.currentTimeMillis() } catch (_: Throwable) {}
-        try { onChanged?.invoke(library) } catch (_: Throwable) {}
+        val snap = library        // instantané : la bibliothèque n'est jamais modifiée en place
+        dirty = false; lastWrite = System.currentTimeMillis()
+        writer.execute {
+            try { file.writeText(snap.serialize()) } catch (_: Throwable) {}
+            try { onChanged?.invoke(snap) } catch (_: Throwable) {}
+        }
     }
 
     private fun commit(f: (BrowsingLibrary) -> BrowsingLibrary) { if (Ninja.on) return; library = f(library); write() }
@@ -259,7 +269,11 @@ class LibraryStore(private val file: File) {
         if (System.currentTimeMillis() - lastWrite > 4000) write()
     }
 
-    fun flush() { if (dirty) write() }
+    /** Fermeture de l'application : ce qui reste à écrire l'est, et on attend la fin de l'écriture (2 s au plus). */
+    fun flush() {
+        if (dirty) write()
+        try { writer.submit {}.get(2, java.util.concurrent.TimeUnit.SECONDS) } catch (_: Throwable) {}
+    }
 
     /** Cœur du navigateur : l'œuvre quand l'adresse en désigne une, sinon la page elle-même. */
     fun isHeart(url: String): Boolean {

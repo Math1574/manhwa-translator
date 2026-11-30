@@ -45,7 +45,7 @@ class MangaOcrReader(private val ctx: Context, private val env: OrtEnvironment, 
 
     @Synchronized private fun load() {
         if (enc != null) return
-        val opts = { OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) } }
+        val opts = { OrtTuning.options(4) }
         enc = env.createSession(modelFile(ENC).absolutePath, opts())
         dec = env.createSession(modelFile(DEC).absolutePath, opts())
         val vf = pack?.fileIfReady(VOCAB)

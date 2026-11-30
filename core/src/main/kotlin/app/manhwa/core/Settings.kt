@@ -88,7 +88,22 @@ data class AppSettings(
         it["readTranslate"] = readTranslate.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString(); it["mascotBounce"] = mascotBounce.toString()
     }.let { p -> java.io.StringWriter().also { w -> p.store(w, null) }.toString() }
 
+    /**
+     * Réglages dont dépend le dessin d'une page (clé de [RenderCache]) : tous, sauf ceux qui ne regardent que l'interface, la navigation ou la bibliothèque.
+     * Un réglage ajouté plus tard compte d'office (il ne peut que redessiner une page pour rien, jamais reprendre un dessin périmé). Sans date ni ordre variable.
+     */
+    fun renderSignature(): String = serialize().lines()
+        .filter { it.isNotBlank() && !it.startsWith("#") && it.substringBefore('=') !in UI_ONLY }
+        .sorted().joinToString("\n")
+
     companion object {
+        /** Réglages sans effet sur le dessin des pages (voir [renderSignature]). */
+        private val UI_ONLY = setOf(
+            "autoTranslate", "maxPrefetchPages", "blockAds", "themeAccent", "themeBackground", "motion", "reducedMotion", "showMascot", "themeMascot",
+            "adAllowSites", "adAllowTargets", "readTranslate", "hideBarsWhileReading", "librarySort", "homeSites", "homeHidden", "coversOnline", "synopsisFr",
+            "collectOnly", "mascotBounce",
+        )
+
         /** Tolérant : une valeur absente ou invalide retombe sur la valeur par défaut. */
         fun parse(data: String?): AppSettings {
             val d = AppSettings()
