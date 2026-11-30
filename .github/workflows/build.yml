@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: 'quick (ML Kit), full (ajoute Gemma), lab (banc d essai de traduction) ou nav (changement de chapitre pendant une traduction de Gemma)'
+        description: 'quick (ML Kit), full (ajoute Gemma), lab (banc d essai de traduction), nav (changement de chapitre pendant une traduction de Gemma) ou perf (mesures comparées : builds 281 et 294 publiés, APK de la branche)'
         default: 'quick'
       publier:
         description: 'oui pour publier l APK dans les Releases depuis main (par défaut, seul un envoi sur main publie)'
@@ -208,11 +208,11 @@ jobs:
           nohup python3 ci/fixtures/server.py /tmp/site 8000 > /tmp/server.log 2>&1 &
           sleep 2; curl -sS -o /dev/null -w "site: HTTP %{http_code}\n" http://127.0.0.1:8000/index.html
       - name: Modèle Gemma (cache)
-        if: env.SUITE != 'quick'
+        if: env.SUITE != 'quick' && env.SUITE != 'perf'
         uses: actions/cache@v4
         with: { path: /tmp/gemma, key: gemma-e2b-e4b-v1 }
       - name: Télécharger Gemma E2B si absent du cache
-        if: env.SUITE != 'quick'
+        if: env.SUITE != 'quick' && env.SUITE != 'perf'
         run: |
           mkdir -p /tmp/gemma
           [ -f /tmp/gemma/gemma-4-E2B-it.litertlm ] || curl -sSfL -o /tmp/gemma/gemma-4-E2B-it.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm
@@ -225,6 +225,12 @@ jobs:
           mkdir -p /tmp/inpaint
           gh release download models-inpaint-v1 --repo "${{ github.repository }}" --dir /tmp/inpaint --pattern lama-manga-dynamic.onnx --pattern inpaint.txt --clobber || echo "module d'effacement indisponible"
           ls -la /tmp/inpaint || true
+      - name: APK publiés à comparer (suite perf)
+        if: env.SUITE == 'perf'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for b in 281 294; do mkdir -p /tmp/ref/$b; gh release download build-$b --repo "${{ github.repository }}" --dir /tmp/ref/$b --pattern '*.apk' --clobber || echo "build-$b indisponible"; done
+          ls -la /tmp/ref/* || true
       - name: Activer KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

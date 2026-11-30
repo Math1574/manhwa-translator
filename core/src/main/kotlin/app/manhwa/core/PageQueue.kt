@@ -27,7 +27,11 @@ interface QueueListener {
  * - une erreur sur une page n'interrompt pas les suivantes ;
  * - annulation d'une page ou de toutes.
  */
-class PageQueue(maxPending: Int = 8, private val listener: QueueListener, private val workers: Int = 1) {
+class PageQueue(
+    maxPending: Int = 8, private val listener: QueueListener, private val workers: Int = 1,
+    /** Appelé au début de chaque fil de traitement, sur ce fil (l'application y règle sa priorité). */
+    private val onThreadStart: () -> Unit = {},
+) {
     /** Modifiable à chaud (réglage « pages prétraitées »). */
     @Volatile var maxPending: Int = maxPending
     /** Fils de renfort autorisés en plus des fils ordinaires (0 : aucun, par exemple quand le téléphone chauffe). */
@@ -58,7 +62,7 @@ class PageQueue(maxPending: Int = 8, private val listener: QueueListener, privat
 
     private fun startWorker() {
         alive.incrementAndGet()
-        Thread({ try { loop() } finally { alive.decrementAndGet() } }, "page-queue-${threadNo++}").apply { isDaemon = true; start() }
+        Thread({ try { onThreadStart(); loop() } finally { alive.decrementAndGet() } }, "page-queue-${threadNo++}").apply { isDaemon = true; start() }
     }
 
     /** Relance les fils manquants (un fil arrêté par une erreur imprévue). @return le nombre de fils relancés. */
@@ -114,6 +118,7 @@ class PageQueue(maxPending: Int = 8, private val listener: QueueListener, privat
     private fun startExpress() {
         val th = Thread({
             try {
+                onThreadStart()
                 val item: Item? = synchronized(lock) { if (pending.isEmpty() || stopped) null else startNext() }
                 if (item != null) runItem(item)
             } finally {

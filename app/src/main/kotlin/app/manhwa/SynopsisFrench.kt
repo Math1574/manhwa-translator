@@ -36,9 +36,11 @@ class SynopsisFrench(
     fun request(key: String) {
         if (!enabled() || !store.synopsisNeedsFrench(key) || !tried.add(key)) return
         pending = pending + key
-        Thread({
+        // pas la priorité « arrière-plan » : s'il charge le moteur de langage, ses fils de calcul naissent avec la priorité de ce fil (voir WorkPriority)
+        WorkPriority.warmUp(Thread({
+            WorkPriority.worker()
             try { work(key) } finally { main.post { pending = pending - key } }
-        }, "synopsis-fr").also { it.isDaemon = true; it.priority = Thread.NORM_PRIORITY - 1 }.start()
+        }, "synopsis-fr")).also { it.isDaemon = true }.start()
     }
 
     private fun work(key: String) {

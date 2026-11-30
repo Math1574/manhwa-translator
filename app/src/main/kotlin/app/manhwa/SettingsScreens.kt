@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -97,6 +98,7 @@ import app.manhwa.core.ThemeChoices
 import app.manhwa.core.TranslationEngineChoice
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.min
@@ -358,7 +360,7 @@ private fun SettingsHome(graph: AppGraph, query: String, onQuery: (String) -> Un
     // résumé de la tuile « Données » : la taille du cache et des modèles se lit sur le disque, en tâche de fond (l'accueil des réglages s'affiche sans attendre)
     val dataSummary by produceState<String?>(null) {
         value = withContext(Dispatchers.IO) {
-            "Cache ${String.format(Locale.FRANCE, "%.0f", graph.cache.diskBytes() / 1_048_576.0)} Mo · modèles ${String.format(Locale.FRANCE, "%.1f", graph.llm.usedBytes() / 1_000_000_000.0)} Go"
+            "Cache ${String.format(Locale.FRANCE, "%.0f", (graph.cache.diskBytes() + graph.renderCache.diskBytes()) / 1_048_576.0)} Mo · modèles ${String.format(Locale.FRANCE, "%.1f", graph.llm.usedBytes() / 1_000_000_000.0)} Go"
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -853,15 +855,16 @@ internal fun ColumnScope.IgnoredImageRows(graph: AppGraph) {
     }
 }
 
-/** Cache de traductions, ensemble des fichiers de l'application, modèles Gemma (octets). Lit le disque : jamais sur le fil principal. */
+/** Cache de traductions (textes et dessins des pages), ensemble des fichiers de l'application, modèles Gemma (octets). Lit le disque : jamais sur le fil principal. */
 private fun storageSizes(graph: AppGraph, ctx: android.content.Context): LongArray =
-    longArrayOf(graph.cache.diskBytes(), ctx.filesDir.walkTopDown().sumOf { if (it.isFile) it.length() else 0L }, graph.llm.usedBytes())
+    longArrayOf(graph.cache.diskBytes() + graph.renderCache.diskBytes(), ctx.filesDir.walkTopDown().sumOf { if (it.isFile) it.length() else 0L }, graph.llm.usedBytes())
 
 @Composable
 private fun DataSettings(graph: AppGraph, focus: String?) {
     val ctx = LocalContext.current
     // tailles mesurées en tâche de fond (parcours des fichiers de l'application) : la page s'ouvre sans attendre, la barre se remplit quand elles arrivent
     var measure by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
     val sizes by produceState<LongArray?>(null, measure) { value = withContext(Dispatchers.IO) { storageSizes(graph, ctx) } }
     val cacheBytes = sizes?.get(0) ?: 0L; val appBytes = sizes?.get(1) ?: 0L; val modelBytes = sizes?.get(2) ?: 0L
     val store = graph.settingsStore
@@ -894,8 +897,13 @@ private fun DataSettings(graph: AppGraph, focus: String?) {
                 Text("Modèles Gemma stockés : ${String.format(Locale.FRANCE, "%.2f", modelBytes / 1_000_000_000.0)} Go", style = MaterialTheme.typography.bodyMedium)
             }
             SoftButton("Vider le cache", {
-                graph.cache.clear(); graph.controller.clearOverlays(); measure++
-                Toast.makeText(ctx, "Cache vidé", Toast.LENGTH_SHORT).show()
+                // traductions et dessins des pages : des centaines de fichiers, effacés en tâche de fond (l'écran ne se fige pas) ; la mesure est refaite ensuite
+                graph.controller.clearOverlays()
+                scope.launch {
+                    withContext(Dispatchers.IO) { graph.cache.clear(); graph.renderCache.clear() }
+                    measure++
+                    Toast.makeText(ctx, "Cache vidé", Toast.LENGTH_SHORT).show()
+                }
             }, compact = true)
         }
     }

@@ -215,6 +215,8 @@ object TestHooks {
         if (debuggable && intent.getStringExtra("mt_watch") == "true") startWatcher(ctx, graph)
         if (debuggable) intent.getStringExtra("mt_anilist")?.let { graph.coverFetcher.directory = it }   // faux annuaire des illustrations (serveur de test)
         if (debuggable) intent.getStringExtra("mt_undo_ms")?.toLongOrNull()?.let { graph.controller.undoWindowMs = it }   // bandeau « Annuler » plus long pour laisser le temps de lire l'écran
+        if (debuggable) intent.getStringExtra("mt_spin")?.let { OrtTuning.spin = it == "true" }   // mesures comparées : attente active d'ONNX Runtime (comportement d'avant)
+        if (debuggable) intent.getStringExtra("mt_prio")?.let { WorkPriority.legacy = it == "legacy" }   // mesures comparées : priorités des fils d'avant
         if (debuggable && intent.getStringExtra("mt_lab") != null && !running) { runLab(ctx, graph, intent); return }
         if (debuggable && intent.getStringExtra("mt_adtest") != null && !running) { runAdTest(ctx, graph, intent); return }
         val url = intent.getStringExtra("mt_url")

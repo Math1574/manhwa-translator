@@ -137,6 +137,11 @@ if [ "$SUITE" = nav ]; then
   source ci/e2e_nav.sh
   exit 0
 fi
+# suite « perf » : mesures comparées de plusieurs versions de l'application sur la même machine (voir ci/e2e_perf.sh)
+if [ "$SUITE" = perf ]; then
+  source ci/e2e_perf.sh
+  exit 0
+fi
 
 if [ "$SUITE" != lab ]; then
 # --- préparation : téléchargement des modèles de traduction ML Kit (première utilisation lente) ---

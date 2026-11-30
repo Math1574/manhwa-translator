@@ -188,8 +188,24 @@ object StyleMatcher {
             return list.mapNotNull { e -> val d = distZ(z, e.z); if (d <= MEMORY_RADIUS && (ident.isEmpty() || e.ident == ident)) e to d else null }
         }
 
+        /** Ce qu'un dessin de page a appris (un appel à [remember]) : gardé avec le dessin mis de côté (voir [RenderCache]) pour être rejoué quand il est repris. */
+        class Remembered(val key: String, val z: FloatArray, val id: String, val weight: Double, val ident: String)
+
+        private val tape = ThreadLocal<MutableList<Remembered>?>()
+
+        /** Exécute [block] (le dessin d'une page, sur ce fil) en notant tout ce qu'il apprend à la mémoire. */
+        fun <T> recording(block: () -> T): Pair<T, List<Remembered>> {
+            val list = ArrayList<Remembered>()
+            tape.set(list)
+            try { return block() to list } finally { tape.set(null) }
+        }
+
+        /** Rejoue ce qu'un dessin avait appris : la mémoire évolue comme si la page venait d'être dessinée. */
+        fun replay(list: List<Remembered>) { for (r in list) remember(r.key, r.z, r.id, r.weight, r.ident) }
+
         @Synchronized fun remember(key: String?, z: FloatArray, id: String, weight: Double, ident: String = "") {
             if (key == null) return
+            tape.get()?.add(Remembered(key, z.copyOf(), id, weight, ident))
             val list = series.getOrPut(key) { ArrayList() }
             var near: Exemplar? = null; var bd = MEMORY_RADIUS * 0.6f
             for (e in list) { if (e.ident != ident) continue; val d = distZ(z, e.z); if (d <= bd) { bd = d; near = e } }

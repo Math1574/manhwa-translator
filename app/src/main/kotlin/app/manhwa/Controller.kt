@@ -51,6 +51,10 @@ import app.manhwa.core.BrowsingLibrary
 import app.manhwa.core.ChapterNav
 import app.manhwa.core.HomeView
 import app.manhwa.core.CacheKey
+import app.manhwa.core.EditsCodec
+import app.manhwa.core.RenderCache
+import app.manhwa.core.RenderEdit
+import app.manhwa.core.ResultCache
 import app.manhwa.core.DebugInfo
 import app.manhwa.core.JunkFilter
 import app.manhwa.core.OcrMerge
@@ -499,7 +503,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             pump()
         }
         override fun onCancelled(id: String) { runStart.remove(id); runStage.remove(id); jobCand.remove(id); finishing.remove(id); main.post { pump() } }
-    }, workers = 4)
+    }, workers = 4, onThreadStart = { WorkPriority.worker() })
 
     // ---------- plein écran et lecture ----------
 
@@ -562,7 +566,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         graph.library.flush()
         exitFullscreen()
         dropWebView()
-        graph.cache.beginIsolation()
+        graph.cache.beginIsolation(); graph.renderCache.beginIsolation()
         graph.edits.beginPrivate(); graph.glossary.beginPrivate(); graph.ignored.beginPrivate(); graph.settingsStore.beginPrivate()
         graph.adFilters.log.silent = true
         ninjaBack = back
@@ -593,7 +597,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         try { name?.let { ProfileStore.getInstance().deleteProfile(it) } } catch (_: Throwable) {}
         ninjaProfile = null
         Ninja.on = false; ninja = false
-        graph.cache.endIsolation()
+        graph.cache.endIsolation(); graph.renderCache.endIsolation()
         graph.edits.endPrivate(); graph.glossary.endPrivate(); graph.ignored.endPrivate(); graph.settingsStore.endPrivate(); graph.seriesMemory.endPrivate()
         graph.gemma.core.series = null
         graph.adFilters.log.silent = false
@@ -1894,6 +1898,19 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             val tRender = SystemClock.uptimeMillis()
             val ai0 = graph.lama.runs.get(); val aiMs0 = graph.lama.busyMs.get(); val aiFail0 = graph.lama.fails.get()
             if (testing) android.util.Log.i("MT", "ordre : ${c.id} arrive à l'affichage (priorité ${c.priorityAt(viewportY, viewportH)})")
+            // dessin repris tel quel s'il a déjà été fait avec exactement les mêmes données (page réaffichée : voir RenderCache) ; sinon dessiné, puis mis de côté
+            var renderHit = false
+            fun drawPage(page: PageResult, map: Map<Int, RenderEdit>): JSONObject {
+                val key = if (debug == null && !s.diagnostic) renderKey(keysById[c.id], page, usedEdits, s, pageSeries) else null
+                if (key != null) graph.renderCache.get(key)?.let { e ->
+                    try { val j = JSONObject(e.payload); graph.fontMemory.replay(e.tape); renderHit = true; return j } catch (_: Throwable) {}
+                }
+                val fails0 = graph.lama.fails.get()
+                val (j, tape) = graph.fontMemory.recording { PageRenderer.render(fonts, workBytes, page, s, debug, graph.fontMemory, pageSeries, map) }
+                // un effacement par IA qui a échoué (mémoire, modèle) n'est pas gardé : la prochaine fois, la page sera redessinée, peut-être avec lui
+                if (key != null && graph.lama.fails.get() == fails0) graph.renderCache.put(key, RenderCache.Entry(j.toString(), tape))
+                return j
+            }
             val json = renderTurns.run({ c.priorityAt(viewportY, viewportH) }) { finishing.remove(c.id); if (testing) android.util.Log.i("MT", "ordre : ${c.id} s'affiche (attente ${SystemClock.uptimeMillis() - tRender} ms)"); synchronized(renderLock) {
                 var round = 0
                 var drawn: JSONObject?
@@ -1903,9 +1920,9 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                     if (round > 0 || now != usedEdits) { usedEdits = now; applied = applyEdits(now); remember() }
                     val a = applied
                     drawn = when {
-                        out is PageOutcome.Done -> PageRenderer.render(fonts, workBytes, a?.page ?: out.result, s, debug, graph.fontMemory, pageSeries, a?.render ?: emptyMap())
+                        out is PageOutcome.Done -> drawPage(a?.page ?: out.result, a?.render ?: emptyMap())
                         // page sans texte détecté mais avec des textes ajoutés à la main
-                        out is PageOutcome.NoText && a != null && a.page.blocks.isNotEmpty() -> PageRenderer.render(fonts, workBytes, a.page, s, debug, graph.fontMemory, pageSeries, a.render)
+                        out is PageOutcome.NoText && a != null && a.page.blocks.isNotEmpty() -> drawPage(a.page, a.render)
                         s.diagnostic && debug != null -> OverlayBuilder.debugOnly(debug!!)
                         else -> null
                     }
@@ -1943,7 +1960,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             else if (window != null && c.prevId != null && upSent.remove(c.id)) sendOverlay(c.id + "~up", JSONObject().put("w", window.width).put("h", kotlin.math.max(1, c.prevH)).put("patches", JSONArray()), c.prevId)
             if (basePage != null) main.post { refreshDiscards(c.id) }
             overlayForLog = own; overlayUpForLog = up
-            if (own != null && out is PageOutcome.Done) journalLayout(c, pageUrl, out, own)
+            if (own != null && out is PageOutcome.Done) journalLayout(c, pageUrl, out, own, renderHit)
         }
         if (testing) logForTest(c, out, debug, overlayForLog, System.currentTimeMillis() - t0, if (window != null) window.width to window.imageH else null, overlayUpForLog)
         // les informations propres à cette page ne servent plus
@@ -1952,10 +1969,24 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     }
 
     /**
+     * Clé du dessin d'une page (voir RenderCache) : tout ce dont il dépend. L'image, les langues et le moteur ([k]) ; la page telle qu'elle sera dessinée (textes,
+     * zones, après corrections) et les corrections elles-mêmes (position, police, zone d'effacement…) ; les réglages du dessin ; l'œuvre (mémoire des polices) ;
+     * l'effacement par IA (réglage et modèle installé) ; le dictionnaire ; le numéro de version de l'application (le code du dessin change d'une version à l'autre).
+     */
+    private fun renderKey(k: CacheKey?, page: PageResult, edits: List<BlockEdit>, s: AppSettings, series: String?): String? {
+        if (k == null) return null
+        val ai = if (s.aiErase) (graph.inpaintPack.modelIfReady()?.length() ?: 0L) else -1L
+        return RenderCache.key(listOf(
+            "rc1", BuildConfig.BUILD_NUMBER.toString(), k.id, ResultCache.encode(page), edits.joinToString("\u0001") { EditsCodec.encode(it) },
+            s.renderSignature(), series ?: "", "ai=$ai", "lex=${Lexicon.peek() != null}",
+        ))
+    }
+
+    /**
      * Géométrie du rendu de chaque bloc (texte d'origine, zone détectée, bulle, mode d'effacement, taille, lignes) : permet de rejouer à l'identique un défaut
      * d'affichage signalé avec le journal, sans l'image.
      */
-    private fun journalLayout(c: Candidate, pageUrl: String, out: PageOutcome.Done, json: JSONObject) {
+    private fun journalLayout(c: Candidate, pageUrl: String, out: PageOutcome.Done, json: JSONObject, reused: Boolean) {
         try {
             val rep = json.optJSONArray("blocks") ?: return
             val blocks = JSONArray()
@@ -1970,7 +2001,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                         .apply { r.optString("edit").takeIf { it.isNotEmpty() }?.let { put("edit", it) } },
                 )
             }
-            graph.journal.add(JSONObject().put("t", System.currentTimeMillis()).put("type", "layout").put("url", pageUrl).put("img", c.id).put("renderMs", stageInfo[c.id]?.get(2) ?: 0L).put("aiErase", aiInfo[c.id] ?: "").put("w", out.result.imageWidth).put("h", out.result.imageHeight).put("skipped", json.optInt("skipped")).put("blocks", blocks))
+            graph.journal.add(JSONObject().put("t", System.currentTimeMillis()).put("type", "layout").put("url", pageUrl).put("img", c.id).put("renderMs", stageInfo[c.id]?.get(2) ?: 0L).put("aiErase", aiInfo[c.id] ?: "").put("w", out.result.imageWidth).put("h", out.result.imageHeight).put("skipped", json.optInt("skipped"))
+                .apply { if (reused) put("reused", true) }.put("blocks", blocks))
         } catch (_: Throwable) {}
     }
 
@@ -2421,9 +2453,12 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         val first = JSONObject().put("w", json.get("w")).put("h", json.get("h")).put("patches", cur).put("gen", gen).also { if (target != null) it.put("target", target) }
         json.optJSONArray("dbg")?.let { first.put("dbg", it) }
         chunks.add(first)
+        // le texte du script (jusqu'à 1,2 Mo d'images en base64 par morceau) est écrit ici, sur le fil qui a dessiné la page : sur le fil principal, l'écrire bloquait
+        // l'écran le temps de recopier chaque caractère (une ou deux images d'écran perdues à chaque page posée pendant qu'on fait défiler)
         chunks.forEachIndexed { i, ch ->
             if (i > 0) ch.put("append", true)
-            main.post { webView?.evaluateJavascript("window.__mt&&window.__mt.apply('$id', $ch)", null) }
+            val script = "window.__mt&&window.__mt.apply('$id', $ch)"
+            main.post { webView?.evaluateJavascript(script, null) }
         }
     }
 
@@ -2747,14 +2782,15 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         val now = SystemClock.uptimeMillis()
         if (now - lastWarm < 60_000 || !warming.compareAndSet(false, true)) return
         lastWarm = now
-        Thread({
+        WorkPriority.warmUp(Thread({
             try {
+                WorkPriority.worker()
                 val st = graph.settingsStore.settings
                 try { Recognizers.warmUp(st.source) } catch (_: Throwable) {}
                 if (st.enhancedOcr && graph.paddleModels.available) try { graph.paddleModels.warmUp(when (st.source) { SourceLang.JA -> "ja"; SourceLang.KO -> "ko"; SourceLang.ZH_HANS, SourceLang.ZH_HANT -> "zh"; else -> "en" }) } catch (_: Throwable) {}
                 if (LlmModels.specFor(st.engine) != null) try { graph.gemma.warmUp() } catch (_: Throwable) {}
             } finally { warming.set(false) }
-        }, "warm-up").also { it.isDaemon = true; it.priority = Thread.NORM_PRIORITY - 1 }.start()
+        }, "warm-up")).also { it.isDaemon = true }.start()
     }
 
     companion object {
