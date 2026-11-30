@@ -1901,10 +1901,15 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             // dessin repris tel quel s'il a déjà été fait avec exactement les mêmes données (page réaffichée : voir RenderCache) ; sinon dessiné, puis mis de côté
             var renderHit = false
             fun drawPage(page: PageResult, map: Map<Int, RenderEdit>): JSONObject {
+                val tDraw = SystemClock.uptimeMillis()
                 val parts = if (debug == null && !s.diagnostic) renderParts(keysById[c.id], page, usedEdits, s, pageSeries) else null
                 val key = parts?.let { RenderCache.key(it) }
                 if (key != null) graph.renderCache.get(key)?.let { e ->
-                    try { val j = JSONObject(e.payload); graph.fontMemory.replay(e.tape); renderHit = true; return j } catch (_: Throwable) {}
+                    try {
+                        val j = JSONObject(e.payload); graph.fontMemory.replay(e.tape); renderHit = true
+                        if (testing) drawInfo[c.id] = "repris ${SystemClock.uptimeMillis() - tDraw} ms"
+                        return j
+                    } catch (_: Throwable) {}
                 }
                 if (testing && parts != null) renderMissDiag(keysById[c.id], parts, c.id)
                 val fails0 = graph.lama.fails.get()
@@ -1912,7 +1917,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 // un effacement par IA qui a échoué (mémoire, modèle) n'est pas gardé : la prochaine fois, la page sera redessinée, peut-être avec lui
                 val kept = key != null && graph.lama.fails.get() == fails0
                 if (kept) graph.renderCache.put(key!!, RenderCache.Entry(j.toString(), tape))
-                if (testing) android.util.Log.i("MT", "dessin : ${c.id} dessiné (${if (kept) "mis de côté" else "non gardé : échec de l'effacement par IA ou mode diagnostic"})")
+                if (testing) drawInfo[c.id] = "dessiné ${SystemClock.uptimeMillis() - tDraw} ms" + (if (kept) "" else " (non gardé)")
                 return j
             }
             val json = renderTurns.run({ c.priorityAt(viewportY, viewportH) }) { finishing.remove(c.id); if (testing) android.util.Log.i("MT", "ordre : ${c.id} s'affiche (attente ${SystemClock.uptimeMillis() - tRender} ms)"); synchronized(renderLock) {
@@ -2490,9 +2495,13 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         }
     }
 
+    /** Tests automatiques : dessin de chaque page repris (et en combien de temps) ou refait. */
+    private val drawInfo = java.util.concurrent.ConcurrentHashMap<String, String>()
+
     private fun logForTest(c: Candidate, out: PageOutcome, debug: DebugInfo?, overlay: JSONObject?, ms: Long, dims: Pair<Int, Int>? = null, overlayUp: JSONObject? = null) {
         val e = JSONObject().put("id", c.id).put("src", c.src).put("ms", ms).put("fetch", fetchInfo[c.id]?.first ?: "").put("fetchMs", fetchInfo[c.id]?.second ?: 0L).put("fetchWhy", fetchInfo[c.id]?.third ?: "")
             .put("ocrMs", stageInfo[c.id]?.get(0) ?: 0L).put("trMs", stageInfo[c.id]?.get(1) ?: 0L).put("renderMs", stageInfo[c.id]?.get(2) ?: 0L).put("ocrT", pageTiming[c.id] ?: "").put("batch", batchInfo[c.id]?.first ?: 0)
+            .put("draw", drawInfo[c.id] ?: "")
         when (out) {
             is PageOutcome.Done -> {
                 e.put("outcome", if (out.fromCache) "done-cache" else "done").put("w", out.result.imageWidth).put("h", out.result.imageHeight)

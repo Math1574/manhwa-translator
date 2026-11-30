@@ -11,7 +11,7 @@
 PERF=$OUT/reports/perf.tsv
 # durée maximale d'une scène : une version qui n'a pas fini est notée avec ce qu'elle a fait (images traitées sur le total)
 PERF_CAP=600
-printf 'version\tscène\tdurée_s\trapport_ms\timages\tlecture_méd_ms\tdessin_méd_ms\tdessin_total_ms\tcpu_appli_s\tcpu_page_s\tcpu_compo_s\timages_écran\tsaccadées_pct\tp50_ms\tp90_ms\tp99_ms\tfil_UI_lent\téchéances_manquées\n' > $PERF
+printf 'version\tscène\tdurée_s\trapport_ms\timages\tlecture_méd_ms\tdessin_méd_ms\tdessin_total_ms\tcpu_appli_s\tcpu_page_s\tcpu_compo_s\timages_écran\tsaccadées_pct\tp50_ms\tp90_ms\tp99_ms\tfil_UI_lent\téchéances_manquées\tdessins_repris\n' > $PERF
 
 perf_install() { # $1 apk
   adb uninstall $PKG >/dev/null 2>&1
@@ -94,11 +94,16 @@ perf_version() { # nom apk scènes...
 }
 
 REF281=$(ls /tmp/ref/281/*.apk 2>/dev/null | head -1); REF294=$(ls /tmp/ref/294/*.apk 2>/dev/null | head -1)
-perf_version essai apk/app-debug.apk trad reaff auto ia iareaff
-perf_version essai+spin apk/app-debug.apk trad
-perf_version essai+prio apk/app-debug.apk trad
-perf_version v294 "$REF294" trad
-perf_version v281 "$REF281" trad
+# PERF_PLAN (variable d'environnement) : « dessin » pour ne mesurer que la traduction et le réaffichage de l'essai
+if [ "${PERF_PLAN:-}" = dessin ]; then
+  perf_version essai apk/app-debug.apk trad reaff ia iareaff
+else
+  perf_version essai apk/app-debug.apk trad reaff auto ia iareaff
+  perf_version essai+spin apk/app-debug.apk trad
+  perf_version essai+prio apk/app-debug.apk trad
+  perf_version v294 "$REF294" trad
+  perf_version v281 "$REF281" trad
+fi
 say "=== perf : tableau"
 column -t -s $'\t' $PERF | tee -a $OUT/run.log
 say "toutes les scènes sont terminées"

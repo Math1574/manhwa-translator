@@ -66,6 +66,9 @@ def ps_times(path):
 a, b = ps_times(ps0), ps_times(ps1)
 web = b['page (WebView)'] - a['page (WebView)']; sf = b['surfaceflinger'] - a['surfaceflinger']
 
-print('\t'.join(str(v) for v in [ver, scene, secs, d.get('elapsedMs', ''), f"{done}/{len(imgs)}", med(ocr), med(ren), sum(ren), f"{app_cpu:.0f}", web, sf, frames, jank, p50, p90, p99, slow_ui, missed]))
+reused = sum(1 for i in imgs if str(i.get('draw', '')).startswith('repris'))
+print('\t'.join(str(v) for v in [ver, scene, secs, d.get('elapsedMs', ''), f"{done}/{len(imgs)}", med(ocr), med(ren), sum(ren), f"{app_cpu:.0f}", web, sf, frames, jank, p50, p90, p99, slow_ui, missed, reused]))
+draws = [f"{i.get('id')}:{i.get('draw')}" for i in imgs if i.get('draw')]
+if draws: print(f"  [{ver} / {scene}] dessins : " + ', '.join(draws[:40]), file=sys.stderr)
 top = ', '.join(f"{k} {v:.0f} s" for k, v in groups.most_common(7))
 print(f"  [{ver} / {scene}] processeur de l'application {app_cpu:.0f} s ; par fil : {top}", file=sys.stderr)

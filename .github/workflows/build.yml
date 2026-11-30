@@ -187,6 +187,8 @@ jobs:
     env:
       SUITE: ${{ github.event.inputs.suite || 'quick' }}
       PART: ${{ matrix.part }}
+      # suite perf : « dessin » ne mesure que la traduction et le réaffichage de l'APK de la branche (voir ci/e2e_perf.sh)
+      PERF_PLAN: ${{ github.event.inputs.parties }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
