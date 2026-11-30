@@ -136,9 +136,6 @@ object EditApplier {
         return r.centerX to r.centerY
     }
 
-    /** Décalage (dx, dy) qui amène le centre du texte placé [placed] sur celui de [target]. */
-    fun centerOffset(placed: RectF, target: Pair<Float, Float>): Pair<Float, Float> = (target.first - placed.centerX) to (target.second - placed.centerY)
-
     /**
      * Décalage à appliquer à la mise en page automatique d'un bloc pour respecter la position choisie par l'utilisateur, ou null s'il n'y a rien à appliquer.
      * [base] : texte placé par la mise en page automatique d'aujourd'hui (taille choisie comprise) ; [original] : boîte du texte d'origine.

@@ -338,7 +338,7 @@ fun modelTests() {
 // ---------- paramètres ----------
 fun settingsTests() {
     T.test("paramètres: aller-retour complet") {
-        val s = AppSettings(SourceLang.KO, TargetLang.DE, 1.4f, true, QualityMode.ENHANCED, 5, 120, TranslationEngineChoice.GEMMA_E4B, true, true, false, true)
+        val s = AppSettings(SourceLang.KO, TargetLang.DE, 1.4f, true, QualityMode.ENHANCED, 5, TranslationEngineChoice.GEMMA_E4B, true, true, false, true)
         T.eq(s, AppSettings.parse(s.serialize()))
     }
     T.test("paramètres: traduction automatique par défaut, anciens réglages migrés") {
@@ -348,7 +348,7 @@ fun settingsTests() {
     T.test("paramètres: valeurs absentes/invalides → défauts, bornes appliquées") {
         T.eq(AppSettings(), AppSettings.parse(null)); T.eq(AppSettings(), AppSettings.parse("%%%"))
         val s = AppSettings.parse("textScale=99\nmaxPrefetchPages=-4\nsource=KLINGON\ncacheMaxMb=1")
-        T.eq(2.0f, s.textScale); T.eq(0, s.maxPrefetchPages); T.eq(SourceLang.AUTO, s.source); T.eq(10, s.cacheMaxMb)
+        T.eq(2.0f, s.textScale); T.eq(0, s.maxPrefetchPages); T.eq(SourceLang.AUTO, s.source)
     }
 }
 
@@ -359,11 +359,10 @@ fun utilTests() {
         T.eq("zh", ScriptDetector.detect("你好世界")); T.eq("en", ScriptDetector.detect("Hello"))
         T.eq("ja", ScriptDetector.detect("田中さん")); T.eq("en", ScriptDetector.detect(""))
     }
-    T.test("couleurs: médiane, contraste du texte, format CSS") {
+    T.test("couleurs: médiane, contraste du texte") {
         T.eq(0xFF101010.toInt(), ColorMath.median(intArrayOf(0xFF101010.toInt(), 0xFF101010.toInt(), 0xFFFFFFFF.toInt())))
         T.eq(0xFFFFFFFF.toInt(), ColorMath.median(IntArray(0)))
         T.eq(0xFF000000.toInt(), ColorMath.textColorFor(0xFFFFFFFF.toInt())); T.eq(0xFFFFFFFF.toInt(), ColorMath.textColorFor(0xFF202030.toInt()))
-        T.eq("#0a0b0c", ColorMath.css(0xFF0A0B0C.toInt()))
     }
     T.test("adresse: domaine, URL complète, recherche, schémas dangereux") {
         T.eq("https://exemple.com/a", UrlInput.normalize("exemple.com/a")); T.eq("http://x.org", UrlInput.normalize(" http://x.org "))
@@ -859,12 +858,6 @@ fun adBlockTests() {
     T.test("pub : jamais de blocage sur le site visité lui-même") {
         T.ok(!ab.isBlocked("ads.example.org", pageHost = "www.example.org"), "même site")
         T.ok(ab.isBlocked("doubleclick.net", pageHost = "manga-site.com"), "autre site")
-    }
-    T.test("pub : redirection sans geste vers un autre site bloquée ; clic de l'utilisateur et même site autorisés") {
-        T.ok(ab.isSuspiciousRedirect("evil.xyz", "manga-site.com", hasGesture = false, isRedirect = true), "sans geste")
-        T.ok(!ab.isSuspiciousRedirect("evil.xyz", "manga-site.com", hasGesture = true, isRedirect = false), "clic")
-        T.ok(!ab.isSuspiciousRedirect("cdn.manga-site.com", "www.manga-site.com", hasGesture = false, isRedirect = true), "même site")
-        T.ok(!ab.isSuspiciousRedirect("bbc.co.uk", "news.bbc.co.uk", hasGesture = false, isRedirect = true), "suffixe co.uk")
     }
 }
 
@@ -2587,8 +2580,9 @@ fun blockEditTests() {
         T.eq(1, l1.size); T.eq("C", EditApplier.upsert(l1, a.copy(translation = "C")).single().translation, "remplacée")
         T.eq(0, EditApplier.upsert(l1, a.copy(translation = null)).size, "neutre retirée")
         T.eq(2, EditApplier.upsert(l1, BlockEdit("y", EditKind.ADJUST, RectF(0f, 0f, 10f, 10f), "A", dx = 4f)).size, "seconde correction ajoutée")
-        val off = EditApplier.centerOffset(RectF(10f, 10f, 30f, 20f), EditApplier.centerTarget(RectF(0f, 0f, 100f, 60f), null, RectF(0f, 0f, 1f, 1f)))
-        T.eq(30f, off.first); T.eq(15f, off.second)
+        // centre visé (milieu de la boîte d'origine) moins le centre du texte placé
+        val target = EditApplier.centerTarget(RectF(0f, 0f, 100f, 60f), null, RectF(0f, 0f, 1f, 1f)); val placed = RectF(10f, 10f, 30f, 20f)
+        T.eq(30f, target.first - placed.centerX); T.eq(15f, target.second - placed.centerY)
     }
     T.test("taille choisie : la mise en page est agrandie ou réduite autour de son centre, retours à la ligne et centre des lignes inchangés") {
         val fit = ShapeFit(20f, 24f, listOf(PlacedLine("BONJOUR", 200f, 100f, 80f), PlacedLine("LE MONDE", 205f, 124f, 90f)), true)

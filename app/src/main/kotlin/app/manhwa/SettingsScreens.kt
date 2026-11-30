@@ -17,7 +17,6 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,7 +95,9 @@ import app.manhwa.core.SourceLang
 import app.manhwa.core.TargetLang
 import app.manhwa.core.ThemeChoices
 import app.manhwa.core.TranslationEngineChoice
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -322,7 +324,7 @@ internal fun LinkRow(title: String, desc: String, onClick: () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -353,6 +355,12 @@ private fun SettingsHome(graph: AppGraph, query: String, onQuery: (String) -> Un
     val engine = when (s.engine) { TranslationEngineChoice.MLKIT -> "ML Kit"; TranslationEngineChoice.GEMMA_E2B -> "Gemma 4 E2B"; TranslationEngineChoice.GEMMA_E4B -> "Gemma 4 E4B" }
     val readyModels = listOf(LlmModels.E2B, LlmModels.E4B).count { graph.llm.ready[it.id] == true }
     val focusManager = LocalFocusManager.current
+    // résumé de la tuile « Données » : la taille du cache et des modèles se lit sur le disque, en tâche de fond (l'accueil des réglages s'affiche sans attendre)
+    val dataSummary by produceState<String?>(null) {
+        value = withContext(Dispatchers.IO) {
+            "Cache ${String.format(Locale.FRANCE, "%.0f", graph.cache.diskBytes() / 1_048_576.0)} Mo · modèles ${String.format(Locale.FRANCE, "%.1f", graph.llm.usedBytes() / 1_000_000_000.0)} Go"
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         ScreenHeader("Réglages", "Traduction, lecture et apparence")
         SearchField(query, onQuery)
@@ -396,7 +404,7 @@ private fun SettingsHome(graph: AppGraph, query: String, onQuery: (String) -> Un
             Entrance("t-nav", 5, seen) {
                 TileRow {
                     CategoryTile(AppIcons.Globe, "Navigation", if (s.blockAds) "Publicités bloquées" else "Publicités autorisées", Modifier.weight(1f)) { open(SettingsPage.BROWSING, null) }
-                    CategoryTile(AppIcons.Storage, "Données", "Cache ${String.format(Locale.FRANCE, "%.0f", graph.cache.diskBytes() / 1_048_576.0)} Mo · modèles ${String.format(Locale.FRANCE, "%.1f", graph.llm.usedBytes() / 1_000_000_000.0)} Go", Modifier.weight(1f)) { open(SettingsPage.DATA, null) }
+                    CategoryTile(AppIcons.Storage, "Données", dataSummary ?: "Cache, modèles et illustrations", Modifier.weight(1f)) { open(SettingsPage.DATA, null) }
                 }
             }
             Entrance("t-adv", 6, seen) {
@@ -433,13 +441,13 @@ private fun CategoryTile(icon: ImageVector, title: String, summary: String, modi
                     Text(title, style = MaterialTheme.typography.titleMedium)
                     Text(summary, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Icon(Icons.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
             }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 blob()
                 Spacer(Modifier.weight(1f))
-                Icon(Icons.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
             }
             Spacer(Modifier.height(10.dp))
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
@@ -482,7 +490,7 @@ private fun SearchResults(query: String, onPick: (Target) -> Unit) {
                     Text(h.title, style = MaterialTheme.typography.titleMedium)
                     Text(h.path, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
-                Icon(Icons.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
             }
         }
     }
@@ -771,12 +779,15 @@ internal fun ignoredScopeLabel(scope: String): String {
     return "Cette œuvre : " + title.ifBlank { scope } + (if (host.isNotBlank()) " ($host)" else "")
 }
 
-/** Vignette d'une image ignorée (petit fichier gardé à côté de la règle) ; une case vide si elle manque. */
+/** Vignette d'une image ignorée (petit fichier gardé à côté de la règle), lue en tâche de fond ; une case vide si elle manque ou pendant sa lecture. */
 @Composable
 internal fun IgnoredThumb(file: java.io.File) {
-    val bmp = remember(file.path, file.lastModified()) { try { BitmapFactory.decodeFile(file.path)?.asImageBitmap() } catch (_: Throwable) { null } }
+    val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.path) {
+        value = withContext(Dispatchers.IO) { try { BitmapFactory.decodeFile(file.path)?.asImageBitmap() } catch (_: Throwable) { null } }
+    }
+    val b = bmp
     Box(Modifier.size(width = 72.dp, height = 54.dp).clip(RoundedCornerShape(10.dp)).drawBehind { drawRect(Color.White.copy(alpha = 0.06f)) }, contentAlignment = Alignment.Center) {
-        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        if (b != null) Image(b, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
 }
 
@@ -842,12 +853,17 @@ internal fun ColumnScope.IgnoredImageRows(graph: AppGraph) {
     }
 }
 
+/** Cache de traductions, ensemble des fichiers de l'application, modèles Gemma (octets). Lit le disque : jamais sur le fil principal. */
+private fun storageSizes(graph: AppGraph, ctx: android.content.Context): LongArray =
+    longArrayOf(graph.cache.diskBytes(), ctx.filesDir.walkTopDown().sumOf { if (it.isFile) it.length() else 0L }, graph.llm.usedBytes())
+
 @Composable
 private fun DataSettings(graph: AppGraph, focus: String?) {
     val ctx = LocalContext.current
-    var cacheBytes by remember { mutableStateOf(graph.cache.diskBytes()) }
-    val appBytes = remember { ctx.filesDir.walkTopDown().sumOf { if (it.isFile) it.length() else 0L } }
-    val modelBytes = remember { graph.llm.usedBytes() }
+    // tailles mesurées en tâche de fond (parcours des fichiers de l'application) : la page s'ouvre sans attendre, la barre se remplit quand elles arrivent
+    var measure by remember { mutableIntStateOf(0) }
+    val sizes by produceState<LongArray?>(null, measure) { value = withContext(Dispatchers.IO) { storageSizes(graph, ctx) } }
+    val cacheBytes = sizes?.get(0) ?: 0L; val appBytes = sizes?.get(1) ?: 0L; val modelBytes = sizes?.get(2) ?: 0L
     val store = graph.settingsStore
     val s = store.settings
     PageScroll(focus) {
@@ -871,11 +887,14 @@ private fun DataSettings(graph: AppGraph, focus: String?) {
         }
         SettingsGroup("Stockage", "stockage") {
             StorageBar(cacheBytes, appBytes, modelBytes)
-            Text("Cache de traductions : ${String.format(Locale.FRANCE, "%.1f", cacheBytes / 1_048_576.0)} Mo", style = MaterialTheme.typography.bodyMedium)
-            Text("Stockage de l'application : ${String.format(Locale.FRANCE, "%.1f", appBytes / 1_048_576.0)} Mo", style = MaterialTheme.typography.bodyMedium)
-            Text("Modèles Gemma stockés : ${String.format(Locale.FRANCE, "%.2f", modelBytes / 1_000_000_000.0)} Go", style = MaterialTheme.typography.bodyMedium)
+            if (sizes == null) Hint("Mesure du stockage…")
+            else {
+                Text("Cache de traductions : ${String.format(Locale.FRANCE, "%.1f", cacheBytes / 1_048_576.0)} Mo", style = MaterialTheme.typography.bodyMedium)
+                Text("Stockage de l'application : ${String.format(Locale.FRANCE, "%.1f", appBytes / 1_048_576.0)} Mo", style = MaterialTheme.typography.bodyMedium)
+                Text("Modèles Gemma stockés : ${String.format(Locale.FRANCE, "%.2f", modelBytes / 1_000_000_000.0)} Go", style = MaterialTheme.typography.bodyMedium)
+            }
             SoftButton("Vider le cache", {
-                graph.cache.clear(); graph.controller.clearOverlays(); cacheBytes = graph.cache.diskBytes()
+                graph.cache.clear(); graph.controller.clearOverlays(); measure++
                 Toast.makeText(ctx, "Cache vidé", Toast.LENGTH_SHORT).show()
             }, compact = true)
         }

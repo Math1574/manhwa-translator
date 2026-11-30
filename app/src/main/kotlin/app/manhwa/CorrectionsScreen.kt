@@ -1,7 +1,6 @@
 package app.manhwa
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.animation.core.Animatable
@@ -12,14 +11,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -108,7 +103,7 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
                     // le chevron tourne d'un quart de tour à l'ouverture
                     val turn = remember { Animatable(if (isOpen) 1f else 0f) }
                     LaunchedEffect(isOpen) { turn.animateTo(if (isOpen) 1f else 0f, motion.select()) }
-                    Icon(Icons.Filled.KeyboardArrowRight, if (isOpen) "Replier" else "Déplier", Modifier.graphicsLayer { rotationZ = 90f * turn.value }, tint = cs.onSurfaceVariant)
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, if (isOpen) "Replier" else "Déplier", Modifier.graphicsLayer { rotationZ = 90f * turn.value }, tint = cs.onSurfaceVariant)
                 }
                 PopIn(isOpen, origin = TransformOrigin(0.5f, 0f)) { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ch.items.forEach { item ->

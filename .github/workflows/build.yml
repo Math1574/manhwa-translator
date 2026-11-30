@@ -11,6 +11,9 @@ on:
       publier:
         description: 'oui pour publier l APK dans les Releases depuis main (par défaut, seul un envoi sur main publie)'
         default: 'non'
+      parties:
+        description: 'suite quick : tout (traduction et interface en parallèle), ui (interface seule, pour un changement qui ne touche pas la traduction) ou trad (traduction seule)'
+        default: 'tout'
 concurrency:
   group: build-${{ github.ref }}-${{ github.event.inputs.suite || 'quick' }}
   cancel-in-progress: true
@@ -170,12 +173,20 @@ jobs:
           git add apk-errors.log apk-tail.log
           git commit -m "journal ${GITHUB_SHA}" || true
           git push origin ci-logs --force
+  # Test sur émulateur, en deux parties qui tournent en même temps sur deux machines : « trad » (scènes de traduction, bloqueur, effacement par IA) et « ui »
+  # (toute l'interface, avec ce dont elle a besoin). Un envoi sur main lance les deux ; un essai d'une branche peut n'en lancer qu'une (entrée « parties »).
+  # Les suites full, lab et nav restent d'un seul tenant (partie « all »). Les résultats des parties sont réunis et publiés par le travail « resultats ».
   e2e:
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((github.event.inputs.suite || 'quick') != 'quick' && '["all"]' || github.event.inputs.parties == 'ui' && '["ui"]' || github.event.inputs.parties == 'trad' && '["trad"]' || '["trad","ui"]') }}
     env:
       SUITE: ${{ github.event.inputs.suite || 'quick' }}
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -208,6 +219,7 @@ jobs:
           [ -f /tmp/gemma/gemma-4-E4B-it.litertlm ] || curl -sSfL -o /tmp/gemma/gemma-4-E4B-it.litertlm https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm
           sha256sum /tmp/gemma/*.litertlm
       - name: Module d'effacement par IA (essayé sur l'émulateur, voir ci/e2e.sh)
+        if: env.PART != 'ui'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir -p /tmp/inpaint
@@ -230,20 +242,57 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           script: bash ci/e2e.sh
-      - name: Analyse
+      - name: Rassembler les résultats de cette partie
         if: always()
+        run: |
+          mkdir -p /tmp/part/e2e /tmp/part/synth
+          cp -r /tmp/e2e/. /tmp/part/e2e/ 2>/dev/null || true
+          cp /tmp/site/synth/* /tmp/part/synth/ 2>/dev/null || true
+          cp /tmp/server.log /tmp/part/server.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "e2e-${{ matrix.part }}", path: /tmp/part, retention-days: 3 }
+  resultats:
+    needs: e2e
+    if: always() && needs.e2e.result != 'skipped'
+    runs-on: ubuntu-latest
+    env:
+      SUITE: ${{ github.event.inputs.suite || 'quick' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'e2e-*', path: /tmp/parts }
+      - name: Réunir les parties du test
+        run: |
+          mkdir -p /tmp/e2e/reports /tmp/e2e/shots /tmp/site/synth
+          : > /tmp/e2e/run.log; : > /tmp/server.log; : > /tmp/ui.tsv
+          parts=""
+          for p in all trad ui; do
+            d=/tmp/parts/e2e-$p; [ -d "$d" ] || continue
+            parts="$parts $p"
+            cp -r $d/e2e/reports/. /tmp/e2e/reports/ 2>/dev/null || true
+            cp -r $d/e2e/shots/. /tmp/e2e/shots/ 2>/dev/null || true
+            find $d/e2e -maxdepth 1 -type f ! -name run.log -exec cp {} /tmp/e2e/ \; 2>/dev/null || true
+            { echo "===== partie $p ====="; cat $d/e2e/run.log 2>/dev/null; } >> /tmp/e2e/run.log
+            cp $d/synth/* /tmp/site/synth/ 2>/dev/null || true
+            cat $d/server.log >> /tmp/server.log 2>/dev/null || true
+          done
+          # contrôles : ceux de l'interface d'abord, puis ceux de la partie traduction (effacement par IA), comme dans l'ordre d'un test d'un seul tenant
+          for p in all ui trad; do f=/tmp/parts/e2e-$p/e2e/reports/ui.tsv; [ -f "$f" ] && cat "$f" >> /tmp/ui.tsv; done
+          cp /tmp/ui.tsv /tmp/e2e/reports/ui.tsv
+          echo "PARTS=$(echo $parts | tr ' ' ',')" >> $GITHUB_ENV
+      - name: Analyse
         run: |
           python3 ci/analyze.py /tmp/e2e /tmp/site/synth || true
           python3 ci/lab/score.py /tmp/e2e ci/lab/corpus.json || true
       - name: Publier les résultats (branche e2e-quick ou e2e-full, et e2e-quick-NOM-DE-BRANCHE hors main pour que deux contrôles en parallèle ne s ecrasent pas)
-        if: always()
         run: |
           RES="e2e-${SUITE}"
           if [ "${GITHUB_REF_NAME}" != "main" ]; then RES="${RES}-$(echo "${GITHUB_REF_NAME}" | tr '/' '-')"; fi
           rm -rf /tmp/pub && mkdir -p /tmp/pub && cp -r /tmp/e2e/. /tmp/pub/ || true
           cp /tmp/server.log /tmp/pub/server.log || true
           mkdir -p /tmp/pub/synth && cp /tmp/site/synth/* /tmp/pub/synth/ || true
-          echo "${GITHUB_SHA} suite=${SUITE} branche=${GITHUB_REF_NAME}" > /tmp/pub/COMMIT.txt
+          echo "${GITHUB_SHA} suite=${SUITE} branche=${GITHUB_REF_NAME} parties=${PARTS}" > /tmp/pub/COMMIT.txt
           cd /tmp/pub && git init -q -b "${RES}" && git config user.name ci && git config user.email ci@example.invalid
           git add -A && git commit -q -m "e2e ${GITHUB_SHA}"
           git push --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "${RES}"

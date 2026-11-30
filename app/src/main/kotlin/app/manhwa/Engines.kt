@@ -13,7 +13,6 @@ import app.manhwa.core.SourceLang
 import app.manhwa.core.TextNormalizer
 import app.manhwa.core.TranslationEngine
 import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.nl.translate.TranslateLanguage
 import com.google.mlkit.nl.translate.Translation
 import com.google.mlkit.nl.translate.TranslatorOptions
 import com.google.mlkit.vision.common.InputImage
@@ -156,6 +155,5 @@ class MlKitTranslation(private val models: TranslationModels) : TranslationEngin
 
     companion object {
         const val ID = "mlkit-ocr16.0.1+mlkit-translate17.0.3+norm2"
-        @Suppress("unused") val SUPPORTED = listOf(TranslateLanguage.JAPANESE, TranslateLanguage.KOREAN, TranslateLanguage.CHINESE, TranslateLanguage.ENGLISH)
     }
 }

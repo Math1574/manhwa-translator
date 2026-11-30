@@ -9,17 +9,13 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.Base64
 import app.manhwa.core.AppSettings
-import app.manhwa.core.BarrierShape
 import app.manhwa.core.BlockLayout
 import app.manhwa.core.BlockPrep
 import app.manhwa.core.BubbleVerifier
-import app.manhwa.core.LayoutArea
 import app.manhwa.core.Erasure
 import app.manhwa.core.PixelSource
-import app.manhwa.core.PlacedLine
 import app.manhwa.core.ColorMath
 import app.manhwa.core.DebugInfo
-import app.manhwa.core.FontMatcher
 import app.manhwa.core.FontLibrary
 import app.manhwa.core.RenderEdit
 import app.manhwa.core.StyleMatcher
@@ -28,18 +24,13 @@ import app.manhwa.core.EditApplier
 import app.manhwa.core.GlyphRender
 import app.manhwa.core.GlyphRenderer
 import app.manhwa.core.PageResult
-import app.manhwa.core.ReadingOrder
 import app.manhwa.core.RectF
 import app.manhwa.core.RenderGate
-import app.manhwa.core.RowShape
 import app.manhwa.core.ShapeFit
 import app.manhwa.core.ScriptDetector
-import app.manhwa.core.ShapeLayout
 import app.manhwa.core.TextMeasurer
 import app.manhwa.core.TextNormalizer
 import app.manhwa.core.TextPaint
-import app.manhwa.core.Typography
-import app.manhwa.core.TextErase
 import app.manhwa.core.TextErase.FontStyle
 import app.manhwa.core.TranslatedBlock
 import org.json.JSONArray
@@ -55,12 +46,6 @@ import kotlin.math.min
  */
 class Typefaces(private val ctx: Context) {
     private val cache = HashMap<String, Typeface>()
-
-    /** Familles candidates pour la correspondance avec le lettrage d'origine (polices libres SIL OFL). */
-    val comicFamilies = listOf(
-        "comicneue", "comicneue-italic", "patrickhandsc", "kalam", "londrina", "lilita", "caveat", "anton",
-        "noto-500-100", "noto-700-100", "noto-800-100", "noto-700-80", "noto-800-70", // sans-serif propre : lettrage numérique ou texte libre
-    )
 
     fun family(id: String): Typeface {
         FontLibrary.spec(id)?.let { return library(it) }
@@ -78,6 +63,7 @@ class Typefaces(private val ctx: Context) {
         }
     }
 
+    /** Anciens identifiants de police (corrections enregistrées par d'anciennes versions) : même fichier que dans la bibliothèque de polices. */
     private fun familyStatic(id: String): Typeface = synchronized(cache) {
         cache.getOrPut(id) {
             val file = when (id) {
@@ -86,11 +72,9 @@ class Typefaces(private val ctx: Context) {
                 "lilita" -> "LilitaOne-Regular.ttf"; "caveat" -> "CaveatBrush-Regular.ttf"; "anton" -> "Anton-Regular.ttf"
                 else -> "ComicNeue-Bold.ttf"
             }
-            try { Typeface.createFromAsset(ctx.assets, "fonts/$file") } catch (e: Throwable) { Typeface.DEFAULT_BOLD }
+            try { Typeface.createFromAsset(ctx.assets, "fonts/lib/$file") } catch (e: Throwable) { Typeface.DEFAULT_BOLD }
         }
     }
-
-    fun shout(): Typeface = family("bangers")
 
     /** Noto Sans variable : épaisseur (wght 100-900) et largeur (wdth 62,5-100) ; pour les sources CJK, sans lettrage latin à imiter. */
     fun noto(wght: Int, wdth: Float): Typeface {
@@ -99,7 +83,7 @@ class Typefaces(private val ctx: Context) {
         return synchronized(cache) {
             cache.getOrPut("noto/$w/$d") {
                 try {
-                    Typeface.Builder(ctx.assets, "fonts/NotoSans-Variable.ttf")
+                    Typeface.Builder(ctx.assets, "fonts/lib/NotoSans-VF.ttf")
                         .setFontVariationSettings("'wght' $w, 'wdth' $d").build() ?: Typeface.DEFAULT_BOLD
                 } catch (e: Throwable) { Typeface.DEFAULT_BOLD }
             }
@@ -335,7 +319,7 @@ object PageRenderer {
         val fg = plan?.letterColor?.takeIf { it != 0 } ?: plan?.textColor ?: 0xFF000000.toInt()
         val bg = plan?.bg ?: 0xFFFFFFFF.toInt()
         val fl = ColorMath.luminance(fg); val bl = ColorMath.luminance(bg)
-        return StyledFonts.Hint(p.block.source, fl >= 0.55f && bl <= 0.40f && fl - bl >= 0.30f, p.bubble != null)
+        return StyledFonts.Hint(p.block.source, fl >= 0.55f && bl <= 0.40f && fl - bl >= 0.30f)
     }
 
     /** Police d'un bloc : sources CJK en Noto calibrée, tout le reste dans la police de la bibliothèque choisie pour lui (sans épaississement ni étirement), droite ou inclinée comme l'original. */

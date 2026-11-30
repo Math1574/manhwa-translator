@@ -7,7 +7,6 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -96,7 +95,7 @@ object VisionTestImage {
         val c = Canvas(bmp); c.drawColor(Color.WHITE)
         val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 5f }
         c.drawArc(RectF(-120f, -260f, 420f, 190f), 0f, 180f, false, outline)
-        val tf = try { Typeface.createFromAsset(ctx.assets, "fonts/PatrickHandSC-Regular.ttf") } catch (_: Throwable) { Typeface.DEFAULT_BOLD }
+        val tf = try { Typeface.createFromAsset(ctx.assets, "fonts/lib/PatrickHandSC-Regular.ttf") } catch (_: Throwable) { Typeface.DEFAULT_BOLD }
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; typeface = tf; textSize = 40f; textAlign = Paint.Align.CENTER }
         c.save(); c.rotate(7f, 340f, 150f)
         c.drawText("WANT ME TO PUT", 340f, 100f, text); c.drawText("A RESTRICTION ON YOUR", 340f, 150f, text); c.drawText("MOUTH?", 340f, 200f, text)

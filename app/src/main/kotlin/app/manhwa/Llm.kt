@@ -10,7 +10,6 @@ import app.manhwa.core.ConfirmationRequired
 import app.manhwa.core.GlossaryEntry
 import app.manhwa.core.GpuGuard
 import app.manhwa.core.InsufficientSpace
-import app.manhwa.core.LineReport
 import app.manhwa.core.LlmBackend
 import app.manhwa.core.LlmReply
 import app.manhwa.core.LlmTranslator
@@ -144,7 +143,6 @@ class GemmaTranslator(
     var seriesPremise: String?
         get() = core.seriesPremise
         set(v) { core.seriesPremise = v }
-    val lastReport: List<LineReport> get() = core.lastReport
 
     /** Noms propres repérés dans le chapitre (minuscules) : le réparateur de texte lu ne doit pas les « corriger ». */
     fun chapterNames(): Set<String> = core.chapterNames()

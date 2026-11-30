@@ -47,16 +47,6 @@ object HomeView {
         if (plan.next) "Suivant : " + (plan.chapter ?: "chapitre suivant")
         else listOfNotNull(plan.chapter ?: e.chapter, if (e.percent > 0) "${e.percent} %" else null).joinToString(" · ").ifEmpty { "Dernière page ouverte" }
 
-    /** Une ou deux lettres pour la pastille d'une œuvre : initiales des deux premiers mots utiles (« The Beginning After… » → « BA »), deux premiers signes d'un titre d'un seul mot. */
-    fun initials(title: String): String {
-        val words = title.trim().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-        val skip = setOf("the", "a", "an", "le", "la", "les", "l", "un", "une", "de", "du", "des", "of", "and", "et")
-        val sig = words.filter { it.lowercase() !in skip }.ifEmpty { words }
-        if (sig.isEmpty()) return "?"
-        fun head(s: String, n: Int): String { var end = 0; var k = 0; while (k < n && end < s.length) { end = s.offsetByCodePoints(end, 1); k++ }; return s.substring(0, end) }
-        return if (sig.size == 1) head(sig[0], 2).replaceFirstChar { it.uppercase() } else (head(sig[0], 1) + head(sig[1], 1)).uppercase()
-    }
-
     // ---------- sites ----------
 
     private fun authorityOf(url: String): String? {

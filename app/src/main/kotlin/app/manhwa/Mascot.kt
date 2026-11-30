@@ -231,7 +231,7 @@ class MascotPainter {
         body.moveTo((pts[(n - 1) * 2] + pts[0]) / 2f, (pts[(n - 1) * 2 + 1] + pts[1]) / 2f)
         for (i in 0 until n) {
             val j = (i + 1) % n
-            body.quadraticBezierTo(pts[i * 2], pts[i * 2 + 1], (pts[i * 2] + pts[j * 2]) / 2f, (pts[i * 2 + 1] + pts[j * 2 + 1]) / 2f)
+            body.quadraticTo(pts[i * 2], pts[i * 2 + 1], (pts[i * 2] + pts[j * 2]) / 2f, (pts[i * 2 + 1] + pts[j * 2 + 1]) / 2f)
         }
         body.close()
     }
@@ -326,13 +326,13 @@ class MascotPainter {
                 drawOval(s.pal.mouth, topLeft = Offset(-R * 0.055f, my - R * 0.01f), size = Size(R * 0.11f, h))
             }
             happy -> {             // rire : bouche ouverte
-                tmp.reset(); tmp.moveTo(-R * 0.12f, my - R * 0.01f); tmp.quadraticBezierTo(0f, my + R * 0.22f, R * 0.12f, my - R * 0.01f); tmp.close()
+                tmp.reset(); tmp.moveTo(-R * 0.12f, my - R * 0.01f); tmp.quadraticTo(0f, my + R * 0.22f, R * 0.12f, my - R * 0.01f); tmp.close()
                 drawPath(tmp, s.pal.mouth)
             }
             p.mood == MascotMood.SLEEP -> drawLine(s.pal.eye, Offset(-R * 0.04f, my + R * 0.02f), Offset(R * 0.04f, my + R * 0.02f), strokeWidth = R * 0.035f, cap = StrokeCap.Round)
             else -> {
                 val w = R * (if (p.mood == MascotMood.FOCUS) 0.06f else 0.09f)
-                tmp.reset(); tmp.moveTo(-w, my); tmp.quadraticBezierTo(0f, my + R * (if (p.mood == MascotMood.FOCUS) 0.04f else 0.10f), w, my)
+                tmp.reset(); tmp.moveTo(-w, my); tmp.quadraticTo(0f, my + R * (if (p.mood == MascotMood.FOCUS) 0.04f else 0.10f), w, my)
                 drawPath(tmp, s.pal.eye, style = mouthStroke)
             }
         }
@@ -343,11 +343,11 @@ class MascotPainter {
         val er = R * 0.105f
         when {
             p.mood == MascotMood.HAPPY -> {          // yeux rieurs ^ ^
-                tmp.reset(); tmp.moveTo(ex - er, ey + er * 0.3f); tmp.quadraticBezierTo(ex, ey - er * 1.1f, ex + er, ey + er * 0.3f)
+                tmp.reset(); tmp.moveTo(ex - er, ey + er * 0.3f); tmp.quadraticTo(ex, ey - er * 1.1f, ex + er, ey + er * 0.3f)
                 drawPath(tmp, pal.eye, style = eyeStroke)
             }
             p.mood == MascotMood.SLEEP || p.blink > 0.85f -> {   // fermés en arc
-                tmp.reset(); tmp.moveTo(ex - er, ey); tmp.quadraticBezierTo(ex, ey + er * 0.9f, ex + er, ey)
+                tmp.reset(); tmp.moveTo(ex - er, ey); tmp.quadraticTo(ex, ey + er * 0.9f, ex + er, ey)
                 drawPath(tmp, pal.eye, style = thinStroke)
             }
             p.mood == MascotMood.SQUINT -> {          // « > < »
@@ -387,7 +387,7 @@ class MascotPainter {
             val x = R * (if (i == 0) 0.95f else if (i == 1) -1.05f else 0.70f)
             val y = top * (if (i == 0) 0.85f else if (i == 1) 0.55f else 1.15f)
             val r = R * (if (i == 0) 0.13f else if (i == 1) 0.09f else 0.07f) * s
-            tmp.reset(); tmp.moveTo(x, y - r); tmp.quadraticBezierTo(x, y, x + r, y); tmp.quadraticBezierTo(x, y, x, y + r); tmp.quadraticBezierTo(x, y, x - r, y); tmp.quadraticBezierTo(x, y, x, y - r); tmp.close()
+            tmp.reset(); tmp.moveTo(x, y - r); tmp.quadraticTo(x, y, x + r, y); tmp.quadraticTo(x, y, x, y + r); tmp.quadraticTo(x, y, x - r, y); tmp.quadraticTo(x, y, x, y - r); tmp.close()
             drawPath(tmp, hsvSparkle.copy(alpha = 0.95f * s))
         }
     }

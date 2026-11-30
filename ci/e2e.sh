@@ -9,10 +9,16 @@ say() { echo "[e2e $(date +%H:%M:%S)] $*" | tee -a $OUT/run.log; case "$1" in "=
 # mémoire de la machine de test (qui fait tourner l'émulateur) : relevée au début de chaque section, pour comprendre une éventuelle disparition de l'émulateur
 emurss() { local p; p=$(pgrep -d, -f qemu-system 2>/dev/null); [ -n "$p" ] && ps -o rss= -p "$p" 2>/dev/null | awk '{s+=$1} END {printf "%d", s/1024}'; }
 hostmem() { echo "  [machine] mémoire disponible $(free -m | awk '/^Mem:/ {print $7}') Mo ; émulateur $(emurss) Mo" | tee -a $OUT/run.log; }
-# relevé de fond toutes les 30 s (heure, mémoire disponible, mémoire de l'émulateur), dans reports/hostmem.txt
-( while true; do echo "$(date +%H:%M:%S) $(free -m | awk '/^Mem:/ {print $7}') $(emurss)" >> $OUT/reports/hostmem.txt; sleep 30; done ) >/dev/null 2>&1 &
+# Parties du test (variable PART, posée par le travail) : « trad » = scènes de traduction, bloqueur, effacement par IA ; « ui » = toute l'interface, avec ce dont elle
+# a besoin (préparation, chapitre 4 de l'œuvre de test) et la paire de scènes qui mesure l'effet des animations sur la durée d'une traduction ; « all » = tout, dans l'ordre.
+# Les deux parties tournent en même temps sur deux machines (voir .github/workflows/build.yml) ; un changement d'interface seule n'en lance qu'une.
+PART=${PART:-all}
+want() { [ "$PART" = all ] || [ "$PART" = "$1" ]; }
+# relevé de fond toutes les 30 s (heure, mémoire disponible, mémoire de l'émulateur), dans reports/hostmem_PARTIE.txt
+( while true; do echo "$(date +%H:%M:%S) $(free -m | awk '/^Mem:/ {print $7}') $(emurss)" >> $OUT/reports/hostmem_$PART.txt; sleep 30; done ) >/dev/null 2>&1 &
 HOSTMEM_PID=$!
-trap 'kill $HOSTMEM_PID 2>/dev/null' EXIT
+LOGCAT_PID=
+trap 'kill $HOSTMEM_PID $LOGCAT_PID 2>/dev/null' EXIT
 
 adb wait-for-device
 adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard 2>/dev/null || true
@@ -63,7 +69,7 @@ run() { # nom page moteur source cible modèles timeout [lazy]
   shot $name 0
   for i in 1 2 3; do adb shell input swipe 540 1900 540 700 450; sleep 2; shot $name $i; done
   say "terminé : $name ($(( $(date +%s) - start )) s)"
-  if grep -q '"total":0' $OUT/reports/$name.json 2>/dev/null && [ "$TRIES" != 1 ]; then say "aucune image traitée : nouvel essai de $name"; TRIES=1 run "$@"; fi
+  if grep -q '"total":0' $OUT/reports/$name.json 2>/dev/null && [ "$TRIES" != 1 ] && [ "$name" != prep ]; then say "aucune image traitée : nouvel essai de $name"; TRIES=1 run "$@"; fi
 }
 
 lab() { # nom moteur variantes [délai en secondes, 2400 par défaut]
@@ -87,6 +93,45 @@ lab() { # nom moteur variantes [délai en secondes, 2400 par défaut]
   say "banc d'essai terminé : $1 ($(( $(date +%s) - start )) s)"
 }
 
+# --- aides des contrôles d'interface (définies ici : les deux parties du test s'en servent) ---
+UI=$OUT/reports/ui.tsv; : > $UI
+# l'émulateur peut disparaître en cours de route (processus de l'émulateur arrêté sur la machine de test) : sans lui, chaque contrôle restant attendrait ses délais
+# un par un jusqu'à la limite de temps du travail. On le constate une fois (deux essais à 5 s d'écart) et on s'arrête : les résultats déjà réunis sont publiés.
+emu_alive() {
+  [ "$(adb get-state 2>/dev/null)" = device ] && return 0
+  sleep 5; [ "$(adb get-state 2>/dev/null)" = device ] && return 0
+  say "ÉMULATEUR PERDU : il ne répond plus à adb ; arrêt du scénario (les contrôles suivants ne sont pas joués)"
+  adb devices -l 2>&1 | tee -a $OUT/run.log
+  hostmem
+  # arrêté par le système faute de mémoire ? (journal du noyau de la machine de test)
+  sudo -n dmesg -T 2>/dev/null | grep -i -E "out of memory|killed process|oom|segfault|qemu|traps:|general protection" | tail -12 | sed 's/^/  [noyau] /' | tee -a $OUT/run.log
+  # rapports de plantage de l'émulateur (le lanceur les range dans /tmp/android-runner)
+  ls -la /tmp/android-runner 2>/dev/null | tail -8 | sed 's/^/  [émulateur] /' | tee -a $OUT/run.log
+  find /tmp /home -xdev -mmin -150 -name "*.dmp" 2>/dev/null | head -5 | sed 's/^/  [minidump] /' | tee -a $OUT/run.log
+  find /tmp/android-runner -type f -mmin -30 2>/dev/null | head -8 | sed 's/^/  [émulateur, fichiers récents] /' | tee -a $OUT/run.log
+  [ -s $OUT/reports/ui_logstream.txt ] && tail -40 $OUT/reports/ui_logstream.txt | cut -c1-240 | sed 's/^/  [journal avant la perte] /' | tee -a $OUT/run.log
+  ps -eo pid,rss,comm --sort=-rss 2>/dev/null | head -6 | sed 's/^/  [processus] /' | tee -a $OUT/run.log
+  # arrêt sans trace dans le noyau : tueur de mémoire du système (systemd-oomd) ou autre service ? (journal du système, 15 dernières minutes)
+  sudo -n journalctl --since "-15 min" --no-pager 2>/dev/null | grep -i -E "oomd|out of memory|killed|qemu|emulator|memory pressure|core dump|segfault" | tail -15 | sed 's/^/  [système] /' | tee -a $OUT/run.log
+  # plantage du programme de l'émulateur (qemu, signal 11 vu au run 291) : la pile d'appels enregistrée par systemd-coredump dit quelle partie a planté (rendu graphique ou autre)
+  sudo -n coredumpctl --no-pager -1 info 2>/dev/null | grep -E "Signal:|Executable:|Stack trace|^ +#[0-9]+ " | head -45 | cut -c1-220 | sed 's/^/  [plantage] /' | tee -a $OUT/run.log
+  exit 3
+}
+uidump() { emu_alive; adb shell uiautomator dump /sdcard/ui_$1.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui_$1.xml > "$OUT/reports/ui_$1.xml" 2>/dev/null; }
+has() { if grep -qi -- "$2" "$OUT/reports/ui_$1.xml" 2>/dev/null; then echo 1; else echo 0; fi; }
+hasnot() { if grep -qi -- "$2" "$OUT/reports/ui_$1.xml" 2>/dev/null; then echo 0; else echo 1; fi; }
+chk() { printf '%s\t%s\n' "$1" "$2" >> $UI; }
+dismiss_anr() { for k in 1 2 3 4; do if adb shell dumpsys window | grep -q "Application Not Responding"; then say "fenêtre « ne répond plus » du système fermée"; adb shell input keyevent KEYCODE_BACK; sleep 1.5; else break; fi; done; }
+tap() { dismiss_anr; adb shell input tap "$@"; }
+tapt() { local xy; dismiss_anr; xy=$(python3 ci/ui_tap.py "$OUT/reports/ui_$1.xml" "$2" ${3:-1}) && adb shell input tap $xy; }
+# appui long : un « balayage » immobile au centre du nœud (1,1 s par défaut ; 4e argument : durée en ms — le panneau de réglages rapides demande 1,5 s)
+holdt() { local xy; dismiss_anr; xy=$(python3 ci/ui_tap.py "$OUT/reports/ui_$1.xml" "$2" ${3:-1}) && adb shell input swipe $xy $xy ${4:-1100}; }
+appcmd() { adb shell "echo '$*' | run-as $PKG sh -c 'cat > files/cmd.txt'"; sleep 1.5; }
+appstate() { adb shell "run-as $PKG rm -f files/state.json"; adb shell "echo state | run-as $PKG sh -c 'cat > files/cmd.txt'"; local i; for i in 1 2 3 4 5 6 7 8; do sleep 1; adb exec-out "run-as $PKG cat files/state.json" > $OUT/reports/state.json 2>/dev/null; grep -q '"works"' $OUT/reports/state.json 2>/dev/null && break; done; }
+stv() { python3 -c "import json;print(json.load(open('$OUT/reports/state.json')).get('$1',''))" 2>/dev/null; }
+waitst() { local i; for i in $(seq 1 ${3:-15}); do appstate; [ "$(stv $1)" = "$2" ] && return 0; done; return 1; }
+okst() { if "$@"; then echo 1; else echo 0; fi; }
+
 # suite « nav » : changer de chapitre pendant que le vrai modèle Gemma traduit (voir ci/e2e_nav.sh)
 if [ "$SUITE" = nav ]; then
   source ci/e2e_nav.sh
@@ -98,14 +143,17 @@ if [ "$SUITE" != lab ]; then
 run prep index.html MLKIT EN FR "fr,ja,ko,zh" 30
 
 # --- suite rapide : ML Kit (OCR + traduction légère) ---
+if want trad; then
 run pc_en_mlkit          pc_en.html          MLKIT EN FR "fr"      300
 run synth_en_caps_mlkit  synth_en_caps.html  MLKIT EN FR "fr"      200
 run synth_en_mixed_mlkit synth_en_mixed.html MLKIT EN FR "fr"      200
+fi
 # fin de chapitre : deux pages, puis des vignettes de séries proposées plus étroites (page de chapitre) : elles ne doivent pas être repérées pour la traduction
 # puis en bas de page : le chapitre se déclare terminé, une image apparue ensuite ne repart pas toute seule, le bouton « Traduire » la traduit (voir TestHooks, mt_bottom)
 EXTRA=(--es mt_bottom true)
 run chapter_end_mlkit comics/test-series-1a2b3c/chapter/4.html MLKIT EN FR "fr" 250
 EXTRA=()
+if want trad; then
 run synth_en_variety_combined synth_en_variety.html MLKIT EN FR "fr" 300
 run adblock_mlkit adtest.html MLKIT EN FR "fr" 200
 run synth_layouts_combined synth_layouts.html MLKIT EN FR "fr" 400
@@ -120,9 +168,11 @@ run seam_mlkit           seam_cut.html       MLKIT EN FR "fr"      300
 EXTRA=(--es mt_noseam true)
 run seam_off_mlkit       seam_cut.html       MLKIT EN FR "fr"      300
 EXTRA=()
+fi
 # file à deux traitements + regroupement des traductions (ML Kit passe aussi par le regroupeur) : trois pages, puis un long chapitre de 36 images
 EXTRA=(--es mt_batch true)
 run pc_en_batch_mlkit    pc_en.html          MLKIT EN FR "fr"      300
+if want trad; then
 run pc_en_long_mlkit     pc_en_long.html     MLKIT EN FR "fr"      900
 # lecteur qui bascule sur « Original » puis sur « Traduit » en cours de traduction : aucune image ne doit rester sans traduction (la barre de progression allait jusqu'au bout)
 EXTRA=(--es mt_toggle 5000)
@@ -139,7 +189,10 @@ run synth_ko_mlkit       synth_ko.html       MLKIT KO FR "ko,fr"   300
 run synth_ja_vert_mlkit  synth_ja_vertical.html MLKIT JA FR "ja,fr" 300
 run synth_zh_mlkit       synth_zh.html       MLKIT ZH_HANS FR "zh,fr" 300
 run pc_ja_mlkit          pc_ja.html          MLKIT JA FR "ja,fr"   300
+fi
+EXTRA=()
 
+if want trad; then
 # --- bloqueur de publicités : page piégée (régies, pop-ups, redirection, superposition invisible, vrais liens), appuis réels dans la WebView ---
 say "=== bloqueur de publicités"
 adb shell am force-stop $PKG
@@ -152,43 +205,26 @@ done
 adb shell "run-as $PKG cat files/adtest.json" > $OUT/reports/adtest.json 2>/dev/null || true
 adb exec-out screencap -p | convert - -resize 540x -quality 70 "$OUT/shots/adtest-0.jpg" 2>/dev/null
 say "bloqueur terminé ($(wc -c < $OUT/reports/adtest.json) octets de rapport)"
+fi
 
+if want ui; then
 # --- interface : plein écran d'un appui, onglets, bouton Original | Traduit, bibliothèque par œuvre, réglages en sections ---
 say "=== interface"
-UI=$OUT/reports/ui.tsv; : > $UI
-# l'émulateur peut disparaître en cours de route (processus de l'émulateur arrêté sur la machine de test) : sans lui, chaque contrôle restant attendrait ses délais
-# un par un jusqu'à la limite de temps du travail. On le constate une fois (deux essais à 5 s d'écart) et on s'arrête : les résultats déjà réunis sont publiés.
-emu_alive() {
-  [ "$(adb get-state 2>/dev/null)" = device ] && return 0
-  sleep 5; [ "$(adb get-state 2>/dev/null)" = device ] && return 0
-  say "ÉMULATEUR PERDU : il ne répond plus à adb ; arrêt du scénario (les contrôles suivants ne sont pas joués)"
-  adb devices -l 2>&1 | tee -a $OUT/run.log
-  hostmem
-  # arrêté par le système faute de mémoire ? (journal du noyau de la machine de test)
-  sudo -n dmesg -T 2>/dev/null | grep -i -E "out of memory|killed process|oom|segfault|qemu|traps:|general protection" | tail -12 | sed 's/^/  [noyau] /' | tee -a $OUT/run.log
-  # rapports de plantage de l'émulateur (le lanceur les range dans /tmp/android-runner)
-  ls -la /tmp/android-runner 2>/dev/null | tail -8 | sed 's/^/  [émulateur] /' | tee -a $OUT/run.log
-  find /tmp /home -xdev -mmin -150 -name "*.dmp" 2>/dev/null | head -5 | sed 's/^/  [minidump] /' | tee -a $OUT/run.log
-  ps -eo pid,rss,comm --sort=-rss 2>/dev/null | head -6 | sed 's/^/  [processus] /' | tee -a $OUT/run.log
-  exit 3
-}
-uidump() { emu_alive; adb shell uiautomator dump /sdcard/ui_$1.xml >/dev/null 2>&1; adb exec-out cat /sdcard/ui_$1.xml > "$OUT/reports/ui_$1.xml" 2>/dev/null; }
-has() { if grep -qi -- "$2" "$OUT/reports/ui_$1.xml" 2>/dev/null; then echo 1; else echo 0; fi; }
-hasnot() { if grep -qi -- "$2" "$OUT/reports/ui_$1.xml" 2>/dev/null; then echo 0; else echo 1; fi; }
-chk() { printf '%s\t%s\n' "$1" "$2" >> $UI; }
-dismiss_anr() { for k in 1 2 3 4; do if adb shell dumpsys window | grep -q "Application Not Responding"; then say "fenêtre « ne répond plus » du système fermée"; adb shell input keyevent KEYCODE_BACK; sleep 1.5; else break; fi; done; }
-tap() { dismiss_anr; adb shell input tap "$@"; }
-tapt() { local xy; dismiss_anr; xy=$(python3 ci/ui_tap.py "$OUT/reports/ui_$1.xml" "$2" ${3:-1}) && adb shell input tap $xy; }
-# appui long : un « balayage » immobile au centre du nœud (1,1 s par défaut ; 4e argument : durée en ms — le panneau de réglages rapides demande 1,5 s)
-holdt() { local xy; dismiss_anr; xy=$(python3 ci/ui_tap.py "$OUT/reports/ui_$1.xml" "$2" ${3:-1}) && adb shell input swipe $xy $xy ${4:-1100}; }
+# journal de l'émulateur relevé en continu pendant toute l'interface (avertissements et erreurs) : si l'émulateur disparaît, ses dernières lignes disent ce
+# qu'il faisait (le journal interne de l'émulateur disparaît avec lui) ; ramené à ses 3000 dernières lignes à la fin de la scène
+adb logcat -v time '*:W' > $OUT/reports/ui_logstream.txt 2>/dev/null &
+LOGCAT_PID=$!
 # l'émulateur affiche parfois « Pixel Launcher ne répond plus » : cette fenêtre absorbe le premier appui, on la ferme avant de commencer
 for k in 1 2 3; do
   uidump anr; if grep -q "isn't responding\|not responding" "$OUT/reports/ui_anr.xml" 2>/dev/null; then tapt anr "Wait" || adb shell input keyevent KEYCODE_BACK; sleep 1; else break; fi
 done
 adb shell am force-stop $PKG
 adb shell "run-as $PKG rm -f files/ui.json"
+# barres fixes (« mt_hidebars false ») : les contrôles qui suivent posent le doigt à des positions relevées sur l'écran ; dans le test complet, le bloqueur de publicités
+# les fixait déjà avant cette scène (la partie « interface » seule ne le joue pas : les barres se rangeaient en lisant et décalaient la page sous le doigt)
 adb shell am start -n $PKG/app.manhwa.MainActivity --es mt_url "http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/1.html" --es mt_engine MLKIT --es mt_source EN \
-   --es mt_target FR --es mt_models "fr" --es mt_timeout 200 --es mt_report ui.json --es mt_fullscreen true --es mt_watch true --es mt_undo_ms 20000 --es mt_anilist "http://10.0.2.2:8000/anilist" >/dev/null
+   --es mt_target FR --es mt_models "fr" --es mt_timeout 200 --es mt_report ui.json --es mt_fullscreen true --es mt_watch true --es mt_undo_ms 20000 --es mt_anilist "http://10.0.2.2:8000/anilist" \
+   --es mt_hidebars false >/dev/null
 for i in $(seq 1 40); do sleep 6; adb shell "run-as $PKG ls files/ui.json" 2>/dev/null | grep -q ui.json && break; done
 adb exec-out "run-as $PKG cat files/ui.json" > $OUT/reports/fs.json
 sleep 5
@@ -222,11 +258,6 @@ shot ui 5
 adb shell dumpsys window | grep -E "mCurrentFocus|isStatusBarVisible|statusBar.*visible" | head -3 | tee -a $OUT/run.log
 # suppression annulable : l'appui long sur une traduction est rejoué par une commande (même proposition « Corriger / supprimer »), puis vrais appuis sur la corbeille et sur « Annuler » ;
 # l'état de l'appli (bloc supprimé ou non, corrections) est relevé dans files/state.json. Fait avant les réglages rapides : la langue est encore anglais → français (résultat en cache repris)
-appcmd() { adb shell "echo '$*' | run-as $PKG sh -c 'cat > files/cmd.txt'"; sleep 1.5; }
-appstate() { adb shell "run-as $PKG rm -f files/state.json"; adb shell "echo state | run-as $PKG sh -c 'cat > files/cmd.txt'"; local i; for i in 1 2 3 4 5 6 7 8; do sleep 1; adb exec-out "run-as $PKG cat files/state.json" > $OUT/reports/state.json 2>/dev/null; grep -q '"works"' $OUT/reports/state.json 2>/dev/null && break; done; }
-stv() { python3 -c "import json;print(json.load(open('$OUT/reports/state.json')).get('$1',''))" 2>/dev/null; }
-waitst() { local i; for i in $(seq 1 ${3:-15}); do appstate; [ "$(stv $1)" = "$2" ] && return 0; done; return 1; }
-okst() { if "$@"; then echo 1; else echo 0; fi; }
 appcmd window 20000
 appcmd peek; uidump pk; shot ui 14
 chk "suppression : un appui long sur une traduction propose de la corriger ou de la supprimer" $([ "$(has pk 'Corriger cette traduction')" = 1 ] && [ "$(has pk 'Supprimer cette traduction')" = 1 ] && echo 1 || echo 0)
@@ -830,6 +861,8 @@ chk "page perdue : l'incident est reconnu et la page est rouverte" $([ "$(stv re
 chk "page perdue : la même adresse est rouverte et traduite de nouveau" $([ "$(stv url)" = "$CH2" ] && [ "$(okst waitst prog 2/2 90)" = 1 ] && echo 1 || echo 0)
 uidump rg; shot ui 71
 chk "page perdue : aucune fenêtre d'erreur du système (ni « ne répond pas », ni « s'arrête »)" $([ "$(hasnot rg "isn't responding")" = 1 ] && [ "$(hasnot rg 'keeps stopping')" = 1 ] && [ "$(hasnot rg 'has stopped')" = 1 ] && echo 1 || echo 0)
+kill $LOGCAT_PID 2>/dev/null; LOGCAT_PID=
+tail -3000 $OUT/reports/ui_logstream.txt > $OUT/reports/ui_logstream.tmp 2>/dev/null && mv $OUT/reports/ui_logstream.tmp $OUT/reports/ui_logstream.txt
 # diagnostic : plantages ou blocages système pendant le scénario
 adb logcat -d -v brief 2>/dev/null | grep -iE "ANR in|Application Not Responding|FATAL EXCEPTION|AndroidRuntime|Process .* has died|am_crash|am_anr" | tail -30 > $OUT/reports/ui_logcat.txt
 echo "  [journal système] $(wc -l < $OUT/reports/ui_logcat.txt) ligne(s) d'ANR ou de plantage" | tee -a $OUT/run.log
@@ -888,6 +921,9 @@ say "illustrations : demandes à l'annuaire avant / après la recherche avec le 
 chk "illustrations : avec le réglage « annuaire » coupé, l'annuaire n'est plus interrogé" $([ "$after" = "$before" ] && echo 1 || echo 0)
 appcmd "coversonline on"
 
+fi # fin de la partie interface
+
+if want trad; then
 # --- effacement par IA : le module (LaMa manga, ≈ 200 Mo) est posé dans l'application comme après son téléchargement, puis deux pages sont retraduites avec lui.
 # Le journal dit, page par page, combien de textes posés sur un dessin le modèle a reconstruits et en combien de temps : essai réel d'ONNX Runtime sur Android.
 say "=== effacement par IA"
@@ -914,6 +950,7 @@ else
   chk "effacement par IA : le module posé dans l'application reconstruit les textes posés sur un dessin (ONNX Runtime Android, journal)" 0
 fi
 
+fi
 # --- traduction avec les animations du système rétablies : même page et mêmes réglages que pc_en_batch_mlkit (durée à comparer) ---
 adb shell settings put global animator_duration_scale 1
 EXTRA=(--es mt_batch true)
@@ -923,7 +960,7 @@ adb shell settings put global animator_duration_scale 0
 fi # fin des scénarios web (absents de la suite lab)
 
 # --- suite complète / lab : Gemma 4 E2B ---
-if [ "$SUITE" != quick ] && [ -f /tmp/gemma/gemma-4-E2B-it.litertlm ]; then
+if want trad && [ "$SUITE" != quick ] && [ -f /tmp/gemma/gemma-4-E2B-it.litertlm ]; then
   push_model /tmp/gemma/gemma-4-E2B-it.litertlm gemma-4-E2B-it.litertlm 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
   lab e2b GEMMA_E2B v3,v4 2400
   if [ "$SUITE" = full ]; then
@@ -933,7 +970,7 @@ if [ "$SUITE" != quick ] && [ -f /tmp/gemma/gemma-4-E2B-it.litertlm ]; then
   run pc_ja_gemma          pc_ja.html          GEMMA_E2B JA FR "" 1500
   fi
 fi
-if [ "$SUITE" != quick ] && [ -f /tmp/gemma/gemma-4-E4B-it.litertlm ]; then
+if want trad && [ "$SUITE" != quick ] && [ -f /tmp/gemma/gemma-4-E4B-it.litertlm ]; then
   push_model /tmp/gemma/gemma-4-E4B-it.litertlm gemma-4-E4B-it.litertlm 0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0
   lab e4b GEMMA_E4B v3,v4 3600
   if [ "$SUITE" = full ]; then

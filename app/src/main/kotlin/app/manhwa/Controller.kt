@@ -109,9 +109,6 @@ private data class Candidate(
     /** Rang de l'image dans la page (de haut en bas) : il ne change pas quand les images du dessus finissent de charger, contrairement à la position relevée au repérage. */
     val index: Int = -1,
 ) {
-    val priority: Int
-        get() = priorityAt(scrollY, viewportH)
-
     /** Ordre de traitement pour une position de lecture donnée : visibles d'abord (de haut en bas), puis sous l'écran, puis au-dessus. */
     fun priorityAt(viewportY: Double, vh: Double): Int =
         ReadingOrder.priority(top, if (height > 0) height else 1.0, viewportY, if (vh > 0) vh else if (viewportH > 0) viewportH else 800.0, index)
@@ -1590,8 +1587,6 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         if (translateOn && BrowsingLibrary.looksLikeChapter(currentUrl)) start(false) else active = false
     }
 
-    fun stop() { stopWork(); active = false }
-
     /** Traduire pendant la lecture (bouton Original | Traduit) : réglage mémorisé entre les lancements. */
     val translateOn: Boolean get() = graph.settingsStore.settings.readTranslate || graph.settingsStore.settings.collectOnly
 
@@ -2008,7 +2003,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     class EditSession(val info: WorkInfo, val block: TranslatedBlock, val existing: BlockEdit?, val seriesName: String?, val isNew: Boolean = false, val startWipe: Boolean = false)
 
     /** Aperçu en direct : couches d'effacement et de texte du bloc, mises en page avec la correction en cours. À recycler après usage. */
-    class EditPreview(val sink: LayerSink, val blockId: Int)
+    class EditPreview(val sink: LayerSink)
 
     /** Champs saisis dans l'éditeur (coordonnées de la fenêtre traitée). */
     class EditFields(
@@ -2095,7 +2090,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         val id = applied.editByBlock.entries.firstOrNull { it.value.id == draft.id }?.key ?: return null
         val sink = LayerSink()
         synchronized(renderLock) { PageRenderer.render(fonts, info.bytes, applied.page, graph.settingsStore.settings, null, null, null, applied.render, only = id, sink = sink) }
-        return if (sink.erase != null && sink.text != null && sink.rect != null) EditPreview(sink, id) else { sink.recycle(); null }
+        return if (sink.erase != null && sink.text != null && sink.rect != null) EditPreview(sink) else { sink.recycle(); null }
     }
 
     /** Traduction d'un texte, comme la page le ferait (corrections et glossaire de l'œuvre compris). */
@@ -2587,7 +2582,6 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         @JavascriptInterface fun onScrollDir(down: Boolean) { main.post { onScrollDirection(down) } }
         @JavascriptInterface fun onProgress(percent: Int) { main.post { onProgressReported(percent) } }
         @JavascriptInterface fun onTap() { main.post { onPageTap() } }
-        @JavascriptInterface fun onDoubleTap() { main.post { onPageDoubleTap() } }
         @JavascriptInterface fun onPeek(id: String, bid: String, src: String, tr: String) {
             main.post {
                 peekHeld = false; peekEmpty = null; peekTarget = EditTarget(id, bid.toIntOrNull() ?: -1, src, tr); main.removeCallbacks(clearPeek); main.postDelayed(clearPeek, 7000)
@@ -2620,7 +2614,6 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         // le lecteur a défilé : les pages en attente sont reclassées (celles qu'il regarde maintenant prennent la place des plus lointaines)
         @JavascriptInterface fun onViewport(y: Double, h: Double) { viewportY = y; if (h > 0) viewportH = h; if (active) pump() }
         @JavascriptInterface fun onB64(id: String, data: String) { b64Waiters[id]?.complete(data) }
-        @JavascriptInterface fun onEdit(id: String, bid: String, src: String, tr: String) { main.post { openEdit(EditTarget(id, bid.toIntOrNull() ?: -1, src, tr)) } }
         // script de garde du bloqueur
         @JavascriptInterface fun adsOn(host: String): Boolean {
             val st = graph.settingsStore.settings

@@ -38,7 +38,7 @@ object TestHooks {
      * erasetap (appui simple au centre de la première traduction visible), discard [off] (active ou coupe les textes écartés), disctap (appui simple au centre du premier cadre visible), testcache [off] (le résultat en cache est repris, pour vérifier la mise à jour ciblée à l'affichage),
      * termadd <terme>|<traduction>[|direct] (ajout d'un terme comme Réglages › Glossaire, avec aperçu ; « direct » : sans aperçu, comme « Garder tel quel »), termsave <terme>|<traduction> (comme « Enregistrer » de l'éditeur), termdel <terme>,
      * savetr <texte> (« Enregistrer » de l'éditeur avec une traduction écrite : correction rangée sous la page ouverte, traduction retenue), fixadd <texte>|<traduction> (traduction retenue sans correction),
-     * libseed (trois œuvres de démonstration dans la bibliothèque : Zulu Quest, Mid Tale, Alpha Saga), libsort <recent|title|read> (tri de la bibliothèque), home (retour à l'accueil), termconfirm, termcancel (boutons de l'aperçu),
+     * libseed (trois œuvres de démonstration dans la bibliothèque : Zulu Quest, Mid Tale, Alpha Saga), libsort <recent|title|read> (tri de la bibliothèque), home (retour à l'accueil),
      evict (vide la mémoire des pages traitées), probe (relève où poser un doigt : tx, ty sur une traduction, ex, ey sur une zone sans traduction),
      edit (ouvre l'éditeur sur la première traduction), pinch <facteur> (deux doigts qui s'écartent ou se rapprochent au centre de l'image de l'éditeur : vrais événements tactiles), twopan <dx> <dy> (deux doigts qui glissent ensemble, en pixels), holdgemma <ms> (le moteur de langage reste occupé ce temps, comme une traduction en cours), goto <adresse> (ouvre la page, comme « Chapitre suivant »), gotogen <adresse> (idem, mais à l'instant où le moteur de langage se met à traduire ; relève ensuite 20 s durant le plus long retard du fil principal),
      * crashrenderer (le processus qui dessine la page disparaît, comme un manque de mémoire), coverretry (cherche de nouveau les illustrations manquantes), coversonline <on|off> (réglage « annuaire AniList »), synfr <off|fake|on> (synopsis en français : coupé, traduction fixe, moteur réel), state (écrit seulement l'état).
@@ -80,8 +80,6 @@ object TestHooks {
                         "libseed" -> main.post { graph.library.testSeed() }
                         "libsort" -> main.post { graph.settingsStore.update { it.copy(librarySort = arg.trim()) } }
                         "home" -> main.post { c.goHome() }
-                        "termconfirm" -> main.post { c.confirmTermPreview() }
-                        "termcancel" -> main.post { c.cancelTermPreview() }
                         "edit" -> main.post { c.testEdit() }
                         "pinch" -> { val f = arg.trim().toFloatOrNull() ?: 2f; main.post { twoFingers(main, 240f, 240f * f, 0f, 0f) } }
                         "holdgemma" -> graph.gemma.testBusy(arg.trim().toLongOrNull() ?: 10_000L)
@@ -238,6 +236,8 @@ object TestHooks {
                 readTranslate = true,
                 mode = QualityMode.FAST,
                 textScale = s("mt_scale")?.toFloatOrNull() ?: st.textScale,
+                // barres fixes ou rangées en lisant : les contrôles d'interface sont écrits pour des barres fixes (« mt_hidebars false »), quelle que soit la scène jouée avant
+                hideBarsWhileReading = s("mt_hidebars")?.toBooleanStrictOrNull() ?: st.hideBarsWhileReading,
             )
         }
         val timeoutMs = (s("mt_timeout")?.toLongOrNull() ?: 900L) * 1000

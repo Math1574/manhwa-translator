@@ -1882,6 +1882,4 @@ object TextErase {
             else -> FontStyle.SPEECH
         }
     }
-
-    @Suppress("unused") private fun sqrtSafe(v: Double) = sqrt(v)
 }

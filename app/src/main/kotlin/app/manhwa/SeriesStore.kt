@@ -61,12 +61,6 @@ class SeriesMemoryStore(private val dir: File) {
     /** Fin du mode Ninja : les copies de la session privée sont oubliées. */
     @Synchronized fun endPrivate() { ninjaCache.clear() }
 
-    /** Oublie tout ce qui a été appris sur les œuvres (réglages). */
-    @Synchronized fun clearAll() {
-        cache.clear()
-        try { dir.listFiles()?.forEach { it.delete() } } catch (_: Throwable) {}
-    }
-
     private fun file(key: String): File {
         val h = MessageDigest.getInstance("SHA-1").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         return File(dir, h.take(20) + ".txt")

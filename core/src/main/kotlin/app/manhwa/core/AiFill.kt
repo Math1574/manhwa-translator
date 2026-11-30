@@ -169,9 +169,6 @@ object AiFill {
         while (cacheFloats > CACHE_FLOATS && it.hasNext()) { val e = it.next(); if (e.key == key) continue; cacheFloats -= e.value.size; it.remove() }
     }
 
-    /** Oublie les résultats gardés (tests). */
-    @Synchronized internal fun clearCache() { cache.clear(); cacheFloats = 0 }
-
     /** Indice réfléchi dans [0, n) (…2 1 0 1 2… n−2 n−1 n−2…), pour compléter l'entrée au multiple de 8 sans bord artificiel. */
     internal fun mirror(i: Int, n: Int): Int {
         if (n <= 1) return 0

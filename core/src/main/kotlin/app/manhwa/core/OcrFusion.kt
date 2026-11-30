@@ -206,11 +206,4 @@ object OcrFusion {
         val w0 = Regex("^[^A-Za-z]*([A-Za-z]+(?:['’][A-Za-z]+)?)").find(t)?.groupValues?.get(1) ?: return false
         return w0.uppercase() in OcrFragments.iFollowers || !isKnown(w0, lex, names)
     }
-
-    /** Fusion en chaîne : [base] corrigée successivement par chacune des [alts] (lectures du même texte). */
-    fun fuseAll(base: String, alts: List<String>, lex: EnglishLexicon, names: Set<String> = emptySet()): Result {
-        var cur = base; var total = 0
-        for (a in alts) { val r = fuse(cur, a, lex, names); cur = r.text; total += r.replaced }
-        return Result(cur, total)
-    }
 }
