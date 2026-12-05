@@ -160,6 +160,10 @@ class AppGraph(ctx: Context) {
             gpuTest.notice("Le GPU a fait planter l'application juste après la mise à jour : il est désactivé. Vous pouvez le réactiver dans Performance ; « Tester CPU / GPU » le réactive seulement s'il est plus rapide.")
             try { journal.add(org.json.JSONObject().put("t", System.currentTimeMillis()).put("type", "gpuguard").put("why", why).put("build", BuildConfig.BUILD_NUMBER)) } catch (_: Throwable) {}
         }
+        // calque de priorité du GPU coupé à ce lancement (plantage natif pendant son premier essai) : noté au journal
+        gemma.prioNote?.let { why ->
+            try { journal.add(org.json.JSONObject().put("t", System.currentTimeMillis()).put("type", "gpuprio").put("why", why).put("build", BuildConfig.BUILD_NUMBER)) } catch (_: Throwable) {}
+        }
         // GPU en 32 bits coupé à ce lancement (plantage au premier essai, ou deux arrêts faute de mémoire) : retour au 16 bits, noté au journal
         gemma.gpu32Note?.let { why ->
             try { journal.add(org.json.JSONObject().put("t", System.currentTimeMillis()).put("type", "gpu32").put("why", why).put("build", BuildConfig.BUILD_NUMBER)) } catch (_: Throwable) {}
@@ -172,6 +176,8 @@ class AppGraph(ctx: Context) {
     /** Listes de filtres du bloqueur de publicités (chargées en arrière-plan). */
     val adFilters = AdFilters(ctx).also { it.start() }
     val controller = TranslationController(ctx, this)
+    /** Fluidité de l'écran pendant le travail, notée au journal (voir [SmoothnessMonitor]) ; créée à la première activité au premier plan. */
+    val smoothness by lazy { SmoothnessMonitor(journal, { controller.stageCounts() }, { controller.translating }) }
     init {
         // le chapitre ouvert est retenu avec chaque correction (centre de corrections : corrections par chapitre)
         edits.originProvider = { controller.editOrigin() }

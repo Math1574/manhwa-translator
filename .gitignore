@@ -6,3 +6,4 @@ local.properties
 app/src/main/assets/ocr/*.onnx
 __pycache__/
 *.pyc
+app/src/main/jniLibs/

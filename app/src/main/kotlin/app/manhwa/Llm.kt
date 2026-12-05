@@ -198,18 +198,23 @@ class GemmaTranslator(
         // première génération en 32 bits avec cette version : sous sa propre garde (un plantage coupe les 32 bits, pas le GPU) ; sinon première génération sur le GPU : garde du GPU
         val guarded32 = engineIsGpu32 && gpu32Unproven()
         val guarded = !guarded32 && engineIsGpu && gpuUnproven()
+        val guardedPrio = engineIsGpu && GpuPriority.active && prioUnproven()
+        LlmActivity.begin()
         try {
+            if (guardedPrio) prioMark(GpuGuard.running(BuildConfig.BUILD_NUMBER))
             if (guarded32) gpu32Mark(GpuGuard.running(BuildConfig.BUILD_NUMBER))
             if (guarded) gpuMark(GpuGuard.running(BuildConfig.BUILD_NUMBER))
             val r = block()
             if (guarded32) { gpu32Mark(GpuGuard.proven(BuildConfig.BUILD_NUMBER)); gpuMark(GpuGuard.proven(BuildConfig.BUILD_NUMBER)) }
             if (guarded) gpuMark(GpuGuard.proven(BuildConfig.BUILD_NUMBER))
+            if (guardedPrio) prioMark(GpuGuard.proven(BuildConfig.BUILD_NUMBER))
             return r
         } catch (t: Throwable) {
             if (guarded32) gpu32Mark(null)
             if (guarded) gpuMark(null) // une exception n'est pas un plantage : rien n'est prouvé, la garde reprendra
+            if (guardedPrio) prioMark(null)
             throw t
-        } finally { timer.cancel() }
+        } finally { timer.cancel(); LlmActivity.end() }
     }
 
     private fun textOf(m: Message): String =
@@ -241,6 +246,42 @@ class GemmaTranslator(
         private set
 
     // ---------- garde du GPU : premier usage de chaque version ----------
+
+    // ---------- priorité basse du modèle sur le GPU (voir [GpuPriority]) ----------
+
+    /**
+     * Garde du calque de priorité, comme celles du GPU et des 32 bits et AVANT elles : tant que le GPU n'a réussi aucune génération avec le calque dans cette version,
+     * la marque « running » est écrite avant chaque appel natif sur le GPU et effacée après ; une marque restée ET un plantage natif confirmé par le système coupent
+     * le calque pour cette version (le GPU et ses 32 bits restent : c'est le calque, la nouveauté, qui est mis en cause ; s'il n'y était pour rien, les gardes du GPU
+     * reprendront au lancement suivant).
+     */
+    private val prioFile = File(ctx.filesDir, "gpu_prio.state")
+    @Volatile private var prioOff = false
+    /** Non nul si le calque vient d'être coupé à ce lancement (pour le journal). */
+    @Volatile var prioNote: String? = null
+        private set
+    private fun prioUnproven(): Boolean = try { !GpuGuard.isProven(prioFile.readText(), BuildConfig.BUILD_NUMBER) } catch (_: Throwable) { true }
+    private fun prioMark(mark: String?) { try { if (mark == null) prioFile.delete() else prioFile.writeText(mark) } catch (_: Throwable) {} }
+
+    init {
+        try {
+            val build = BuildConfig.BUILD_NUMBER
+            val mark = if (prioFile.exists()) prioFile.readText().trim() else ""
+            if (mark == "off|$build") prioOff = true
+            else if (GpuGuard.interrupted(mark, build)) {
+                val last = if (android.os.Build.VERSION.SDK_INT >= 30) ctx.getSystemService(android.app.ActivityManager::class.java)?.getHistoricalProcessExitReasons(ctx.packageName, 0, 1)?.firstOrNull() else null
+                val nativeCrash = last != null && last.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
+                if (GpuGuard.tripped(mark, build, nativeCrash)) {
+                    prioOff = true
+                    prioNote = "plantage natif pendant le premier essai du calque : " + (last?.description ?: "")
+                    prioMark("off|$build")
+                    // les marques des gardes du GPU, écrites pendant le même appel, ne le mettent pas en cause cette fois
+                    for (f in listOf(File(ctx.filesDir, "gpu_guard.state"), File(ctx.filesDir, "gpu32_guard.state")))
+                        try { if (f.exists() && GpuGuard.interrupted(f.readText(), build)) f.delete() } catch (_: Throwable) {}
+                } else prioMark(null)
+            } else if (mark.isNotEmpty() && !GpuGuard.isProven(mark, build)) prioMark(null)
+        } catch (_: Throwable) {}
+    }
 
     /**
      * Un plantage natif ne s'intercepte pas : il tue l'application, et le réglage GPU conservé la ferait replanter à chaque traduction (voir [GpuGuard]).
@@ -333,6 +374,13 @@ class GemmaTranslator(
         engine?.let { if (engineKey == key) return it }
         release()
         val path = models.fileOf(spec).absolutePath
+        // priorité basse du modèle sur le GPU : le calque doit être en place avant que le moteur ne charge OpenCL (une fois par lancement)
+        if (gpu || vision) {
+            val g = !prioOff && !GpuPriority.active && prioUnproven()   // la mise en place charge le pilote OpenCL : sous la même garde
+            if (g) prioMark(GpuGuard.running(BuildConfig.BUILD_NUMBER))
+            GpuPriority.install(ctx, allowed = !prioOff)
+            if (g) prioMark(null)
+        }
         // ordre d'essai : GPU 32 bits (+ spéculatif, puis sans), GPU 16 bits (idem), CPU + spéculatif, CPU (repli automatique si une option n'est pas disponible)
         val f32 = gpu && gpu32Allowed()
         val attempts = (if (f32) listOf(Triple(true, true, true), Triple(true, false, true)) else emptyList()) +
@@ -342,11 +390,14 @@ class GemmaTranslator(
             for ((useGpu, spec2, use32) in attempts) {
                 val guarded32 = use32 && gpu32Unproven()
                 val guarded = useGpu && !use32 && gpuUnproven()
+                val guardedPrio = (useGpu || withVision) && GpuPriority.active && prioUnproven()
                 try {
+                    if (guardedPrio) prioMark(GpuGuard.running(BuildConfig.BUILD_NUMBER))
                     if (guarded32) gpu32Mark(GpuGuard.running(BuildConfig.BUILD_NUMBER))
                     if (guarded) gpuMark(GpuGuard.running(BuildConfig.BUILD_NUMBER))
                     val e = createEngine(path, if (useGpu) Backend.GPU() else Backend.CPU(), spec2, withVision, use32)
                     // le processus a survécu à la création ; la preuve vient de la première génération réussie
+                    if (guardedPrio) prioMark(null)
                     if (guarded32) gpu32Mark(null)
                     if (guarded) gpuMark(null)
                     engine = e; engineKey = spec.id + (if (gpu) ":gpu" else ":cpu") + (if (withVision) ":v" else "")
@@ -354,10 +405,11 @@ class GemmaTranslator(
                     engineIsGpu32 = use32
                     gpu32Loaded(use32)
                     engineHasVision = withVision
-                    backendLabel = (if (useGpu) "GPU" else "CPU") + (if (use32) " 32 bits" else "") + (if (spec2) " + décodage spéculatif adaptatif" else "") + (if (withVision) " + lecture d'image" else "")
+                    backendLabel = (if (useGpu) "GPU" else "CPU") + (if (use32) " 32 bits" else "") + (if (spec2) " + décodage spéculatif adaptatif" else "") + (if (withVision) " + lecture d'image" else "") +
+                        (if (useGpu && GpuPriority.active && GpuPriority.wantLow) " + priorité basse" else "")
                     if (vision && !withVision) markVision(false, "le moteur n'a pas pu être créé avec la lecture d'image : ${last?.message ?: last?.javaClass?.simpleName}")
                     return e
-                } catch (t: Throwable) { if (guarded32) gpu32Mark(null); if (guarded) gpuMark(null); last = t }
+                } catch (t: Throwable) { if (guardedPrio) prioMark(null); if (guarded32) gpu32Mark(null); if (guarded) gpuMark(null); last = t }
             }
         }
         throw last ?: IllegalStateException("moteur indisponible")
