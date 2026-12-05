@@ -379,6 +379,13 @@ object TestHooks {
             return if (r.size == 2) doubleArrayOf(r[0].toDouble(), r[1].toDouble()) else doubleArrayOf(-1.0, -1.0)
         }
         fun logCount(kind: String) = graph.adFilters.log.count(kind)
+        // la page d'essai écrit son état 4 s après son chargement : on l'attend (au plus [timeoutMs]) au lieu d'une durée fixe, trop courte quand l'émulateur est lent
+        // (état encore vide « {} » ou celui de la page précédente)
+        fun pageState(timeoutMs: Long, ready: (JSONObject) -> Boolean = { it.length() > 0 }): String {
+            var st = ""
+            waitFor(timeoutMs) { st = js("JSON.stringify(window.__state||{})"); ready(parseState(st)) }
+            return st
+        }
         val base = "http://10.0.2.2:8000/adtest2.html"
         thread(name = "mt-adtest") {
             try {
@@ -392,8 +399,7 @@ object TestHooks {
                 c.testSiteProxy = true
                 c.testing = true
                 load(base)
-                Thread.sleep(5000)
-                val st = js("JSON.stringify(window.__state||{})")
+                val st = pageState(20_000)
                 notes.put("état de la page : $st")
                 val state = parseState(st)
                 fun flag(name: String) = state.optBoolean(name, false)
@@ -424,8 +430,8 @@ object TestHooks {
                 val nx = center("next"); tap(nx[0], nx[1])
                 check("lien : un lien du site en nouvel onglet s'ouvre dans la page", waitFor(8000) { c.currentUrl.endsWith("/adtest2_ch2.html") }, c.currentUrl)
                 // bloqueur désactivé pour ce site : les régies redeviennent visibles
-                load(base); main.post { c.toggleAdsHere() }; Thread.sleep(1500); waitFor(30_000) { !c.loading }; Thread.sleep(4500)
-                val st2 = js("JSON.stringify(window.__state||{})")
+                load(base); main.post { c.toggleAdsHere() }; Thread.sleep(1500); waitFor(30_000) { !c.loading }
+                val st2 = pageState(20_000) { it.optBoolean("adLoaded", false) }
                 check("site exclu : bloqueur éteint, le script publicitaire s'exécute", parseState(st2).optBoolean("adLoaded", false), st2)
                 main.post { c.toggleAdsHere() }; Thread.sleep(1500)
                 check("site exclu : on peut le réactiver", graph.settingsStore.settings.adAllowSiteSet.isEmpty())
