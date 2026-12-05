@@ -1,20 +1,50 @@
-# Choix techniques (étude non vérifiée en ligne : accès à Hugging Face et aux dépôts bloqué ici)
+# Architecture
 
-Les points marqués « à vérifier » reposent sur mes connaissances et doivent être confirmés avant intégration.
+Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `app/` (Android : interface Compose, WebView, moteurs de lecture et de traduction).
 
-## OCR — choix v1 : ML Kit Text Recognition v2 (modèles embarqués dans l'APK)
-- Modules latin, chinois, japonais, coréen ; fonctionne hors ligne ; rend des coordonnées par ligne.
-- Limites : SDK gratuit mais propriétaire (pas open source) ; texte vertical japonais et polices très stylisées mal gérés (à vérifier sur pages réelles) ; un module par écriture, donc la langue « automatique » exige d'essayer plusieurs modules.
-- Alternatives étudiées : PaddleOCR via ONNX Runtime (open source, multilingue, plus lourd à intégrer) ; manga-ocr (japonais, très bon sur les bulles mais exige un détecteur de bulles dont la licence est à vérifier).
+## Chemin d'une page
+1. **Collecte** (`Overlay.kt`, script injecté dans la WebView) : le script liste les images de la page (y compris chargement différé, MutationObserver),
+   envoie leurs adresses et positions. Les images sont relues dans la WebView elle-même (protocole de débogage : mêmes cookies, Referer et protections que la page).
+   Deux images collées dont une bulle est coupée sont traitées ensemble (`Seams.kt`).
+2. **File d'attente** (`PageQueue`, 4 pages en cours à la fois) : la page regardée passe en premier ; lecture du texte et dessin sont chacun exclusifs,
+   l'ordre d'affichage est respecté (`OrderedTurn`). Les fils de travail tournent en priorité basse pour le processeur (`WorkPriority`).
+3. **Lecture du texte** : ML Kit, PaddleOCR (ONNX Runtime : détection PP-OCRv4, lecture PP-OCRv5 / PP-OCRv4 selon la langue), détecteur de bulles et de texte
+   RT-DETR (`ComicDetector`, tuiles pour les webtoons) et manga-ocr pour le japonais vertical, lancés en parallèle (un à la fois quand le téléphone chauffe).
+   Fusion (`OcrFusion`), réparation (`OcrRepair`, dictionnaires), regroupement en blocs (`BlockGrouper`), vérification des bulles (`BubbleVerifier`),
+   ordre de lecture, filtres (filigranes, onomatopées, textes ignorés).
+4. **Traduction** (`LlmTranslator`, `LlmPrompt`, `TranslationBatcher`) : Gemma 4 par LiteRT-LM (`Llm.kt`), plusieurs pages regroupées en un appel ;
+   contexte du chapitre, mémoire de l'œuvre (`SeriesMemory`), glossaire, vocabulaire du genre ; contrôles ligne par ligne (`TranslationChecks`) et reprise
+   des lignes fautives avec leur contexte ; accords et typographie française (`FrenchAgreement`, `TextFormat`).
+5. **Effacement** (`TextErase`, `Erasure`, `ArtFill`) : aplat exact sur fond uni, reconstruction multi-échelle sur fond lisse, lettres seules sur dessin ;
+   module facultatif d'effacement par IA (`AiEraser`, LaMa manga en ONNX, pleine résolution).
+6. **Mise en page et dessin** (`BlockLayout`, `ShapeLayout`, `StyleMatcher`, `Render.kt`) : texte à la taille et à l'emplacement d'origine, dans la forme
+   de la bulle, couleur, contour et inclinaison mesurés, police choisie par comparaison de style (143 variantes robustes, 17 stylisées).
+7. **Affichage** : les morceaux dessinés sont envoyés à la page (`window.__mt.apply`) et posés en positionnement absolu dans le document :
+   ils suivent défilement et zoom, sans permission de superposition.
+8. **Caches** : résultat de lecture et de traduction (`ResultCache`) et dessin final (`RenderCache`, 200 Mo, clé : page, corrections, réglages qui touchent
+   le rendu, version) : une page déjà traduite se réaffiche sans recalcul.
 
-## Traduction — choix v1 : ML Kit Translate (hors ligne après téléchargement par langue)
-- Gratuit, sans clé ni compte, modèles ~30 Mo par langue. Passe par l'anglais pour ja/ko/zh → fr (qualité moyenne, à évaluer).
-- Chinois simplifié/traditionnel : probablement un seul modèle « zh » (à vérifier).
-- Option qualité v2 : LLM local via LiteRT-LM (plusieurs Go, licence du modèle à vérifier, RAM élevée) — téléchargement explicite uniquement, derrière la même interface `TranslationEngine`.
+## Moteur de traduction sur le GPU
+- Ordre d'essai : GPU en 32 bits avec décodage spéculatif adaptatif, GPU 32 bits, GPU 16 bits, CPU. Gardes contre les plantages natifs (`GpuGuard`) :
+  une marque est écrite avant chaque appel natif tant que la version n'a réussi aucune génération ; plantage confirmé par Android → l'option en cause est coupée
+  pour cette version.
+- **Priorité GPU basse** (`GpuPriority.kt`, `app/native/gpuprio`) : le modèle et l'écran partagent le GPU ; à priorité égale, l'écran attendait derrière
+  chaque gros lot du modèle (saccades). LiteRT-LM prévoit une priorité basse (`gpu_context_low_priority`) non exposée en Kotlin : un calque `libmtcl.so`
+  (nom interne `libOpenCL.so`, dépendant du vrai pilote par son chemin complet) remplace à la création du contexte et de la file OpenCL la priorité normale
+  par la basse (`cl_qcom_priority_hint`, `cl_khr_priority_hints`) et laisse toutes les autres fonctions au vrai pilote. La sonde `libmtclprobe.so` vérifie
+  tout avant de le garder (sinon il est retiré et rien ne change). Compilation par `ci/build_native.sh` (NDK), avec un essai sur ordinateur (`hosttest/`).
 
-## Affichage — overlay dans la page WebView
-JavaScript injecté : liste les <img>, envoie leurs URL et rectangles ; l'application télécharge l'image avec les mêmes cookies/Referer que la page, lance OCR + traduction, puis le JS dessine les blocs en positionnement absolu dans le document (suit donc défilement et zoom). MutationObserver pour les images chargées progressivement. Aucune permission de superposition système.
+## Navigateur
+- Bloqueur (`FilterEngine`, `AdBlocker`, `NavigationPolicy`, `AdGuardScript`) : listes uBlock Origin / EasyList / HaGeZi réassemblées chaque semaine
+  (`tools/adblock/build_lists.py`, workflow `adblock-lists.yml`), pop-ups, redirections, superpositions ; réglable par site.
+- Bibliothèque (`Library`, `SeriesStore`, illustrations `CoverArt` / AniList), mode Ninja (`Ninja.kt` : rien d'enregistré), mises à jour (`Updater`, `Updates`).
 
-## Nettoyage du texte
-- Mode rapide : aplat de la couleur de fond échantillonnée sur le contour du bloc.
-- Mode amélioré (à faire) : inpainting classique (Telea/OpenCV, Apache-2.0) ; les modèles d'inpainting neuronaux sont écartés en v1 (taille, mémoire, temps).
+## Mesures et journal
+- Journal (`Journal.kt`, exporté depuis les Réglages) : par page, texte lu, traductions, temps de chaque étape, état du téléphone (chauffe, fréquences),
+  moteur utilisé et priorité GPU ; pages bloquées (piles des fils) ; fluidité de l'écran pendant le travail (`Smoothness.kt` : images en retard avec et sans
+  le modèle, blocages du fil principal avec leur pile).
+
+## Tests
+- `core/src/test` : tests du cœur (`gradle :core:test`).
+- `ci/e2e.sh` et `ci/analyze.py` : tests de bout en bout sur émulateur (faux site `ci/fixtures`, scènes de traduction, contrôles d'interface, bloqueur) ;
+  `ci/e2e_perf.sh` : mesures comparées entre versions ; `ci/lab`, `ci/tbench` : bancs d'essai de traduction.

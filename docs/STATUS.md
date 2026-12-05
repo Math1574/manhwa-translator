@@ -1,27 +1,38 @@
-# État du projet (24 octobre 2026)
+# État du projet (5 décembre 2026, build 304)
 
-## Vérifié automatiquement (émulateur Android sur GitHub Actions)
-- L'application démarre, charge un site, collecte les images (y compris chargement progressif et images protégées par Referer + cookie).
-- OCR ML Kit : texte propre lu à 100 % en anglais, coréen, chinois sur pages synthétiques ; japonais vertical non lu.
-- Traduction Gemma 4 E2B et E4B (LiteRT-LM) : fonctionne, contexte de chapitre, glossaire ; ~22 s/page (E2B) et ~34 s/page (E4B) sur CPU d'émulateur.
-- Rendu : effacement du texte (aplat dans les bulles, reconstruction sur les dessins), polices proches du lettrage, aucun débordement ni chevauchement mesuré.
-- Plein écran : barres masquées, bouton discret qui réapparaît après trois appuis rapides.
+## Vérifié sur un vrai téléphone (Android 16, puce Snapdragon, retours d'utilisation et journaux exportés)
+- Installation et mises à jour par-dessus la version précédente, sans désinstaller.
+- Traduction anglais → français avec Gemma 4 E4B sur le GPU (calculs en 32 bits) : environ 5 à 20 s par appel du modèle selon la quantité de texte ;
+  qualité jugée correcte, encore en cours d'amélioration (voir « Priorité actuelle »).
+- Fluidité pendant la traduction : plus de saccades depuis le build 304 (le modèle passe en priorité GPU basse, l'écran passe devant) ;
+  journal du 5 décembre : 0,4 % d'images de l'écran en retard pendant que le modèle calcule, aucune image figée.
+- Réaffichage instantané d'une page déjà traduite ; travail lourd (lecture du texte, effacement) en priorité basse pour le processeur.
+- Lecture sur des sites réels (chargement différé, images protégées), blocage des publicités, bibliothèque, plein écran, mode Ninja.
 
-## Non vérifié
-- Vitesse et mémoire de Gemma sur un vrai téléphone, GPU.
-- Sites de lecture réels (chargement, protections, structure de page propre à chaque site).
-- Qualité de lecture sur lettrages stylisés réels, texte vertical.
+## Vérifié automatiquement (émulateur Android sur GitHub Actions, suite quick)
+- 26 scènes de traduction (pages réelles Pepper&Carrot et synthétiques, anglais, coréen, chinois, japonais) : texte lu, traductions, effacement, rendu sans
+  débordement ni chevauchement, effacement par IA, bloqueur de publicités (17 contrôles).
+- Interface : environ 120 contrôles (navigation, bibliothèque, réglages, éditeur, mascotte…). L'émulateur lui-même plante parfois en fin de série
+  (défaut de son rendu logiciel, pas de l'application).
+- Cœur : environ 570 tests.
 
+## Non vérifiable sur l'émulateur
+- Le GPU du téléphone (OpenCL) : la vitesse de Gemma, le calcul en 32 bits et la priorité basse ne se vérifient que sur un vrai téléphone, par le journal.
+  Gardes en place : un plantage natif au premier essai d'une nouvelle version coupe la fonction en cause pour cette version.
 
-## Mise à jour de novembre 2026
-- Lecture : PP-OCRv5 (anglais en concurrent de l'ancien lecteur, coréen, japonais horizontal), détection PP-OCRv4 conservée.
-- Traduction : Gemma 4 (E2B/E4B) avec décodage spéculatif adaptatif (moteur LiteRT-LM 0.19 : n'est utilisé que tant qu'il est mesuré plus rapide) et test CPU/GPU ; Hy-MT2 évalué et écarté (moins bon que Gemma sur le corpus maison).
-- Navigateur : blocage des publicités (liste AdAway, CC BY 3.0), bibliothèque (favoris, historique, reprise de lecture par œuvre).
-- Écarté après mesure : MI-GAN (gain négligeable), détection PP-OCRv5 mobile (moins bon rappel).
-- Reste à faire : japonais vertical (manga-ocr), détecteur de bulles, onglets multiples, gestion des chapitres, NPU.
+## Limites connues
+- OCR : lettrages très stylisés ou minuscules parfois mal lus ; japonais vertical non lu sans le module manga-ocr.
+- Chauffe sur les longues séances : le téléphone baisse sa cadence et la traduction ralentit.
+- Fond reconstruit parfois flou derrière un texte effacé sur un dessin chargé.
+- Coréen, chinois et japonais moins travaillés que l'anglais.
+- Pas encore : onglets multiples, NPU.
 
-## Mise à jour intégrée et APK allégé
-- Clé de signature fixe (brouillon privé du dépôt, créée par le workflow « Cle de signature ») : plus de désinstallation entre deux versions.
-- APK du téléphone en arm64 seul ; lecteur de japonais vertical en module facultatif (Release `models-ja-v1`). La compilation pour l'émulateur reste en x86_64 avec ce lecteur intégré, pour que les tests le couvrent.
-- Réglages : carte de mise à jour (vérification, nouveautés, téléchargement reprenable et vérifié, installation) ; les nouveautés sont le message de la modification publiée.
-- Non vérifié par le développeur : l'installation sur un vrai téléphone (autorisation « Installer des applications inconnues », écran d'installation du constructeur) et l'APK arm64 allégé (les tests en ligne tournent en x86_64).
+## Priorité actuelle
+- Perfectionner la traduction anglais → français et corriger les défauts restants, à partir des journaux exportés.
+
+## Pistes étudiées et mises de côté
+- PP-OCRv6 Manga v0.3 (japonais et chinois, pas de coréen) : à mesurer contre manga-ocr et PP-OCRv4 le jour où ces langues redeviennent prioritaires.
+- LiteRT-LM 0.20 (LiteRT 2.4) : gains annoncés surtout pour d'autres modèles ; à reprendre avec la mise en mémoire de la consigne de traduction d'une page à l'autre.
+- Reconnaissance de police par réseau de neurones : les modèles existants classent parmi leurs propres catalogues ; l'appariement de style actuel est conservé.
+- Écartés après mesure : MI-GAN (effacement), détection PP-OCRv5 mobile (moins bon rappel), Hy-MT2 (moins bon que Gemma).
+- Abandonnés : répartition du travail avec un ordinateur ; widgets et nouvelles fonctions remis à plus tard.
