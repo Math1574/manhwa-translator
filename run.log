@@ -1,0 +1,203 @@
+===== partie trad =====
+Performing Streamed Install
+Success
+Physical size: 1080x2400
+[e2e 17:29:25] === prep (index.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 8270 Mo ; émulateur 6562 Mo
+[e2e 17:31:54] terminé : prep (148 s)
+[e2e 17:31:54] === pc_en_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6964 Mo ; émulateur 7783 Mo
+[e2e 17:32:54] terminé : pc_en_mlkit (60 s)
+[e2e 17:32:54] === synth_en_caps_mlkit (synth_en_caps.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6094 Mo ; émulateur 8642 Mo
+[e2e 17:33:49] terminé : synth_en_caps_mlkit (55 s)
+[e2e 17:33:49] === synth_en_mixed_mlkit (synth_en_mixed.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6002 Mo ; émulateur 8720 Mo
+[e2e 17:34:38] terminé : synth_en_mixed_mlkit (48 s)
+[e2e 17:34:38] === chapter_end_mlkit (comics/test-series-1a2b3c/chapter/4.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5964 Mo ; émulateur 8789 Mo
+[e2e 17:36:48] terminé : chapter_end_mlkit (129 s)
+[e2e 17:36:48] === synth_en_variety_combined (synth_en_variety.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5897 Mo ; émulateur 8873 Mo
+[e2e 17:37:38] terminé : synth_en_variety_combined (50 s)
+[e2e 17:37:38] === adblock_mlkit (adtest.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5893 Mo ; émulateur 8888 Mo
+[e2e 17:38:34] terminé : adblock_mlkit (56 s)
+[e2e 17:38:34] === synth_layouts_combined (synth_layouts.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5839 Mo ; émulateur 8889 Mo
+[e2e 17:40:06] terminé : synth_layouts_combined (92 s)
+[e2e 17:40:06] === synth_atypical_combined (synth_atypical.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5803 Mo ; émulateur 8960 Mo
+[e2e 17:41:20] terminé : synth_atypical_combined (74 s)
+[e2e 17:41:20] === synth_en_fancy_mlkitonly (synth_en_fancy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5742 Mo ; émulateur 8993 Mo
+[e2e 17:42:04] terminé : synth_en_fancy_mlkitonly (43 s)
+[e2e 17:42:04] === synth_en_fancy_combined (synth_en_fancy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5697 Mo ; émulateur 9036 Mo
+[e2e 17:43:00] terminé : synth_en_fancy_combined (56 s)
+[e2e 17:43:00] === pc_en_ref_mlkit (pc_en_ref.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5664 Mo ; émulateur 9037 Mo
+[e2e 17:44:00] terminé : pc_en_ref_mlkit (59 s)
+[e2e 17:44:00] === seam_mlkit (seam_cut.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5635 Mo ; émulateur 9076 Mo
+[e2e 17:45:07] terminé : seam_mlkit (67 s)
+[e2e 17:45:07] === seam_off_mlkit (seam_cut.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5597 Mo ; émulateur 9123 Mo
+[e2e 17:46:14] terminé : seam_off_mlkit (67 s)
+[e2e 17:46:14] === pc_en_batch_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5559 Mo ; émulateur 9140 Mo
+[e2e 17:47:14] terminé : pc_en_batch_mlkit (59 s)
+[e2e 17:47:14] === pc_en_long_mlkit (pc_en_long.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5584 Mo ; émulateur 9150 Mo
+[e2e 17:50:50] terminé : pc_en_long_mlkit (216 s)
+[e2e 17:50:50] === pc_en_toggle_mlkit (pc_en_toggle.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5566 Mo ; émulateur 9170 Mo
+[e2e 17:52:55] terminé : pc_en_toggle_mlkit (124 s)
+[e2e 17:52:55] === pc_en_once_mlkit (pc_en_once.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5528 Mo ; émulateur 9180 Mo
+[e2e 17:53:55] terminé : pc_en_once_mlkit (59 s)
+[e2e 17:53:55] === pc_en_strict_mlkit (pc_en_strict.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5350 Mo ; émulateur 9347 Mo
+[e2e 17:54:53] terminé : pc_en_strict_mlkit (58 s)
+[e2e 17:54:53] === pc_en_lazy_mlkit (pc_en_lazy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5310 Mo ; émulateur 9386 Mo
+[e2e 17:55:56] terminé : pc_en_lazy_mlkit (63 s)
+[e2e 17:55:56] === synth_ko_mlkit (synth_ko.html, MLKIT, KO→FR)
+  [machine] mémoire disponible 5324 Mo ; émulateur 9416 Mo
+[e2e 17:56:46] terminé : synth_ko_mlkit (49 s)
+[e2e 17:56:46] === synth_ja_vert_mlkit (synth_ja_vertical.html, MLKIT, JA→FR)
+  [machine] mémoire disponible 5312 Mo ; émulateur 9416 Mo
+[e2e 17:57:41] terminé : synth_ja_vert_mlkit (55 s)
+[e2e 17:57:41] === synth_zh_mlkit (synth_zh.html, MLKIT, ZH_HANS→FR)
+  [machine] mémoire disponible 5293 Mo ; émulateur 9417 Mo
+[e2e 17:58:31] terminé : synth_zh_mlkit (49 s)
+[e2e 17:58:31] === pc_ja_mlkit (pc_ja.html, MLKIT, JA→FR)
+  [machine] mémoire disponible 5312 Mo ; émulateur 9417 Mo
+[e2e 17:59:41] terminé : pc_ja_mlkit (70 s)
+[e2e 17:59:41] === bloqueur de publicités
+  [machine] mémoire disponible 5246 Mo ; émulateur 9463 Mo
+[e2e 18:00:13] bloqueur terminé (6132 octets de rapport)
+[e2e 18:00:13] === effacement par IA
+  [machine] mémoire disponible 5232 Mo ; émulateur 9493 Mo
+total 201488
+drwx------ 2 u0_a192 u0_a192      4096 2026-12-05 18:00 .
+drwx------ 4 u0_a192 u0_a192      4096 2026-12-05 17:29 ..
+-rw-rw-rw- 1 u0_a192 u0_a192 206291843 2026-12-05 18:00 lama-manga-dynamic.onnx
+-rw-rw-rw- 1 u0_a192 u0_a192        64 2026-12-05 18:00 lama-manga-dynamic.onnx.ok
+[e2e 18:00:15] === pc_en_aierase_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5231 Mo ; émulateur 9533 Mo
+[e2e 18:01:20] terminé : pc_en_aierase_mlkit (64 s)
+[e2e 18:01:20] === synth_layouts_aierase_combined (synth_layouts.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 4697 Mo ; émulateur 9998 Mo
+[e2e 18:02:52] terminé : synth_layouts_aierase_combined (92 s)
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":"1 texte(s), 5198 ms"
+  [effacement par IA] "aiErase":"1 texte(s), 5198 ms"
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":"2 texte(s), 6188 ms"
+  [effacement par IA] "aiErase":"3 texte(s), 6536 ms"
+[e2e 18:02:52] effacement par IA : 4 page(s) avec des textes reconstruits par le modèle, 0 avec un échec
+[e2e 18:02:52] === pc_en_batch_anim_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 4713 Mo ; émulateur 10019 Mo
+[e2e 18:03:58] terminé : pc_en_batch_anim_mlkit (66 s)
+[e2e 18:03:58] toutes les scènes sont terminées
+===== partie ui =====
+Performing Streamed Install
+Success
+Physical size: 1080x2400
+[e2e 17:29:24] === prep (index.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 8054 Mo ; émulateur 6934 Mo
+[e2e 17:31:27] terminé : prep (123 s)
+[e2e 17:31:27] === chapter_end_mlkit (comics/test-series-1a2b3c/chapter/4.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 7162 Mo ; émulateur 7811 Mo
+[e2e 17:33:36] terminé : chapter_end_mlkit (128 s)
+[e2e 17:33:36] === pc_en_batch_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6387 Mo ; émulateur 8564 Mo
+[e2e 17:34:36] terminé : pc_en_batch_mlkit (59 s)
+[e2e 17:34:36] === interface
+  [machine] mémoire disponible 6204 Mo ; émulateur 8737 Mo
+  [avant appui]   mCurrentFocus=Window{c979981 u0 app.manhwa.translator/app.manhwa.MainActivity}
+  [avant appui]     topResumedActivity=ActivityRecord{c859cab u0 app.manhwa.translator/app.manhwa.MainActivity t11}
+  [avant appui]   ResumedActivity: ActivityRecord{c859cab u0 app.manhwa.translator/app.manhwa.MainActivity t11}
+  [après appui]   mCurrentFocus=Window{c979981 u0 app.manhwa.translator/app.manhwa.MainActivity}
+  mCurrentFocus=Window{c979981 u0 app.manhwa.translator/app.manhwa.MainActivity}
+        InsetsSource id=bb940000 type=statusBars frame=[0,0][1080,128] visible=true flags= insetsRoundedCornerFrame=false
+        mSource=InsetsSource id=bb940000 type=statusBars frame=[0,0][1080,128] visible=true flags= insetsRoundedCornerFrame=false
+[e2e 17:36:49] suppression définitive : blocs masqués 1, bandeau d'annulation False «  », corrections 1, retard du fil principal 0 ms
+[e2e 17:38:18] textes écartés : 2 cadre(s) proposé(s), listes connues pour 2 page(s) sur 2
+[e2e 17:40:04] === appuis longs réels
+  [machine] mémoire disponible 6147 Mo ; émulateur 8811 Mo
+[e2e 17:40:07] appuis longs : doigt posé en (722,1015) sur une traduction, en (54,570) sur une zone sans traduction
+[e2e 17:41:21] mascotte (glissement lent) : glissements 1, appuis 2, plus loin du nid 952 px
+[e2e 17:41:29] mascotte (lancer rapide, relevé) : lancers 2, vitesse au lâcher 8038 px/s (16 points, dernier écart 10 ms), plus loin du nid 2124 px, appuis 2
+[e2e 17:41:40] illustrations : 1 trouvée(s), 0 sans résultat («  »)
+[e2e 17:46:33] ÉMULATEUR PERDU : il ne répond plus à adb ; arrêt du scénario (les contrôles suivants ne sont pas joués)
+List of devices attached
+
+  [machine] mémoire disponible 14896 Mo ; émulateur  Mo
+  [émulateur] total 16
+  [émulateur] drwxr--r--  4 runner runner 4096 Dec  5 17:28 .
+  [émulateur] drwxrwxrwt 15 root   root   4096 Dec  5 17:46 ..
+  [émulateur] drwx------  6 runner runner 4096 Dec  5 17:28 emu-crash-37.3.10.db
+  [émulateur] drwxr-xr-x  2 runner runner 4096 Dec  5 17:46 netsimd
+  [émulateur, fichiers récents] /tmp/android-runner/netsimd/netsim_artifacts_2026-12-05-17-46-27.zip
+  [émulateur, fichiers récents] /tmp/android-runner/netsimd/netsim_session_stats.json
+  [émulateur, fichiers récents] /tmp/android-runner/netsimd/netsim_stdout.log
+  [émulateur, fichiers récents] /tmp/android-runner/netsimd/netsim_stderr.log
+  [émulateur, fichiers récents] /tmp/android-runner/emu-crash-37.3.10.db/settings.dat
+  [journal avant la perte] 12-05 17:44:42.575 W/WindowMagnificationMgr(  544): requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+  [journal avant la perte] 12-05 17:44:42.605 W/PageIndicator(  908): Total number of pages invalid: 0. Assuming 1 page.
+  [journal avant la perte] 12-05 17:44:43.581 W/MediaProvider( 1762): isAppCloneUserPair for user 0: false
+  [journal avant la perte] 12-05 17:44:43.598 W/ProcessStats(  544): Tracking association SourceState{34c6327 com.google.android.gms.persistent/10128 ImpBg #15910} whose proc state 6 is better than process ProcessState{eebc6ea com.google.android.gms/10128 pkg=com.goo
+  [journal avant la perte] 12-05 17:44:43.629 W/AccessibilityNodeInfoDumper(12267): Fetch time: 49ms
+  [journal avant la perte] 12-05 17:44:43.630 W/WindowMagnificationMgr(  544): requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+  [journal avant la perte] 12-05 17:44:43.632 W/PageIndicator(  908): Total number of pages invalid: 0. Assuming 1 page.
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.635 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.636 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.636 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.636 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.636 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.636 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.636 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.636 W/A       ( 1789): Disposing empty manager. Did you forgot to subscribe observables?
+  [journal avant la perte] 12-05 17:44:43.656 W/ActivityManager(  544): Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+  [journal avant la perte] 12-05 17:44:43.683 W/A       ( 1892): UiCallbackStub-onGenericEvent[ServiceEvent = 60] task was not run. Callback from Service received after client was disposed.
+  [journal avant la perte] 12-05 17:44:43.690 W/SearchServiceCore( 1892): Abort, client detached.
+  [processus]     PID   RSS COMMAND
+  [processus]    2038 182020 Runner.Worker
+  [processus]    1975 123256 provjobd2034285
+  [processus]    2018 100736 Runner.Listener
+  [processus]    1301 81408 dockerd
+  [processus]    3114 66212 MainThread
+  [système] Dec 05 17:44:44 runnervm5g69j systemd-coredump[7777]: Process 3540 (qemu-system-x86) of user 1001 terminated abnormally with signal 11/SEGV, processing...
+  [système] Dec 05 17:44:44 runnervm5g69j systemd[1]: Started systemd-coredump@0-1-7777_10211-0.service - Process Core Dump (PID 7777/UID 0).
+  [système] Dec 05 17:46:27 runnervm5g69j systemd-coredump[7778]: Process 3540 (qemu-system-x86) of user 1001 dumped core.
+  [plantage]         Signal: 11 (SEGV)
+  [plantage]     Executable: /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless
+  [plantage]                 Stack trace of thread 4777:
+  [plantage]                 #0  0x00005fb9ac68d13f n/a (n/a + 0x0)

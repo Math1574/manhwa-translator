@@ -1,0 +1,40 @@
+12-05 17:41:27.067 10102 10102 I MT      : page : début http://10.0.2.2:8000/synth_en_fancy.html (translateOn=true active=false total=0)
+12-05 17:41:27.727 10102 10102 I MT      : page : fin http://10.0.2.2:8000/synth_en_fancy.html (affichée : idem) (translateOn=true active=false total=0)
+12-05 17:41:27.736 10102 10102 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_en_fancy.html total=0
+12-05 17:41:28.009 10102 10102 I MT      : ordre : repérage i1(n=0,haut=75) ; vue 0/703 ; ajoutées 1
+12-05 17:41:28.043 10102 10126 I MT      : ordre : i1 démarre
+12-05 17:41:28.104 10102 10136 I MTTEST  : compteurs total/traitées/échecs/chargement 1/0/0/false à 2 s
+12-05 17:41:28.266 10102 10102 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_en_fancy.html total=1
+12-05 17:41:29.468 10102 10126 I MT      : ordre : i1 arrive à la lecture du texte (priorité 50000)
+12-05 17:41:29.469 10102 10126 I MT      : ordre : lecture (priorité 50000) passe ; en route : i1=attente de la lecture du texte/50000
+12-05 17:41:29.469 10102 10126 I MT      : ordre : i1 lit le texte (attente 1 ms)
+12-05 17:41:30.414 10102 10126 I MT      : écarté « CRAC » (onomatopée laissée telle quelle, hors zone)
+12-05 17:41:30.924 10102 10126 I MT      : ordre : i1 arrive à l'affichage (priorité 50000)
+12-05 17:41:30.925 10102 10126 I MT      : ordre : i1 s'affiche (attente 1 ms)
+12-05 17:41:40.111 10102 10136 I MTTEST  : compteurs total/traitées/échecs/chargement 1/1/0/false à 14 s
+12-05 17:41:40.157 10102 10102 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_en_fancy.html total=1
+12-05 17:41:42.323 10102 10102 I MT      : chapitre terminé : plus de reprise automatique (total=1)
+12-05 17:41:48.195 10102 10136 I MTTEST  : REPORT_READY report.json
+12-05 17:41:27.548 10102 10226 I tflite  : Initialized TensorFlow Lite runtime.
+12-05 17:41:27.594 10102 10226 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-05 17:41:27.594 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:27.598 10102 10226 I native  : I0000 00:00:1796492487.598920   10226 tflite_detector_client_with_shape_cache.cc:105] Caching size: 10
+12-05 17:41:27.603 10102 10237 I native  : I0000 00:00:1796492487.603523   10237 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-05 17:41:27.603 10102 10237 I native  : I0000 00:00:1796492487.603981   10237 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-05 17:41:27.606 10102 10227 I native  : I0000 00:00:1796492487.606105   10227 tflite_lstm_client_base.cc:371] Resizing interpreter pool to 4
+12-05 17:41:27.611 10102 10237 I native  : I0000 00:00:1796492487.611641   10237 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 4
+12-05 17:41:27.622 10102 10227 I native  : I0000 00:00:1796492487.622871   10227 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-05 17:41:27.623 10102 10227 I native  : I0000 00:00:1796492487.623301   10227 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-05 17:41:27.633 10102 10227 I native  : I0000 00:00:1796492487.633685   10227 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-05 17:41:27.635 10102 10227 I native  : I0000 00:00:1796492487.635512   10227 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-05 17:41:27.678 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:28.966 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:29.159 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:29.373 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:29.506 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:29.647 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:29.662 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:29.691 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:29.694 10102 10226 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:41:30.565 10102 10276 I tflite  : Initialized TensorFlow Lite runtime.
+12-05 17:41:30.566 10102 10276 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.

@@ -1,0 +1,70 @@
+12-05 17:44:06.700 10971 10971 I MT      : page : début http://10.0.2.2:8000/seam_cut.html (translateOn=true active=false total=0)
+12-05 17:44:07.576 10971 10971 I MT      : page : fin http://10.0.2.2:8000/seam_cut.html (affichée : idem) (translateOn=true active=false total=0)
+12-05 17:44:07.600 10971 10971 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=0
+12-05 17:44:07.664 10971 10971 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=0
+12-05 17:44:07.775 10971 11006 I MTTEST  : compteurs total/traitées/échecs/chargement 0/0/0/false à 2 s
+12-05 17:44:07.937 10971 10971 I MT      : ordre : repérage i1(n=0,haut=75) i2(n=1,haut=762) i3(n=2,haut=1529) i4(n=3,haut=2216) ; vue 0/703 ; ajoutées 4
+12-05 17:44:07.947 10971 10998 I MT      : ordre : i3 démarre
+12-05 17:44:07.954 10971 10997 I MT      : ordre : i2 démarre
+12-05 17:44:07.955 10971 10996 I MT      : ordre : i1 démarre
+12-05 17:44:07.955 10971 10999 I MT      : ordre : i4 démarre
+12-05 17:44:09.684 10971 10999 I MT      : ordre : i4 arrive à la lecture du texte (priorité 200003)
+12-05 17:44:09.685 10971 10999 I MT      : ordre : lecture (priorité 200003) attend i1 ; en route : i1=téléchargement/50000 i2=assemblage avec l'image du dessus/200001 i3=téléchargement/200002 i4=attente de la lecture du texte/200003
+12-05 17:44:09.687 10971 10996 I MT      : ordre : i1 arrive à la lecture du texte (priorité 50000)
+12-05 17:44:09.689 10971 10998 I MT      : ordre : i3 arrive à la lecture du texte (priorité 200002)
+12-05 17:44:09.689 10971 10996 I MT      : ordre : lecture (priorité 50000) passe ; en route : i1=attente de la lecture du texte/50000 i2=attente de la lecture du texte/200001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200003
+12-05 17:44:09.689 10971 10996 I MT      : ordre : i1 lit le texte (attente 2 ms)
+12-05 17:44:09.689 10971 10997 I MT      : ordre : i2 arrive à la lecture du texte (priorité 200001)
+12-05 17:44:09.776 10971 11006 I MTTEST  : compteurs total/traitées/échecs/chargement 4/0/0/false à 4 s
+12-05 17:44:17.795 10971 10997 I MT      : ordre : lecture (priorité 200001) passe ; en route : i1=lecture du texte/50000 i2=attente de la lecture du texte/200001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200003
+12-05 17:44:17.795 10971 10997 I MT      : ordre : i2 lit le texte (attente 8106 ms)
+12-05 17:44:17.796 10971 10996 I MT      : écarté « I WILL NEVER DD eVE » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:44:17.799 10971 10996 I MT      : ordre : i1 arrive à l'affichage (priorité 50000)
+12-05 17:44:17.799 10971 10996 I MT      : ordre : i1 s'affiche (attente 0 ms)
+12-05 17:44:19.777 10971 11006 I MTTEST  : compteurs total/traitées/échecs/chargement 4/1/0/false à 14 s
+12-05 17:44:27.293 10971 10998 I MT      : ordre : lecture (priorité 200002) passe ; en route : i2=lecture du texte/200001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200003
+12-05 17:44:27.293 10971 10998 I MT      : ordre : i3 lit le texte (attente 17605 ms)
+12-05 17:44:28.458 10971 10997 I MT      : ordre : i2 arrive à l'affichage (priorité 200001)
+12-05 17:44:28.458 10971 10997 I MT      : ordre : i2 s'affiche (attente 17 ms)
+12-05 17:44:35.437 10971 10971 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=4
+12-05 17:44:35.779 10971 11006 I MTTEST  : compteurs total/traitées/échecs/chargement 4/2/0/false à 30 s
+12-05 17:44:37.513 10971 10999 I MT      : ordre : lecture (priorité 200003) passe ; en route : i3=lecture du texte/200002 i4=attente de la lecture du texte/200003
+12-05 17:44:37.513 10971 10999 I MT      : ordre : i4 lit le texte (attente 27829 ms)
+12-05 17:44:37.513 10971 10998 I MT      : écarté « YOU HAVE COME SO FAR ALREADY, » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:44:37.520 10971 10998 I MT      : ordre : i3 arrive à l'affichage (priorité 200002)
+12-05 17:44:37.520 10971 10998 I MT      : ordre : i3 s'affiche (attente 0 ms)
+12-05 17:44:37.779 10971 11006 I MTTEST  : compteurs total/traitées/échecs/chargement 4/3/0/false à 32 s
+12-05 17:44:40.578 10971 10999 I MT      : ordre : i4 arrive à l'affichage (priorité 200003)
+12-05 17:44:40.579 10971 10999 I MT      : ordre : i4 s'affiche (attente 1 ms)
+12-05 17:44:42.603 10971 10971 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/seam_cut.html total=4
+12-05 17:44:43.780 10971 11006 I MTTEST  : compteurs total/traitées/échecs/chargement 4/4/0/false à 38 s
+12-05 17:44:51.792 10971 11006 I MTTEST  : REPORT_READY report.json
+12-05 17:44:07.114 10971 11095 I tflite  : Initialized TensorFlow Lite runtime.
+12-05 17:44:07.173 10971 11095 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-05 17:44:07.174 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:07.223 10971 11095 I native  : I0000 00:00:1796492647.223543   11095 tflite_detector_client_with_shape_cache.cc:105] Caching size: 10
+12-05 17:44:07.239 10971 11096 I native  : I0000 00:00:1796492647.239838   11096 tflite_lstm_client_base.cc:371] Resizing interpreter pool to 4
+12-05 17:44:07.249 10971 11095 I native  : I0000 00:00:1796492647.241690   11095 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-05 17:44:07.269 10971 11095 I native  : I0000 00:00:1796492647.269957   11095 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-05 17:44:07.270 10971 11106 I native  : I0000 00:00:1796492647.270284   11106 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-05 17:44:07.272 10971 11095 I native  : I0000 00:00:1796492647.272360   11095 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-05 17:44:07.272 10971 11106 I native  : I0000 00:00:1796492647.272588   11106 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-05 17:44:07.280 10971 11095 I native  : I0000 00:00:1796492647.280942   11095 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-05 17:44:07.281 10971 11106 I native  : I0000 00:00:1796492647.281390   11106 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 4
+12-05 17:44:07.320 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:08.934 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:08.975 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:09.006 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:09.735 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:09.886 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:10.034 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:10.082 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:10.106 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:17.925 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:17.981 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:18.210 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:18.866 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:18.930 10971 11095 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:44:27.668 10971 11093 I tflite  : Initialized TensorFlow Lite runtime.
+12-05 17:44:27.668 10971 11093 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-05 17:44:34.356  5665 11189 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2318189190800+mlkit.ocr.common,tflite_dynamite:2640104055100800+tflite_dynamite,vision_ocr:2316024025100000+vision.ocr

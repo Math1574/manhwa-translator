@@ -1,0 +1,72 @@
+12-05 17:54:01.698 13434 13434 I MT      : page : début http://10.0.2.2:8000/pc_en_strict.html (translateOn=true active=false total=0)
+12-05 17:54:02.561 13434 13434 I MT      : page : fin http://10.0.2.2:8000/pc_en_strict.html (affichée : idem) (translateOn=true active=false total=0)
+12-05 17:54:02.566 13434 13434 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_strict.html total=0
+12-05 17:54:02.571 13434 13434 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_strict.html total=0
+12-05 17:54:02.582 13434 13467 I MTTEST  : compteurs total/traitées/échecs/chargement 0/0/0/false à 2 s
+12-05 17:54:02.715 13434 13434 I MT      : ordre : repérage i1(n=0,haut=97) i2(n=1,haut=667) i3(n=2,haut=1238) ; vue 0/703 ; ajoutées 3
+12-05 17:54:02.736 13434 13457 I MT      : ordre : i1 démarre
+12-05 17:54:02.739 13434 13459 I MT      : ordre : i2 démarre
+12-05 17:54:02.762 13434 13458 I MT      : ordre : i3 démarre
+12-05 17:54:04.583 13434 13467 I MTTEST  : compteurs total/traitées/échecs/chargement 3/0/0/false à 4 s
+12-05 17:54:04.770 13434 13457 I MT      : ordre : i1 arrive à la lecture du texte (priorité 50000)
+12-05 17:54:04.771 13434 13457 I MT      : ordre : lecture (priorité 50000) passe ; en route : i1=attente de la lecture du texte/50000 i2=assemblage avec l'image du dessus/50001 i3=assemblage avec l'image du dessus/200002
+12-05 17:54:04.771 13434 13457 I MT      : ordre : i1 lit le texte (attente 1 ms)
+12-05 17:54:04.778 13434 13458 I MT      : ordre : i3 arrive à la lecture du texte (priorité 200002)
+12-05 17:54:05.194 13434 13459 I MT      : ordre : i2 arrive à la lecture du texte (priorité 50001)
+12-05 17:54:14.548 13434 13459 I MT      : ordre : lecture (priorité 50001) passe ; en route : i1=lecture du texte/50000 i2=attente de la lecture du texte/50001 i3=attente de la lecture du texte/200002
+12-05 17:54:14.548 13434 13459 I MT      : ordre : i2 lit le texte (attente 9354 ms)
+12-05 17:54:14.559 13434 13457 I MT      : écarté « SHHSHH » (bruit, hors zone)
+12-05 17:54:14.559 13434 13457 I MT      : écarté « w » (bruit, hors zone)
+12-05 17:54:14.560 13434 13457 I MT      : écarté « 24 » (bruit, hors zone)
+12-05 17:54:14.560 13434 13457 I MT      : écarté « PLOP » (onomatopée laissée telle quelle, hors zone)
+12-05 17:54:14.560 13434 13457 I MT      : écarté « PLOP » (onomatopée laissée telle quelle, hors zone)
+12-05 17:54:15.784 13434 13457 I MT      : ordre : i1 arrive à l'affichage (priorité 50000)
+12-05 17:54:15.784 13434 13457 I MT      : ordre : i1 s'affiche (attente 2 ms)
+12-05 17:54:20.594 13434 13467 I MTTEST  : compteurs total/traitées/échecs/chargement 3/1/0/false à 20 s
+12-05 17:54:20.613 13434 13434 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_strict.html total=3
+12-05 17:54:21.039 13434 13458 I MT      : ordre : lecture (priorité 200002) passe ; en route : i2=lecture du texte/50001 i3=attente de la lecture du texte/200002
+12-05 17:54:21.040 13434 13458 I MT      : ordre : i3 lit le texte (attente 16262 ms)
+12-05 17:54:21.044 13434 13459 I MT      : écarté « PLOR » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:54:21.044 13434 13459 I MT      : écarté « PLOP » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:54:21.044 13434 13459 I MT      : écarté « 3 » (bruit, hors zone)
+12-05 17:54:21.044 13434 13459 I MT      : écarté « LASH » (débris, filigrane ou répété, hors zone)
+12-05 17:54:21.353 13434 13459 I MT      : ordre : i2 arrive à l'affichage (priorité 50001)
+12-05 17:54:21.377 13434 13459 I MT      : ordre : i2 s'affiche (attente 24 ms)
+12-05 17:54:24.931 13434 13458 I MT      : écarté « ASH » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:54:24.931 13434 13458 I MT      : écarté « 18 » (bruit, hors zone)
+12-05 17:54:24.936 13434 13458 I MT      : écarté « 05/2014 » (bruit)
+12-05 17:54:25.210 13434 13434 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_strict.html total=3
+12-05 17:54:25.336 13434 13458 I MT      : ordre : i3 arrive à l'affichage (priorité 200002)
+12-05 17:54:25.336 13434 13458 I MT      : ordre : i3 s'affiche (attente 0 ms)
+12-05 17:54:26.198 13434 13434 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_strict.html total=3
+12-05 17:54:26.595 13434 13467 I MTTEST  : compteurs total/traitées/échecs/chargement 3/3/0/false à 26 s
+12-05 17:54:34.727 13434 13467 I MTTEST  : REPORT_READY report.json
+12-05 17:54:02.318 13434 13554 I tflite  : Initialized TensorFlow Lite runtime.
+12-05 17:54:02.336 13434 13555 I native  : I0000 00:00:1796493242.336255   13555 tflite_lstm_client_base.cc:371] Resizing interpreter pool to 4
+12-05 17:54:02.337 13434 13565 I native  : I0000 00:00:1796493242.337764   13565 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-05 17:54:02.338 13434 13565 I native  : I0000 00:00:1796493242.338331   13565 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-05 17:54:02.343 13434 13565 I native  : I0000 00:00:1796493242.343363   13565 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 4
+12-05 17:54:02.345 13434 13555 I native  : I0000 00:00:1796493242.345317   13555 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-05 17:54:02.345 13434 13555 I native  : I0000 00:00:1796493242.345528   13555 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-05 17:54:02.345 13434 13555 I native  : I0000 00:00:1796493242.345742   13555 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-05 17:54:02.345 13434 13555 I native  : I0000 00:00:1796493242.345891   13555 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-05 17:54:02.346 13434 13554 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-05 17:54:02.346 13434 13554 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:02.348 13434 13554 I native  : I0000 00:00:1796493242.348247   13554 tflite_detector_client_with_shape_cache.cc:105] Caching size: 10
+12-05 17:54:02.399 13434 13554 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:03.538 13434 13554 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:03.593 13434 13554 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:03.618 13434 13554 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:04.906 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:04.990 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:05.258 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:05.490 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:05.890 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:14.673 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:14.779 13434 13630 I tflite  : Initialized TensorFlow Lite runtime.
+12-05 17:54:14.779 13434 13630 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-05 17:54:14.874 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:15.222 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:15.438 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:15.668 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:54:15.970 13434 13555 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.

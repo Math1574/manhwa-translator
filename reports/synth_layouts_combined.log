@@ -1,0 +1,99 @@
+12-05 17:38:41.099  9308  9308 I MT      : page : début http://10.0.2.2:8000/synth_layouts.html (translateOn=true active=false total=0)
+12-05 17:38:41.815  9308  9342 I MTTEST  : compteurs total/traitées/échecs/chargement 0/0/0/true à 2 s
+12-05 17:38:41.954  9308  9308 I MT      : page : fin http://10.0.2.2:8000/synth_layouts.html (affichée : idem) (translateOn=true active=false total=0)
+12-05 17:38:41.964  9308  9308 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_layouts.html total=0
+12-05 17:38:42.377  9308  9308 I MT      : ordre : repérage i1(n=0,haut=75) i2(n=1,haut=590) i3(n=2,haut=1106) i4(n=3,haut=1775) i5(n=4,haut=2445) i6(n=5,haut=3115) ; vue 0/703 ; ajoutées 6
+12-05 17:38:42.404  9308  9335 I MT      : ordre : i1 démarre
+12-05 17:38:42.411  9308  9333 I MT      : ordre : i2 démarre
+12-05 17:38:42.411  9308  9332 I MT      : ordre : i3 démarre
+12-05 17:38:42.427  9308  9334 I MT      : ordre : i4 démarre
+12-05 17:38:42.544  9308  9308 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_layouts.html total=6
+12-05 17:38:43.816  9308  9342 I MTTEST  : compteurs total/traitées/échecs/chargement 6/0/0/false à 4 s
+12-05 17:38:43.828  9308  9335 I MT      : ordre : i1 arrive à la lecture du texte (priorité 50000)
+12-05 17:38:43.829  9308  9334 I MT      : ordre : i4 arrive à la lecture du texte (priorité 200003)
+12-05 17:38:43.829  9308  9334 I MT      : ordre : lecture (priorité 200003) attend i1 ; en route : i1=attente de la lecture du texte/50000 i2=assemblage avec l'image du dessus/50001 i3=assemblage avec l'image du dessus/200002 i4=attente de la lecture du texte/200003
+12-05 17:38:43.829  9308  9335 I MT      : ordre : lecture (priorité 50000) passe ; en route : i1=attente de la lecture du texte/50000 i2=assemblage avec l'image du dessus/50001 i3=assemblage avec l'image du dessus/200002 i4=attente de la lecture du texte/200003
+12-05 17:38:43.829  9308  9335 I MT      : ordre : i1 lit le texte (attente 1 ms)
+12-05 17:38:43.833  9308  9333 I MT      : ordre : i2 arrive à la lecture du texte (priorité 50001)
+12-05 17:38:43.833  9308  9332 I MT      : ordre : i3 arrive à la lecture du texte (priorité 200002)
+12-05 17:38:53.567  9308  9333 I MT      : ordre : lecture (priorité 50001) passe ; en route : i1=lecture du texte/50000 i2=attente de la lecture du texte/50001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200003
+12-05 17:38:53.567  9308  9333 I MT      : ordre : i2 lit le texte (attente 9734 ms)
+12-05 17:38:55.106  9308  9335 I MT      : ordre : i1 arrive à l'affichage (priorité 50000)
+12-05 17:38:55.106  9308  9335 I MT      : ordre : i1 s'affiche (attente 0 ms)
+12-05 17:39:01.956  9308  9335 I MT      : ordre : i5 démarre
+12-05 17:39:02.245  9308  9335 I MT      : ordre : i5 arrive à la lecture du texte (priorité 200004)
+12-05 17:39:02.456  9308  9308 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_layouts.html total=6
+12-05 17:39:03.826  9308  9342 I MTTEST  : compteurs total/traitées/échecs/chargement 6/1/0/false à 24 s
+12-05 17:39:05.237  9308  9332 I MT      : ordre : lecture (priorité 200002) passe ; en route : i2=lecture du texte/50001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200003 i5=attente de la lecture du texte/200004
+12-05 17:39:05.237  9308  9332 I MT      : ordre : i3 lit le texte (attente 21404 ms)
+12-05 17:39:05.262  9308  9333 I MT      : écarté « WHAT THEY DID » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:05.263  9308  9333 I MT      : écarté « THE GATE WILL OPEN AT SUNSET » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:05.263  9308  9333 I MT      : écarté « THE MASTER WILL NOT SEE ANYONE TODAY » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:05.263  9308  9333 I MT      : écarté « I NEVER THOUGHT I WOULD SEE YOU AGAIN » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:06.769  9308  9333 I MT      : ordre : i2 arrive à l'affichage (priorité 50001)
+12-05 17:39:06.774  9308  9333 I MT      : ordre : i2 s'affiche (attente 5 ms)
+12-05 17:39:10.372  9308  9333 I MT      : ordre : i6 démarre
+12-05 17:39:10.886  9308  9308 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_layouts.html total=6
+12-05 17:39:10.906  9308  9333 I MT      : ordre : i6 arrive à la lecture du texte (priorité 200005)
+12-05 17:39:11.827  9308  9342 I MTTEST  : compteurs total/traitées/échecs/chargement 6/2/0/false à 32 s
+12-05 17:39:14.968  9308  9334 I MT      : ordre : lecture (priorité 200003) passe ; en route : i3=lecture du texte/200002 i4=attente de la lecture du texte/200003 i5=attente de la lecture du texte/200004 i6=attente de la lecture du texte/200005
+12-05 17:39:14.968  9308  9334 I MT      : ordre : i4 lit le texte (attente 31140 ms)
+12-05 17:39:14.984  9308  9332 I MT      : écarté « DON'T 'NDERESTIMATE THE OLD MAN » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:14.984  9308  9332 I MT      : écarté « SOMEONE IS WATCHING US FROM THE ROOF » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:14.984  9308  9332 I MT      : écarté « WE MUST LEAVE BEFORE DAWN » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:15.887  9308  9332 I MT      : ordre : i3 arrive à l'affichage (priorité 200002)
+12-05 17:39:15.887  9308  9332 I MT      : ordre : i3 s'affiche (attente 0 ms)
+12-05 17:39:19.669  9308  9308 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_layouts.html total=6
+12-05 17:39:19.828  9308  9342 I MTTEST  : compteurs total/traitées/échecs/chargement 6/3/0/false à 40 s
+12-05 17:39:22.722  9308  9335 I MT      : ordre : lecture (priorité 200004) passe ; en route : i4=lecture du texte/200003 i5=attente de la lecture du texte/200004 i6=attente de la lecture du texte/200005
+12-05 17:39:22.722  9308  9335 I MT      : ordre : i5 lit le texte (attente 20477 ms)
+12-05 17:39:22.736  9308  9334 I MT      : écarté « I TOLD YOU TO STAY. AWAY FROM HERE » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:22.736  9308  9334 I MT      : écarté « THE MASTER WILL NOT SEE ANYONE TODAY » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-05 17:39:23.559  9308  9334 I MT      : ordre : i4 arrive à l'affichage (priorité 200003)
+12-05 17:39:23.569  9308  9334 I MT      : ordre : i4 s'affiche (attente 9 ms)
+12-05 17:39:27.792  9308  9308 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_layouts.html total=6
+12-05 17:39:27.829  9308  9342 I MTTEST  : compteurs total/traitées/échecs/chargement 6/4/0/false à 48 s
+12-05 17:39:29.537  9308  9333 I MT      : ordre : lecture (priorité 200005) passe ; en route : i5=lecture du texte/200004 i6=attente de la lecture du texte/200005
+12-05 17:39:29.538  9308  9333 I MT      : ordre : i6 lit le texte (attente 18631 ms)
+12-05 17:39:29.551  9308  9335 I MT      : écarté « THEY WILL PAY FOR WHAT THEY DID » (débris, filigrane ou répété)
+12-05 17:39:30.020  9308  9335 I MT      : ordre : i5 arrive à l'affichage (priorité 200004)
+12-05 17:39:30.020  9308  9335 I MT      : ordre : i5 s'affiche (attente 1 ms)
+12-05 17:39:36.471  9308  9333 I MT      : écarté « THEY WILL PAY FOR WHAT THEY DID » (débris, filigrane ou répété)
+12-05 17:39:36.472  9308  9333 I MT      : écarté « HOW DID YOU FIND THIS PLACE » (débris, filigrane ou répété)
+12-05 17:39:36.805  9308  9333 I MT      : ordre : i6 arrive à l'affichage (priorité 200005)
+12-05 17:39:37.152  9308  9333 I MT      : ordre : i6 s'affiche (attente 346 ms)
+12-05 17:39:37.666  9308  9308 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_layouts.html total=6
+12-05 17:39:37.830  9308  9342 I MTTEST  : compteurs total/traitées/échecs/chargement 6/5/0/false à 58 s
+12-05 17:39:39.303  9308  9308 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/synth_layouts.html total=6
+12-05 17:39:39.831  9308  9342 I MTTEST  : compteurs total/traitées/échecs/chargement 6/6/0/false à 60 s
+12-05 17:39:47.937  9308  9342 I MTTEST  : REPORT_READY report.json
+12-05 17:38:41.717  9308  9427 I native  : I0000 00:00:1796492321.717167    9427 tflite_lstm_client_base.cc:371] Resizing interpreter pool to 4
+12-05 17:38:41.722  9308  9427 I tflite  : Initialized TensorFlow Lite runtime.
+12-05 17:38:41.739  9308  9435 I native  : I0000 00:00:1796492321.739004    9435 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-05 17:38:41.741  9308  9435 I native  : I0000 00:00:1796492321.741724    9435 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-05 17:38:41.749  9308  9435 I native  : I0000 00:00:1796492321.749677    9435 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 4
+12-05 17:38:41.766  9308  9427 I native  : I0000 00:00:1796492321.766606    9427 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-05 17:38:41.768  9308  9427 I native  : I0000 00:00:1796492321.768772    9427 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-05 17:38:41.769  9308  9427 I native  : I0000 00:00:1796492321.769054    9427 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-05 17:38:41.769  9308  9427 I native  : I0000 00:00:1796492321.769513    9427 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-05 17:38:41.778  9308  9428 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-05 17:38:41.778  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:41.779  9308  9428 I native  : I0000 00:00:1796492321.779379    9428 tflite_detector_client_with_shape_cache.cc:105] Caching size: 10
+12-05 17:38:41.818  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:42.822  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:43.118  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:43.130  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:43.878  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:44.038  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:44.074  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:44.623  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:53.616  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:53.652  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:53.818  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:54.023  9308  9503 I tflite  : Initialized TensorFlow Lite runtime.
+12-05 17:38:54.023  9308  9503 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-05 17:38:54.040  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:38:54.266  9308  9428 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:39:05.294  9308  9427 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:39:05.691  9308  9427 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-05 17:39:06.145  9308  9427 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
