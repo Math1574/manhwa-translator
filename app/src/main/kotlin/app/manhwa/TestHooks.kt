@@ -338,6 +338,7 @@ object TestHooks {
                 .put("counters", JSONObject().put("total", c.total).put("done", c.done).put("failed", c.failed).put("noText", c.noText).put("lastError", c.lastError ?: ""))
                 .apply { endOfChapter?.let { put("endOfChapter", it) } }
                 .put("blocked", graph.adFilters.log.total()).put("finalUrl", c.currentUrl).put("backend", graph.gemma.backendLabel).put("ocrNote", OcrDebug.note)
+                .put("gpuPrio", GpuPriority.install(ctx, allowed = true))   // calque de priorité du GPU : chargé et refusé proprement sur l'émulateur (pas de pilote OpenCL)
                 .put("notes", notes)
                 .put("images", JSONArray(c.testLog.toList()))
             val tmp = File(ctx.filesDir, "$reportName.tmp")

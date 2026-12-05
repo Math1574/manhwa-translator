@@ -216,6 +216,11 @@ for path in sorted(glob.glob(f"{OUT}/reports/*.json")):
         if m: P(f"- mémoire de l'application (PSS) : {int(m.group(1)) // 1024} Mo")
     except Exception: pass
     if r.get("ocrNote"): P(f"- lecture Paddle : {r['ocrNote']}")
+    gp = r.get("gpuPrio")
+    if gp is not None:
+        # émulateur : pas de pilote OpenCL, le calque doit se charger puis renoncer proprement (« indisponible : chargement… ») ; « absente » = bibliothèques non embarquées
+        P(f"- priorité du modèle sur le GPU : {gp}")
+        if gp == "absente" or "Exception" in gp or "Error" in gp: problems.append(f"{name}: calque de priorité du GPU absent ou en erreur ({gp})")
     P(f"- OCR : {tot_ocr} lignes ({kept} utilisées, {rej} écartées) · bulles affichées {nblocks} · hors image {outside} · chevauchements {overlap} · texte < 10px {tiny}")
     if outside or overlap: problems.append(f"{name}: mise en page (hors image {outside}, chevauchements {overlap})")
     if excess: problems.append(f"{name}: effacement disproportionné sur {excess} bloc(s)")
