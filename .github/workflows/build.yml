@@ -128,6 +128,10 @@ jobs:
           KEYFP=$(keytool -list -storetype PKCS12 -keystore "$RUNNER_TEMP/release.p12" -storepass "$PASS" 2>/dev/null | grep -m1 "Certificate fingerprint (SHA-256)" | sed 's/.*: //' | tr -d ':' | tr 'a-f' 'A-F') || true
           [ -n "$KEYFP" ] || { echo "::error::empreinte de la clé illisible"; exit 1; }
           echo "KEY_SHA256=$KEYFP" >> "$GITHUB_ENV"
+      - name: Bibliothèques natives (priorité du GPU pour le modèle de traduction) — essai sur l'ordinateur puis compilation avec le NDK
+        run: |
+          set -o pipefail
+          bash ci/build_native.sh arm64-v8a,x86_64 2>&1 | tee /tmp/native.log
       - name: Compiler l'APK de test pour l'émulateur (x86_64, avec le lecteur de japonais intégré)
         run: |
           set -o pipefail
@@ -163,7 +167,7 @@ jobs:
       - name: Publier le journal (branche ci-logs)
         if: always()
         run: |
-          cp /tmp/apk.log /tmp/apk-full.log || true
+          cat /tmp/native.log /tmp/apk.log > /tmp/apk-full.log 2>/dev/null || cp /tmp/apk.log /tmp/apk-full.log || true
           grep -E "^e: |^w: .*\.kt|error:|FAILED|What went wrong|Execution failed|Could not|BUILD " /tmp/apk-full.log | head -150 > /tmp/apk-errors.log || true
           ls -la app/build/outputs/apk/debug/ >> /tmp/apk-errors.log 2>&1 || true
           git config user.name "ci"; git config user.email "ci@example.invalid"

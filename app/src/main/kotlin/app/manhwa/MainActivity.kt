@@ -64,6 +64,17 @@ class MainActivity : ComponentActivity() {
         (application as App).graph.controller.openFromShortcut(url, pct)
     }
 
+    /** Mesure de fluidité de l'écran pendant le travail (journal) : suit la fenêtre tant qu'elle est au premier plan. */
+    override fun onResume() {
+        super.onResume()
+        try { (application as App).graph.smoothness.attach(window) } catch (_: Throwable) {}
+    }
+
+    override fun onPause() {
+        try { (application as App).graph.smoothness.detach(window) } catch (_: Throwable) {}
+        super.onPause()
+    }
+
     /** L'avancement de lecture n'est écrit qu'à intervalles espacés : on le range quand l'application quitte l'écran. */
     override fun onStop() {
         super.onStop()

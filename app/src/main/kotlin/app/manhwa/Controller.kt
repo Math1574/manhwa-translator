@@ -434,6 +434,13 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     // suivi des traitements en cours (détection d'un blocage), position de lecture actuelle, exclusion mutuelle de la lecture du texte
     private val runStart = ConcurrentHashMap<String, Long>()
     private val runStage = ConcurrentHashMap<String, String>()
+
+    /** Mesure de fluidité : nombre de pages en lecture du texte, en traduction (attente du modèle comprise), en dessin. */
+    fun stageCounts(): IntArray {
+        val r = IntArray(3)
+        for (st in runStage.values) when (st) { "lecture du texte" -> r[0]++; "traduction" -> r[1]++; "affichage" -> r[2]++ }
+        return r
+    }
     private val stallReported = ConcurrentHashMap<String, Long>()
     private val batchInfo = ConcurrentHashMap<String, Pair<Int, Long>>()
     /** Détail des appels au modèle du groupe de chaque page (mesure pour le journal). */
@@ -2054,7 +2061,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 .put("engine", engineId).put("img", c.id).put("w", out.result.imageWidth).put("h", out.result.imageHeight).put("ms", ms)
                 .put("fetch", fetchInfo[c.id]?.first ?: "").put("fetchMs", fetchInfo[c.id]?.second ?: 0L).put("fetchWhy", fetchInfo[c.id]?.third ?: "")
                 .put("ocrMs", stageInfo[c.id]?.get(0) ?: 0L).put("trMs", stageInfo[c.id]?.get(1) ?: 0L).put("ocrT", pageTiming[c.id] ?: "").put("batch", batchInfo[c.id]?.first ?: 0).put("trEngineMs", batchInfo[c.id]?.second ?: 0L).put("engineDetail", batchDetail[c.id] ?: "").put("sys", diag())
-                .put("backend", graph.gemma.backendLabel).put("gpuSetting", graph.settingsStore.settings.useGpu)
+                .put("backend", graph.gemma.backendLabel).put("gpuSetting", graph.settingsStore.settings.useGpu).put("gpuPrio", GpuPriority.summary())
                 .put("dbg", (pageNotes[c.id]?.toString() ?: "").takeLast(1500)).put("blocks", blocks),
         )
     }
@@ -2491,6 +2498,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         chunks.forEachIndexed { i, ch ->
             if (i > 0) ch.put("append", true)
             val script = "window.__mt&&window.__mt.apply('$id', $ch)"
+            WorkCounters.overlays.incrementAndGet()
             main.post { webView?.evaluateJavascript(script, null) }
         }
     }
