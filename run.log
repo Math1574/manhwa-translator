@@ -1,0 +1,106 @@
+===== partie trad =====
+Performing Streamed Install
+Success
+Physical size: 1080x2400
+[e2e 16:40:39] === prep (index.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 8453 Mo ; émulateur 6573 Mo
+[e2e 16:44:03] terminé : prep (203 s)
+[e2e 16:44:03] === pc_en_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 7375 Mo ; émulateur 7638 Mo
+[e2e 16:45:09] terminé : pc_en_mlkit (65 s)
+[e2e 16:45:09] === synth_en_caps_mlkit (synth_en_caps.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6511 Mo ; émulateur 8522 Mo
+[e2e 16:46:12] terminé : synth_en_caps_mlkit (62 s)
+[e2e 16:46:12] === synth_en_mixed_mlkit (synth_en_mixed.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6400 Mo ; émulateur 8559 Mo
+[e2e 16:47:09] terminé : synth_en_mixed_mlkit (56 s)
+[e2e 16:47:09] === chapter_end_mlkit (comics/test-series-1a2b3c/chapter/4.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6398 Mo ; émulateur 8605 Mo
+[e2e 16:49:25] terminé : chapter_end_mlkit (135 s)
+[e2e 16:49:25] === synth_en_variety_combined (synth_en_variety.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6316 Mo ; émulateur 8671 Mo
+[e2e 16:50:27] terminé : synth_en_variety_combined (62 s)
+[e2e 16:50:27] === adblock_mlkit (adtest.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6294 Mo ; émulateur 8691 Mo
+[e2e 16:51:30] terminé : adblock_mlkit (62 s)
+[e2e 16:51:30] === synth_layouts_combined (synth_layouts.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6240 Mo ; émulateur 8713 Mo
+[e2e 16:53:09] terminé : synth_layouts_combined (98 s)
+[e2e 16:53:09] === synth_atypical_combined (synth_atypical.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6220 Mo ; émulateur 8775 Mo
+[e2e 16:54:36] terminé : synth_atypical_combined (87 s)
+[e2e 16:54:36] === synth_en_fancy_mlkitonly (synth_en_fancy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6136 Mo ; émulateur 8850 Mo
+[e2e 16:55:26] terminé : synth_en_fancy_mlkitonly (49 s)
+[e2e 16:55:26] === synth_en_fancy_combined (synth_en_fancy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6092 Mo ; émulateur 8890 Mo
+[e2e 16:56:35] terminé : synth_en_fancy_combined (68 s)
+[e2e 16:56:35] === pc_en_ref_mlkit (pc_en_ref.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6087 Mo ; émulateur 8891 Mo
+[e2e 16:57:48] terminé : pc_en_ref_mlkit (72 s)
+[e2e 16:57:48] === seam_mlkit (seam_cut.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6089 Mo ; émulateur 8891 Mo
+[e2e 16:59:10] terminé : seam_mlkit (81 s)
+[e2e 16:59:10] === seam_off_mlkit (seam_cut.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6087 Mo ; émulateur 8936 Mo
+[e2e 17:00:24] terminé : seam_off_mlkit (74 s)
+[e2e 17:00:24] === pc_en_batch_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5993 Mo ; émulateur 8976 Mo
+[e2e 17:01:36] terminé : pc_en_batch_mlkit (72 s)
+[e2e 17:01:36] === pc_en_long_mlkit (pc_en_long.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5977 Mo ; émulateur 9006 Mo
+[e2e 17:05:26] terminé : pc_en_long_mlkit (229 s)
+[e2e 17:05:26] === pc_en_toggle_mlkit (pc_en_toggle.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5899 Mo ; émulateur 9082 Mo
+[e2e 17:07:45] terminé : pc_en_toggle_mlkit (139 s)
+[e2e 17:07:45] === pc_en_once_mlkit (pc_en_once.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5861 Mo ; émulateur 9112 Mo
+[e2e 17:08:51] terminé : pc_en_once_mlkit (66 s)
+[e2e 17:08:51] === pc_en_strict_mlkit (pc_en_strict.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5894 Mo ; émulateur 9112 Mo
+[e2e 17:10:04] terminé : pc_en_strict_mlkit (72 s)
+[e2e 17:10:04] === pc_en_lazy_mlkit (pc_en_lazy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5731 Mo ; émulateur 9240 Mo
+[e2e 17:11:16] terminé : pc_en_lazy_mlkit (71 s)
+[e2e 17:11:16] === synth_ko_mlkit (synth_ko.html, MLKIT, KO→FR)
+  [machine] mémoire disponible 5764 Mo ; émulateur 9239 Mo
+[e2e 17:12:13] terminé : synth_ko_mlkit (56 s)
+[e2e 17:12:14] === synth_ja_vert_mlkit (synth_ja_vertical.html, MLKIT, JA→FR)
+  [machine] mémoire disponible 5714 Mo ; émulateur 9240 Mo
+[e2e 17:13:16] terminé : synth_ja_vert_mlkit (62 s)
+[e2e 17:13:16] === synth_zh_mlkit (synth_zh.html, MLKIT, ZH_HANS→FR)
+  [machine] mémoire disponible 5726 Mo ; émulateur 9250 Mo
+[e2e 17:14:13] terminé : synth_zh_mlkit (56 s)
+[e2e 17:14:13] === pc_ja_mlkit (pc_ja.html, MLKIT, JA→FR)
+  [machine] mémoire disponible 5716 Mo ; émulateur 9261 Mo
+[e2e 17:15:44] terminé : pc_ja_mlkit (91 s)
+[e2e 17:15:44] === bloqueur de publicités
+  [machine] mémoire disponible 5675 Mo ; émulateur 9281 Mo
+[e2e 17:16:19] bloqueur terminé (6132 octets de rapport)
+[e2e 17:16:19] === effacement par IA
+  [machine] mémoire disponible 5689 Mo ; émulateur 9311 Mo
+total 201488
+drwx------ 2 u0_a192 u0_a192      4096 2026-12-05 17:16 .
+drwx------ 4 u0_a192 u0_a192      4096 2026-12-05 16:40 ..
+-rw-rw-rw- 1 u0_a192 u0_a192 206291843 2026-12-05 17:16 lama-manga-dynamic.onnx
+-rw-rw-rw- 1 u0_a192 u0_a192        64 2026-12-05 17:16 lama-manga-dynamic.onnx.ok
+[e2e 17:16:21] === pc_en_aierase_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5618 Mo ; émulateur 9392 Mo
+[e2e 17:17:41] terminé : pc_en_aierase_mlkit (80 s)
+[e2e 17:17:41] === synth_layouts_aierase_combined (synth_layouts.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5166 Mo ; émulateur 9834 Mo
+[e2e 17:19:20] terminé : synth_layouts_aierase_combined (99 s)
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":"1 texte(s), 6324 ms"
+  [effacement par IA] "aiErase":"1 texte(s), 6324 ms"
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":"2 texte(s), 6323 ms"
+  [effacement par IA] "aiErase":"3 texte(s), 6731 ms"
+[e2e 17:19:20] effacement par IA : 4 page(s) avec des textes reconstruits par le modèle, 0 avec un échec
+[e2e 17:19:20] === pc_en_batch_anim_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5107 Mo ; émulateur 9850 Mo
+[e2e 17:20:34] terminé : pc_en_batch_anim_mlkit (74 s)
+[e2e 17:20:34] toutes les scènes sont terminées
