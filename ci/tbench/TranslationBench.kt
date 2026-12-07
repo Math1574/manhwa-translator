@@ -12,7 +12,8 @@ import java.time.Duration
  * ([LlmTranslator]) et le même modèle, servi par ci/tbench/server.py. Une page à la fois, comme sur le téléphone ; la mémoire du chapitre (et de l'œuvre) suit les pages.
  *
  * Usage : TranslationBench <entrée.tsv> <sortie.tsv> <adresse du serveur> <dossier du lexique> [clé=valeur…]
- * Entrée (une ligne par bulle) : chapitre \t œuvre \t page \t texte lu (réparé) \t texte brut ; synopsis optionnels dans <entrée>.premises (œuvre \t synopsis) ;
+ * Entrée (une ligne par bulle) : chapitre \t œuvre \t page \t texte lu (réparé) \t texte brut [\t traduction du journal \t nature] ; synopsis optionnels dans <entrée>.premises (œuvre \t synopsis) ;
+ * la nature (IN_BUBBLE, FREE) est transmise au modèle comme dans l'application quand toutes les bulles de la page la portent ;
  * chapitres déjà lus optionnels dans <entrée sans .tsv>.warm.tsv (mêmes colonnes + traduction du journal) : ils nourrissent la mémoire de l'œuvre sans appeler le modèle,
  * comme si le lecteur les avait lus avant.
  * Sortie : chapitre \t page \t n° \t texte lu \t traduction \t durée de la page (ms) \t détail des appels \t problèmes du premier jet ; <sortie>.memory : la mémoire de chaque œuvre à la fin.
@@ -44,8 +45,8 @@ fun main(args: Array<String>) {
     val tr = LlmTranslator(backend) { lex }
     opts["variant"]?.toIntOrNull()?.let { tr.promptVariant = it }
 
-    class Row(val chapter: String, val series: String, val page: String, val clean: String, val src: String, val tr: String = "")
-    fun read(f: File) = f.readLines().filter { it.isNotBlank() }.map { l -> val p = l.split('\t'); Row(p[0], p[1], p[2], p[3], p.getOrElse(4) { p[3] }, p.getOrElse(5) { "" }) }
+    class Row(val chapter: String, val series: String, val page: String, val clean: String, val src: String, val tr: String = "", val kind: String = "")
+    fun read(f: File) = f.readLines().filter { it.isNotBlank() }.map { l -> val p = l.split('\t'); Row(p[0], p[1], p[2], p[3], p.getOrElse(4) { p[3] }, p.getOrElse(5) { "" }, p.getOrElse(6) { "" }) }
     fun pagesOf(rows: List<Row>): LinkedHashMap<Pair<String, String>, MutableList<Row>> {
         val pages = LinkedHashMap<Pair<String, String>, MutableList<Row>>()
         for (r in rows) pages.getOrPut(r.chapter to r.page) { ArrayList() }.add(r)
@@ -93,7 +94,8 @@ fun main(args: Array<String>) {
         val texts = cleans.map { TextNormalizer.fixCase(it) }
         tr.beginCallLog()
         val t0 = System.currentTimeMillis()
-        val res = try { tr.translate(texts, "en", "fr", emptyList()) } catch (e: Throwable) { println("échec de la page ${key.second} : $e"); null }
+        val kinds = blocks.map { it.kind }.takeIf { k -> k.all { it.isNotEmpty() } }
+        val res = try { tr.translate(texts, "en", "fr", emptyList(), kinds = kinds) } catch (e: Throwable) { println("échec de la page ${key.second} : $e"); null }
         val ms = System.currentTimeMillis() - t0
         val calls = (tr.lastCallDetail() ?: "").replace('\t', ' ').replace('\n', ' ')
         val report = if (res != null) tr.lastReport else emptyList()
