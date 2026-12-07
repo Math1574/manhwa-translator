@@ -191,6 +191,18 @@ fun trad7Tests() {
         T.ok(IdiomHints.find(listOf("YOU'VE TRULY BECOME A PROPER PHYSICIAN.")).isNotEmpty() && IdiomHints.find(listOf("YOU REALLY BECAME A PROPER PHYSICIAN.")).isNotEmpty(), "become / became")
     }
 
+    T.test("motifs portables : aucun drapeau propre à la JVM (« (?U) » faisait échouer toute traduction sur Android), \\w et \\b réécrits en classes Unicode") {
+        val src = File("src/main/kotlin/app/manhwa/core").takeIf { it.isDirectory } ?: File("core/src/main/kotlin/app/manhwa/core")
+        val bad = src.listFiles()!!.filter { it.name.endsWith(".kt") }.filter { f -> f.readText().let { it.contains("(?U") || it.contains("UNICODE_CHARACTER_CLASS") || Regex("\\(\\?[a-zA-Z]*U").containsMatchIn(it) } }
+        T.ok(bad.isEmpty(), "drapeau (?U) dans : ${bad.map { it.name }}")
+        T.eq("[\\p{L}\\p{N}_]*", IdiomHints.portable("\\w*"))
+        T.eq("[^\\p{L}\\p{N}_]", IdiomHints.portable("\\W"))
+        T.eq("[x\\p{L}\\p{N}_]", IdiomHints.portable("[x\\w]"), "\\w dans une classe")
+        T.ok(Regex(IdiomHints.portable("\\bgard\\w* en sécurité\\b")).containsMatchIn("gardé en sécurité"), "participe accentué")
+        T.ok(!Regex(IdiomHints.portable("\\bsaint\\b")).containsMatchIn("saintement"), "limite de mot")
+        T.ok(Regex(IdiomHints.portable("^\\W*je suis\\W*$")).matches("... je suis !"), "\\W en tête et en fin")
+    }
+
     T.test("diagnostic des retraductions : adresse sans l'identifiant de l'œuvre, clé et date gardées d'un démarrage à l'autre") {
         T.eq("https://asurascans.com/comics/the-tang-clan-chronicles/chapter/1#i2", TranslationSeen.pageKey("https://asurascans.com/comics/the-tang-clan-chronicles-ce13e3a9/chapter/1?x=1", "i2"))
         T.eq(TranslationSeen.pageKey("https://a.com/comics/x-7de80a82/chapter/1", "i3"), TranslationSeen.pageKey("https://a.com/comics/x-ce13e3a9/chapter/1/", "i3"), "identifiant changé : même image")

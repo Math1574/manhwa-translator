@@ -113,12 +113,38 @@ object IdiomHints {
         return Regex(sb.toString())
     }
 
+    private const val WORD = "\\p{L}\\p{N}_"
+
+    /**
+     * Motif écrit avec \w, \W et \b rendu identique sur la JVM (où ces classes sont ASCII : « é » n'y est pas une lettre) et sur Android (ICU, où elles sont Unicode) :
+     * classes de lettres Unicode explicites. Le drapeau en ligne « U » ferait la même chose sur la JVM mais n'est pas compris d'Android (erreur de syntaxe à la compilation du motif).
+     */
+    internal fun portable(p: String): String {
+        val sb = StringBuilder(); var inClass = false; var i = 0
+        while (i < p.length) {
+            val c = p[i]
+            if (c == '\\' && i + 1 < p.length) {
+                val n = p[i + 1]
+                when {
+                    n == 'w' -> sb.append(if (inClass) WORD else "[$WORD]")
+                    n == 'W' && !inClass -> sb.append("[^$WORD]")
+                    n == 'b' && !inClass -> sb.append("(?:(?<=[$WORD])(?![$WORD])|(?<![$WORD])(?=[$WORD]))")
+                    else -> sb.append(c).append(n)
+                }
+                i += 2; continue
+            }
+            if (c == '[' && !inClass) inClass = true else if (c == ']' && inClass) inClass = false
+            sb.append(c); i++
+        }
+        return sb.toString()
+    }
+
     private val entries: List<Entry> by lazy {
         TABLE.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.mapNotNull { line ->
             val p = line.split(" | ").map { it.trim() }
             if (p.size < 2) return@mapNotNull null
-            // (?U) : \w et \b comptent les lettres accentuées (« expir\w* » doit couvrir « expiré », « gard\w* » « gardé »)
-            Entry(p[0], p[1], p.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let { Regex("(?U)$it") }, compile(p[0]), p[0].split(" ").size)
+            // \w, \W et \b réécrits avec des classes Unicode : « expir\w* » doit couvrir « expiré » partout (le drapeau en ligne « U » n'existe pas sur Android, où toute la traduction échouait)
+            Entry(p[0], p[1], p.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let { Regex(portable(it)) }, compile(p[0]), p[0].split(" ").size)
         }
     }
 
