@@ -35,10 +35,51 @@ object TranslationChecks {
     /** Onomatopée ou cri : interjection connue, ou trois lettres différentes au plus (« AAAACK », « KEKEKE », « PFFT », « KUAA »). */
     private fun soundLike(w: String): Boolean = JunkFilter.isInterjectionToken(w) || w.filter { it.isLetter() }.toSet().size <= 3
 
+    /**
+     * Mots qui s'écrivent de la même façon en anglais et en français : une réplique faite de ces mots (« Tremble Tremble.. » → « Tremble, tremble... ») est bien traduite
+     * telle quelle (fausse alerte « identique à l'original » du journal du 05/12, la ligne était refaite pour rien).
+     */
+    private val sameInFrench = setOf(
+        "tremble", "silence", "attention", "impossible", "possible", "terrible", "horrible", "excellent", "pardon", "bravo", "stop", "police", "danger", "message", "image", "page",
+        "date", "table", "place", "force", "rage", "dragon", "simple", "double", "triple", "suspect", "orange", "minute", "moment", "secret", "question", "action", "mission",
+        "vision", "illusion", "passion", "nation", "solution", "condition", "position", "situation", "violence", "patience", "science", "absence", "chance", "distance",
+        "existence", "culture", "nature", "structure", "menu", "chef", "unique", "normal", "final", "total", "signal", "animal", "capital", "central", "original", "idiot",
+        "important", "ignorant", "intelligent", "client", "patient", "accident", "incident", "instant", "parent", "talent", "argument", "document", "instrument", "monument",
+        "sentiment", "restaurant", "champion", "million", "zone", "train", "taxi", "radio", "piano", "photo", "vote", "stress", "bonus", "virus", "radar", "laser", "robot",
+        "plan", "fiction", "direction", "perfection", "protection", "attraction", "destruction", "construction", "invasion", "explosion", "collision", "transformation",
+    )
+    /** Lettres répétées d'un cri (« MAAAAA » → « MA ») : pour reconnaître un nom crié (« CHUN MAAAAA?? » = Chunma). */
+    private fun collapseRuns(w: String): String = w.replace(Regex("(\\p{L})\\1+"), "$1")
+
+    /** Mots de l'original qui ne font que nommer ou interpeller (titres, liens de parenté, rangs) : une réplique faite de noms et de ces mots n'est pas une phrase. */
+    private val callWords = setOf(
+        "sahyung", "sajae", "sasuk", "sajil", "sabu", "samae", "sago", "saje", "sahyeong", "sumo", "master", "sir", "lord", "lady", "young", "elder", "brother", "sister", "senior",
+        "junior", "father", "mother", "mom", "dad", "uncle", "aunt", "grandpa", "grandma", "grandfather", "grandmother", "miss", "mister", "madam", "boss", "captain", "chief",
+        "teacher", "sensei", "senpai", "kouhai", "hyung", "noona", "oppa", "unnie", "sunbae", "ajussi", "ajumma", "the", "my", "our", "dear", "great", "honorable", "respected",
+        "majesty", "highness", "prince", "princess", "king", "queen", "duke", "general", "leader", "head", "patriarch", "matriarch", "son", "daughter",
+    )
+    /** Négation anglaise sûre : « not », « never », « nothing », « nobody », « cannot », « n't » (et « n+t », « shouldn+have » lus de travers) ; « no » seul en début de phrase. */
+    private val negationEn = Regex("(?i)\\b(?:not|never|nothing|nobody|cannot)\\b|n['’+]t\\b|\\b(?:should|could|would|does|did|is|are|was|were|has|have|had|must|need|might)n\\+|(?:^|[.!?…]\\s+)no\\b(?=[\\s,!.?…]|$)")
+    /** Tournures négatives en anglais que le français dit sans négation (« no matter what » = quoi qu'il arrive, « I don't care » = je m'en fiche, « can't wait » = j'ai hâte). */
+    private val negationIdiom = Regex("(?i)\\bno matter\\b|\\bnever ?mind\\b|\\bno use\\b|\\bno (?:other )?choice but\\b|\\bnothing (?:but|more than|less than|other than)\\b|\\bnot long\\b|" +
+        "\\bnone other\\b|\\bcan['’]?t wait\\b|\\b(?:don['’]?t|doesn['’]?t|didn['’]?t) (?:care|mind|matter)\\b|\\bif (?:not|you don['’]?t|i don['’]?t|we don['’]?t)\\b|\\bwhy (?:don['’]?t|not)\\b|" +
+        "\\bout of nowhere\\b|\\bnot that\\b|\\bno way\\b|\\bno wonder\\b|\\bnot only\\b|\\bnot just\\b|\\bcan['’]?t help but\\b|\\bcan['’]?t imagine\\b|\\bcouldn['’]?t be (?:better|happier)\\b|" +
+        "\\ba nobody\\b|\\bdidn['’]?t mean to\\b|\\bhasn['’]?t been\\b|\\bnot bad\\b|\\bno problem\\b|\\bnot at all\\b|\\bno doubt\\b|\\bno sooner\\b|\\bnot even\\b|\\bdon['’]?t be (?:so |too )?\\w+")
+    /** Négation française, ou tournure qui en tient lieu (« sans », « impossible », « peu importe », « sinon »). */
+    private val negationFr = Regex("(?iu)(?<![\\p{L}])(?:ne|pas|jamais|plus|rien|personne|aucun|aucune|non|ni|guère|sans|nul|nulle|impossible|interdit|inutile|peu importe|quoi qu|sinon)(?![\\p{L}])|(?<![\\p{L}])n['’]")
+
+    /** Mots de [callWords] qui accompagnent un titre sans en être un. */
+    private val fillerCallWords = setOf("the", "my", "our", "dear", "great", "honorable", "respected", "young")
+    private val frenchSubject = Regex("(?iu)(?<![\\p{L}'’-])(?:je|j['’]|tu|il|elle|nous|vous|ils|elles|on)(?![\\p{L}])")
+
     /** Mot anglais courant qui n'existe pas en français (voir [englishOnly]). */
     internal fun isEnglishOnly(word: String): Boolean = word.lowercase().replace('’', '\'') in englishOnly
 
-    fun problems(src: String, tr: String, target: String, names: Collection<String> = emptyList(), style: StyleMemory? = null): List<Problem> {
+    /**
+     * Problèmes de la traduction [tr] de la ligne [src]. [lex] : le dictionnaire anglais, quand il est chargé ; il sert à reconnaître une réplique faite d'un nom ou d'un titre
+     * seulement (mots inconnus du dictionnaire = noms), dont la traduction ne doit pas ajouter de phrase.
+     */
+    fun problems(src: String, tr: String, target: String, names: Collection<String> = emptyList(), style: StyleMemory? = null, lex: EnglishLexicon? = null): List<Problem> {
         val out = ArrayList<Problem>()
         val t = tr.trim()
         if (t.isEmpty()) return listOf(Problem("vide", "traduction vide"))
@@ -52,9 +93,50 @@ object TranslationChecks {
             // « Y-YOU… » recopié tel quel : un bégaiement est un seul « mot » (trait d'union) ; son second morceau est ce qui dit s'il est resté anglais
             val englishStutter = toks.any { stutterEnglish(it, nameSet) }
             if (englishStutter && eng.isEmpty()) out.add(Problem("non-traduit", "bégaiement resté en anglais : " + toks.first { stutterEnglish(it, nameSet) }))
-            // recopié tel quel : un problème seulement s'il reste un vrai mot anglais (« KUAA AAK ! », « KEKEKE », « PFFT ! HAHAHA », « JIN MOOWON » se gardent)
-            if (sLetters >= 3 && normalize(src) == normalize(t) && ((toks.size >= 2 && toks.any { w -> val l = w.lowercase(); l in englishOnly || (w.length > 3 && l !in nameSet && !soundLike(l)) }) || englishStutter))
+            // recopié tel quel : un problème seulement s'il reste un vrai mot anglais (« KUAA AAK ! », « KEKEKE », « PFFT ! HAHAHA », « JIN MOOWON » se gardent) ; ni un nom crié
+            // (« CHUN MAAAAA?? » = Chunma) ni des mots qui s'écrivent pareil en français (« Tremble Tremble.. »)
+            val shouted = toks.joinToString("") { collapseRuns(it.lowercase()) }
+            if (sLetters >= 3 && normalize(src) == normalize(t) && shouted !in nameSet && !toks.all { w -> w.lowercase() in sameInFrench || soundLike(w.lowercase()) } &&
+                ((toks.size >= 2 && toks.any { w -> val l = w.lowercase(); l in englishOnly || (w.length > 3 && l !in nameSet && collapseRuns(l) !in nameSet && l !in sameInFrench && !soundLike(l)) }) || englishStutter))
                 out.add(Problem("non-traduit", "identique à l'original"))
+            // réplique faite d'un titre et d'un nom seulement (« ...SAHYUNG JANG MUN... » → « SAHYUNG, JE T'AI TUÉ... », journal du 05/12) : la traduction n'ajoute pas de phrase.
+            // Il faut un titre ou une interpellation (« SAHYUNG », « MASTER ») : un mot inconnu seul est bien plus souvent une faute de lecture (« JREMBLE » → « JE TREMBLE »).
+            // Derrière un titre, un mot rare et court compte pour un nom (« MU », « MUN » sont dans le dictionnaire du Scrabble).
+            if (lex != null) {
+                val srcWords = Regex("[A-Za-z'’]+").findAll(src).map { it.value.trim('\'', '’') }.filter { it.isNotEmpty() }.toList()
+                var afterCall = false
+                var hasCall = false
+                val nameWords = ArrayList<String>()
+                val sureNames = ArrayList<String>()   // noms sûrs : connus comme noms, ou absents du dictionnaire (« JANG » ; « MU » est un mot du Scrabble, « CHOSE » un verbe)
+                val nameOnly = srcWords.isNotEmpty() && srcWords.size <= 6 && srcWords.all { w ->
+                    val l = w.lowercase()
+                    val call = l in callWords
+                    val name = !call && !JunkFilter.isInterjectionToken(w) && (l in nameSet || !lex.known(l) || (afterCall && l.length <= 5 && lex.rank(l) >= 3000))
+                    if (call && l !in fillerCallWords) hasCall = true
+                    if (name && l.length >= 2) nameWords.add(l)
+                    if (name && l.length >= 2 && (l in nameSet || !lex.known(l))) sureNames.add(l)
+                    afterCall = call || (afterCall && name)
+                    call || name || JunkFilter.isInterjectionToken(w)
+                }
+                if (nameOnly && hasCall) {
+                    val trWords = toks.map { it.lowercase() }.toSet()
+                    // un nom de l'original a disparu derrière le sujet ajouté (« SAHYUNG JANG MU... » → « SAHYUNG, JE SUIS... »), ou la phrase s'est allongée ;
+                    // ou le nom entier a disparu, remplacé par autre chose (« SAHYUNG JANG MUN » → « SAHYUNG, LE MAÎTRE », banc du 07/12)
+                    val added = frenchSubject.containsMatchIn(t) && (nameWords.any { it !in trWords } || toks.size >= srcWords.size + 2)
+                    val replaced = sureNames.isNotEmpty() && sureNames.none { it in trWords }
+                    if (added || replaced)
+                        out.add(Problem("ajout", "l'original n'est qu'un nom ou une interpellation : le reprendre tel quel, sans ajouter de phrase"))
+                }
+                // négation perdue (journal : « DIDN'T I SAY… » → « LE SEIGNEUR ALLAIT-IL… », ou la traduction d'une autre ligne) : l'original est négatif hors des tournures
+                // que le français dit sans négation (« no matter », « never mind », « I don't care »…), et la traduction n'a aucune négation. Seulement sur un texte lisible
+                // (au moins deux mots du dictionnaire, les trois cinquièmes connus) : « SHW NO », « er der do no » sont des fautes de lecture.
+                if (negationEn.containsMatchIn(src) && negationEn.containsMatchIn(negationIdiom.replace(src, " ")) && !negationFr.containsMatchIn(t)) {
+                    val ws = Regex("[A-Za-z]{2,}").findAll(src).map { it.value }.toList()
+                    val known = ws.count { lex.known(it) }
+                    if (known >= 2 && known * 5 >= ws.size * 3)
+                        out.add(Problem("négation", "l'original est à la forme négative et la traduction ne l'est plus (ou traduit une autre ligne) : traduire cette ligne-ci, avec sa négation"))
+                }
+            }
         }
         // rendu mot à mot d'une expression toute faite (« tuer deux oiseaux », « faire du sens », « écume » pour « scum ») : la ligne est refaite avec l'équivalent
         if (target == "fr") for (h in IdiomHints.calques(src, t).take(2)) out.add(Problem("calque", "« ${h.matched} » est traduit mot à mot ; dire : ${h.french}"))

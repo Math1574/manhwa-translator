@@ -360,12 +360,35 @@ object ShapeLayout {
     }
 }
 
-/** Typographie française : espaces insécables avant ? ! : ; » et après «, pour qu'une ponctuation ne se retrouve jamais seule en début de ligne. */
+/**
+ * Typographie française, la même dans toutes les bulles (journal du 05/12 : 7 % des répliques à « ! » ou « ? » avaient la ponctuation collée, les autres une espace) :
+ * espace insécable avant ? ! ; et avant : suivi d'une espace (ajoutée quand elle manque derrière un mot : « QUOI?! » → « QUOI ?! »), et après « ; une ponctuation ne se retrouve
+ * jamais seule en début de ligne. Rien entre des points de suspension ou un tilde et « ? » / « ! » (« Quoi...? », « Toi~?! » : l'usage le plus courant des traductions, plus étroit
+ * dans une bulle). Rien non plus à l'intérieur d'un groupe (« ? !! » → « ?!! »). « .. » devient « ... », collé au mot qui le précède (« SALAUD .. » → « SALAUD... »).
+ * Un point seul devant « ! » ou « ? » (« MOURIR.!!!! ») devient « ... ». Les heures et les nombres (« 12:30 ») ne sont pas touchés.
+ */
 object Typography {
     private const val NBSP = '\u00A0'
+    private val twoDots = Regex("(?<![.…])\\.\\.(?![.…])")
+    /** Point seul collé à « ! » ou « ? » (« MOURIR.!!!! », « QUI A SURVÉCU.?! ») : des points de suspension lus en un seul point. */
+    private val dotMark = Regex("(?<![.…])(?<!\\.\\p{L})\\.(?=[!?])")
+    private val insideMarks = Regex("([?!])[ \\t\u00A0\u202F]+(?=[?!])")
+    private val afterEllipsis = Regex("(\\.\\.\\.|…|~)[ \\t\u00A0\u202F]+(?=[?!])")
+    private val beforeEllipsis = Regex("(?<=[\\p{L}\\p{N}])[ \\t\u00A0\u202F]+(\\.\\.\\.|…)(?=[\\s?!]|$)")
+    private val gluedMark = Regex("(?<=[\\p{L}\\p{N})»”])([?!;])")
+    private val gluedColon = Regex("(?<=[\\p{L})»”]):(?=\\s|$)")
+    private val spaceBefore = Regex("[ \\t\\r\\n\u202F]+([?!:;»])")
+    private val afterQuote = Regex("«[ \\t\\r\\n\u202F]*")
+
     fun french(text: String): String {
-        var s = text.replace(Regex("\\s+([?!:;»])"), "$NBSP$1").replace(Regex("([«])\\s+"), "$1$NBSP")
-        s = s.replace(Regex("(?<=[A-Za-zÀ-ÿ0-9])([?!:;])(?=\\S)"), "$1") // pas d'espace ajouté devant une ponctuation collée à un mot (déjà gérée par les règles ci-dessus)
+        var s = twoDots.replace(insideMarks.replace(text, "$1"), "...")
+        s = dotMark.replace(s, "...")
+        s = beforeEllipsis.replace(s, "$1")
+        s = afterEllipsis.replace(s, "$1")
+        s = gluedMark.replace(s, "$NBSP$1")
+        s = gluedColon.replace(s, "$NBSP:")
+        s = spaceBefore.replace(s, "$NBSP$1")
+        s = afterQuote.replace(s, "«$NBSP")
         return s
     }
 }

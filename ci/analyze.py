@@ -24,6 +24,8 @@ def recall(gt_text, got):
     return sum(b.size for b in m.get_matching_blocks()) / len(g)
 
 problems = []
+failed_pages = 0      # pages en échec dans les scénarios : un essai sain n'en a aucune (07/12 : toutes les pages échouaient, sans qu'un contrôle le dise)
+scenarios = 0
 P("# Rapport de test automatique\n")
 for path in sorted(glob.glob(f"{OUT}/reports/*.json")):
     name = os.path.basename(path)[:-5]
@@ -37,6 +39,7 @@ for path in sorted(glob.glob(f"{OUT}/reports/*.json")):
     except Exception as e:
         P(f"## {name}\n**RAPPORT ILLISIBLE** : {e}\n"); problems.append(f"{name}: rapport illisible"); continue
     c = r.get("counters", {}); imgs = r.get("images", [])
+    if c: scenarios += 1; failed_pages += int(c.get("failed") or 0)
     P(f"## {name}")
     P(f"- durée {r.get('elapsedMs',0)//1000}s{' — **DÉLAI DÉPASSÉ**' if r.get('timeout') else ''} · images {c.get('total')} · traitées {c.get('done')} · échecs {c.get('failed')} · sans texte {c.get('noText')} · moteur {r.get('settings',{}).get('engine')} · {r.get('settings',{}).get('source')}→{r.get('settings',{}).get('target')}")
     if c.get("lastError"): P(f"- dernière erreur : `{c['lastError']}`"); problems.append(f"{name}: {c['lastError']}")
@@ -286,5 +289,12 @@ else:
     P("\n## Interface (émulateur)\n\n(scénario non exécuté)")
 
 P("\n# Problèmes détectés\n" + ("\n".join(f"- {p}" for p in problems) if problems else "aucun"))
+# contrôle ajouté à ceux de l'interface : aucune page en échec dans les scénarios de traduction
+try:
+    if scenarios:
+        with open(os.path.join(OUT, "reports", "ui.tsv"), "a", encoding="utf8") as f:
+            f.write(f"traduction : aucune page en échec dans les {scenarios} scénarios ({failed_pages} en échec)\t{1 if failed_pages == 0 else 0}\n")
+except Exception as e:
+    print("contrôle des pages en échec non écrit :", e)
 open(f"{OUT}/summary.md", "w").write("\n".join(lines))
 print("\n".join(lines[-40:]))

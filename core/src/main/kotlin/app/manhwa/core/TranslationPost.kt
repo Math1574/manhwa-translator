@@ -101,6 +101,8 @@ object TranslationPost {
     private val nextWord = Regex("^[\\p{L}'’]+")
     /** Pronoms et articles : devant un mot recopié de l'original (titre anglais « PICK ME UP », nom, charabia), on ne touche à rien. */
     private val pronounLike = setOf("le", "la", "je", "me", "te", "se", "ne")
+    /** Nom anglais qui s'écrit pareil en français (« union », « alliance », « essence », « acupuncture », « image ») : terminaison commune aux deux langues. */
+    private val frenchLikeNoun = Regex("\\p{L}{2,}(?:ion|ance|ence|ure|age|isme|iste|ude|ade)")
     private val ceEst = Regex("(?<![\\p{L}'’-])(ce)\\s+(?=(?:est|était|étaient|eût)(?![\\p{L}]))", RegexOption.IGNORE_CASE)
     private val siIl = Regex("(?<![\\p{L}'’-])(si)\\s+(?=ils?(?![\\p{L}'’]))", RegexOption.IGNORE_CASE)
     /** « du ancien » → « de l'ancien », « au enfant » → « à l'enfant » ; jamais après « avoir » (« j'aurais du aller » : c'est « dû »). */
@@ -125,7 +127,8 @@ object TranslationPost {
             val w = m.groupValues[1]; val wl = w.lowercase()
             val n = next(tr, m.range.last + 1)
             if (srcLow.contains(" $wl $n ")) return@replace m.value              // recopié de l'original (« PICK ME UP »)
-            if (n in srcWords && wl in pronounLike) return@replace m.value          // pronom devant un mot anglais ou un nom : on ne sait pas
+            // pronom devant un mot anglais ou un nom : on ne sait pas ; sauf un nom à terminaison française, le même dans les deux langues (« LA UNION DES MENDIANTS »)
+            if (n in srcWords && wl in pronounLike && !frenchLikeNoun.matches(n)) return@replace m.value
             if (wl == "la" && n == "une") return@replace m.value                    // « à la une »
             val el = when (wl) { "que" -> "qu'"; "jusque" -> "jusqu'"; "lorsque" -> "lorsqu'"; "puisque" -> "puisqu'"; "quoique" -> "quoiqu'"; else -> wl.take(1) + "'" }
             caseLike(w, el)
@@ -193,8 +196,99 @@ object TranslationPost {
     private val splitMarks = Regex("([?!])\\s+(?=[?!])")
     fun punctuation(tr: String): String = splitMarks.replace(tr, "$1")
 
+    // ---------- fautes fréquentes du modèle, sans ambiguïté (journal du 05/12) ----------
+
+    /** Le pronom « que » d'une proposition dont il est le sujet : « qu'est-ce que se passe » → « qu'est-ce qui se passe » ; jamais si un sujet suit (« ce que se disent les gens »). */
+    private val queSujet = Regex(
+        "(?iu)(?<![\\p{L}])(qu['’]est-ce|ce)\\s+(que)\\s+(?=(?:se\\s+passe|s['’]est\\s+passé|se\\s+passait|se\\s+passera|se\\s+produit|s['’]est\\s+produit|se\\s+trame)(?![\\p{L}])" +
+            "(?!\\s+(?:les?|la|l['’]|des|un|une|mon|ton|son|ma|ta|sa|mes|tes|ses|nos|vos|leurs?|ces?|cet|cette|entre)(?![\\p{L}])))"
+    )
+    /** Pronom tonique dans un sujet double : « tu et moi » → « toi et moi », « moi et tu » → « moi et toi ». */
+    private val tuEt = Regex("(?iu)(?<![\\p{L}'’-])(tu)(?=\\s+et\\s+(?:moi|lui|elle|nous|eux|elles)(?![\\p{L}]))")
+    private val etTu = Regex("(?iu)(?<=(?:moi|lui|elle|nous|eux|elles)\\s+et\\s+)(tu)(?![\\p{L}'’-])")
+    /**
+     * « il est un abruti », « qu'il est un pratiquant » → « c'est un abruti », « que c'est un pratiquant » : devant un nom précédé de « un / une », le français dit « c'est ».
+     * Jamais « il est un peu », « il est une heure », « il est un des… » ni « il est une fois ».
+     */
+    private val ilEstUn = Regex(
+        "(?iu)(?<![\\p{L}'’-])(qu['’]|s['’])?(il|elle)\\s+(est)((?:\\s+(?:vraiment|bien|juste|aussi|encore|tellement|déjà|toujours|sûrement|peut-être|forcément|clairement))?)\\s+(une?)\\s+" +
+            "(?!(?:peu|heure|heures|fois|des|de|d['’])(?![\\p{L}]))(?=\\p{L})"
+    )
+    /** « c'est ma première fois que je… » → « c'est la première fois que je… » (calque de « it's my first time »). */
+    private val premiereFois = Regex("(?iu)(?<![\\p{L}])(c['’]est)\\s+(?:ma|ta|sa|notre|votre|leur)\\s+(première\\s+fois\\s+qu)")
+    /** « De penser qu'il… » en tête de phrase → « Dire qu'il… » (calque de « To think that… »). */
+    private val dePenser = Regex("(?iu)(^|[.!?…]\\s*|\\.\\.\\.\\s*)(de\\s+penser)(\\s+qu)")
+
+    /**
+     * Élision devant un h aspiré (« LE ROI BRISEUR D'HACHES », « UNE VIE D'HÉROS ») : « de », « le / la », « je » reprennent leur voyelle. Mots courants seulement, avec leur genre
+     * pour « l' » ; un mot absent de la liste n'est jamais touché (h muet ou aspiré : on ne sait pas).
+     */
+    private val hAspire: Map<String, Char> = ("hache f,haches -,héros m,haine f,hasard m,hâte f,haut m,hauteur f,honte f,hibou m,homard m,hall m,hangar m,hanche f,harpe f," +
+        "hérisson m,hutte f,haricot m,hiérarchie f,hamster m,handicap m,hamac m,harem m,hareng m,harnais m,hargne f,hausse f,héron m,hurlement m,hurlements -,hockey m,halte f," +
+        "hameau m,hardiesse f,harpon m,huit m,huitième m,hais -,hait -").split(",").associate { e -> e.substringBefore(' ') to e.substringAfter(' ').first() }
+    private val hElided = Regex("(?iu)(?<![\\p{L}])([dlj])['’](h\\p{L}+)(?![\\p{L}])")
+    /** « J'APPRENDRA » → « J'APPRENDRAI » : un verbe à la première personne ne finit jamais en « -ra ». */
+    private val jeRa = Regex("(?iu)(?<![\\p{L}])((?:je|j['’])(?:\\s*(?:ne|n['’]|me|m['’]|te|t['’]|se|s['’]|le|la|les|l['’]|lui|leur|nous|vous|y|en)(?![\\p{L}])\\s*)*?\\s*)(\\p{L}+r)(a)(?![\\p{L}'’-])")
+    /** Nom féminin que le modèle met au masculin (« UN RANCUNE », banc du 07/12). */
+    private val unFeminin = Regex("(?iu)(?<![\\p{L}'’-])(un)(?=\\s+rancunes?(?![\\p{L}]))")
+
+    private fun sameCase(model: String, out: String): String = when {
+        model.any { it.isLetter() } && model.all { !it.isLetter() || it.isUpperCase() } -> out.uppercase()
+        model.firstOrNull { it.isLetter() }?.isUpperCase() == true -> out.replaceFirstChar { it.uppercase() }
+        else -> out
+    }
+
+    /** Fautes de français fréquentes et sans ambiguïté (voir les expressions ci-dessus) ; une traduction qui n'en contient pas est rendue telle quelle. */
+    fun frenchFixes(tr: String): String {
+        var s = queSujet.replace(tr) { m -> m.groupValues[1] + " " + sameCase(m.groupValues[2], "qui") + " " }
+        s = tuEt.replace(s) { m -> sameCase(m.groupValues[1], "toi") }
+        s = etTu.replace(s) { m -> sameCase(m.groupValues[1], "toi") }
+        s = ilEstUn.replace(s) { m ->
+            val head = m.groupValues[1].lowercase().replace('’', '\'')
+            val ce = sameCase(m.groupValues[2] + m.groupValues[3], "c'est")
+            val lead = when (head) { "qu'" -> sameCase(m.groupValues[1] + m.groupValues[2], "que") + " "; "s'" -> sameCase(m.groupValues[1] + m.groupValues[2], "si") + " "; else -> "" }
+            val first = if (head.isEmpty()) ce else ce.lowercase().let { if (m.groupValues[2].all { c -> !c.isLetter() || c.isUpperCase() }) it.uppercase() else it }
+            lead + first + m.groupValues[4] + " " + m.groupValues[5] + " "
+        }
+        s = unFeminin.replace(s) { m -> sameCase(m.groupValues[1], "une") }
+        s = hElided.replace(s) { m ->
+            val w = m.groupValues[2]; val g = hAspire[w.lowercase()] ?: return@replace m.value
+            val head = when (m.groupValues[1].lowercase()) {
+                "d" -> "de"; "j" -> if (g == '-') "je" else return@replace m.value
+                else -> when (g) { 'm' -> "le"; 'f' -> "la"; else -> return@replace m.value }
+            }
+            sameCase(m.groupValues[1] + w, head) + " " + w
+        }
+        s = jeRa.replace(s) { m -> m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + (if (m.groupValues[3] == "A") "I" else "i") }
+        s = premiereFois.replace(s) { m -> m.groupValues[1] + " " + sameCase(m.groupValues[2], "la") + " " + m.groupValues[2] }
+        s = dePenser.replace(s) { m -> m.groupValues[1] + sameCase(m.groupValues[2], "dire") + m.groupValues[3] }
+        return s
+    }
+
+    /** « HEY » laissé en anglais (journal du 05/12) : « HÉ » en français, même casse. Seulement si l'original dit « hey ». */
+    private val heySource = Regex("(?i)(?<![\\p{L}])hey(?![\\p{L}])")
+    private val heyFrench = Regex("(?<![\\p{L}'’])(HEY|Hey|hey)(?![\\p{L}'’])")
+    fun hey(src: String, tr: String): String =
+        if (!heySource.containsMatchIn(src)) tr else heyFrench.replace(tr) { m -> when (m.value) { "HEY" -> "HÉ"; "Hey" -> "Hé"; else -> "hé" } }
+
+    /** Note du traducteur de la version anglaise (« T/N: … ») : en français « N.d.T. : … » (le modèle gardait « T/N » ou écrivait « NOTE DE L'AUTEUR », journal du 05/12). */
+    private val tnSource = Regex("(?i)^\\s*\\(?\\s*(?:T\\s?/\\s?N|TN|T\\.\\s?N\\.|TL\\s?NOTE|T\\s?/\\s?L\\s?NOTE)\\s*[:.\\-–]")
+    private val tnFrench = Regex("(?i)^(?:T\\s?/\\s?N|TN|T\\.\\s?N\\.|TL\\s?NOTE|N\\.?\\s?d\\.?\\s?T\\.?|NDT|note(?:\\s+(?:de\\s+l['’]auteur|du\\s+traducteur|de\\s+traduction|de\\s+la\\s+traduction))?)\\s*[:.\\-–]?\\s*")
+    fun translatorNote(src: String, tr: String): String {
+        if (!tnSource.containsMatchIn(src)) return tr
+        val paren = src.trimStart().startsWith("(")
+        var body = tr.trim()
+        val open = body.startsWith("(")
+        if (open) body = body.substring(1).trimStart()
+        tnFrench.find(body)?.let { if (it.range.first == 0) body = body.substring(it.range.last + 1) }
+        return (if (paren || open) "(" else "") + "N.d.T. : " + body.trimStart()
+    }
+
     /** Les retouches de grammaire sûres, dans l'ordre. */
-    fun grammar(src: String, tr: String): String = punctuation(consonantElision(causative(subjunctive(elision(src, tr)))))
+    fun grammar(src: String, tr: String): String = frenchFixes(punctuation(consonantElision(causative(subjunctive(elision(src, tr))))))
+
+    /** Dernières retouches d'une ligne finie (après les lignes refaites, qui ne passaient pas par [grammar]) : grammaire sûre, « HEY », note du traducteur. Sans effet si rien ne s'applique. */
+    fun finishLine(src: String, tr: String): String = translatorNote(src, hey(src, grammar(src, tr)))
 
     // ---------- défauts de génération : chiffres et mots doublés ----------
 

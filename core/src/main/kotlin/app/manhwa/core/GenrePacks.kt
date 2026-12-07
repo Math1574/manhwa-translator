@@ -194,6 +194,33 @@ object GenrePacks {
         return out
     }
 
+    /** Tous les packs : un terme de plusieurs mots coupé pile entre deux lignes se reconnaît sans connaître le genre (au chapitre 1, il n'est pas encore appris). */
+    val allIds: Set<String> get() = packs.map { it.id }.toSet()
+
+    /** Un terme du genre coupé entre deux lignes voisines [first] et [first]+1 (à partir de 1) : « Chunma The Heavenly » / « Demon » contient « heavenly demon ». */
+    data class Split(val first: Int, val hit: Hit)
+
+    /**
+     * Termes des packs [ids] coupés entre deux lignes qui se suivent (titre ou nom écrit sur deux lignes, lu en deux blocs) : la fin d'une ligne et le début de la suivante,
+     * mises bout à bout, contiennent un terme que ni l'une ni l'autre ne contient seule. Traduites chacune pour elle-même, les deux moitiés donnaient « Chunma Le Céleste » / « Démon ».
+     */
+    fun splitAcross(ids: Set<String>, texts: List<String>): List<Split> {
+        if (ids.isEmpty() || texts.size < 2) return emptyList()
+        val out = ArrayList<Split>()
+        fun words(t: String) = t.split(Regex("\\s+")).filter { it.isNotBlank() }
+        for (i in 0 until texts.size - 1) {
+            val a = words(texts[i]); val b = words(texts[i + 1])
+            if (a.isEmpty() || b.isEmpty()) continue
+            // la première ligne ne finit pas une phrase (« Chunma The Heavenly ») : une phrase finie suivie d'une autre ne forme pas un terme
+            if (texts[i].trimEnd().lastOrNull()?.let { it in ".!?…" } == true) continue
+            val joined = (a.takeLast(3) + b.take(3)).joinToString(" ")
+            // le terme doit chevaucher la coupure : ni dans l'une des lignes, ni dans l'un des deux bouts mis ensemble (« …THE MOUNT HUA » contient déjà « mount hua »)
+            val alone = listOf(texts[i], texts[i + 1], a.takeLast(3).joinToString(" "), b.take(3).joinToString(" ")).flatMap { find(ids, listOf(it)) }.map { it.source }.toSet()
+            for (h in find(ids, listOf(joined))) if (h.source !in alone && h.source.contains(' ')) { out.add(Split(i + 1, h)); break }
+        }
+        return out
+    }
+
     /** Termes des packs [ids] présents dans les lignes de la page (forme la plus longue d'abord ; un terme contenu dans un autre déjà trouvé est écarté). */
     fun find(ids: Set<String>, texts: List<String>, max: Int = 12): List<Hit> {
         if (ids.isEmpty()) return emptyList()

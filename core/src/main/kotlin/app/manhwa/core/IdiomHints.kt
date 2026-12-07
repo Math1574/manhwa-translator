@@ -79,7 +79,7 @@ object IdiomHints {
         "swing swung swinging", "teach taught teaching", "tear tore torn tearing", "understand understood", "win won winning", "draw drew drawn drawing", "drive drove driven driving",
         "eat ate eaten eating", "fly flew flown flying", "forget forgot forgotten forgetting", "hide hid hidden hiding", "lay laid laying", "lend lent lending", "read reading",
         "ride rode ridden riding", "rise rose risen rising", "seek sought seeking", "sell sold selling", "spend spent spending", "strike struck striking", "stick stuck sticking",
-        "wear wore worn wearing", "have has had having", "do does did done doing", "bleed bled", "burn burnt burned", "dig dug digging", "hang hung hanging", "shake shook shaken shaking", "slip slipped slipping", "sneak snuck sneaked",
+        "wear wore worn wearing", "have has had having", "do does did done doing", "bleed bled", "burn burnt burned", "dig dug digging", "hang hung hanging", "shake shook shaken shaking", "slip slipped slipping", "sneak snuck sneaked", "become became becoming",
     ).associate { l -> val p = l.split(" "); p[0] to (p + (p[0] + "s")).distinct() }
 
     private fun forms(v: String): List<String> {
@@ -113,11 +113,38 @@ object IdiomHints {
         return Regex(sb.toString())
     }
 
+    private const val WORD = "\\p{L}\\p{N}_"
+
+    /**
+     * Motif écrit avec \w, \W et \b rendu identique sur la JVM (où ces classes sont ASCII : « é » n'y est pas une lettre) et sur Android (ICU, où elles sont Unicode) :
+     * classes de lettres Unicode explicites. Le drapeau en ligne « U » ferait la même chose sur la JVM mais n'est pas compris d'Android (erreur de syntaxe à la compilation du motif).
+     */
+    internal fun portable(p: String): String {
+        val sb = StringBuilder(); var inClass = false; var i = 0
+        while (i < p.length) {
+            val c = p[i]
+            if (c == '\\' && i + 1 < p.length) {
+                val n = p[i + 1]
+                when {
+                    n == 'w' -> sb.append(if (inClass) WORD else "[$WORD]")
+                    n == 'W' && !inClass -> sb.append("[^$WORD]")
+                    n == 'b' && !inClass -> sb.append("(?:(?<=[$WORD])(?![$WORD])|(?<![$WORD])(?=[$WORD]))")
+                    else -> sb.append(c).append(n)
+                }
+                i += 2; continue
+            }
+            if (c == '[' && !inClass) inClass = true else if (c == ']' && inClass) inClass = false
+            sb.append(c); i++
+        }
+        return sb.toString()
+    }
+
     private val entries: List<Entry> by lazy {
         TABLE.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.mapNotNull { line ->
             val p = line.split(" | ").map { it.trim() }
             if (p.size < 2) return@mapNotNull null
-            Entry(p[0], p[1], p.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let { Regex(it) }, compile(p[0]), p[0].split(" ").size)
+            // \w, \W et \b réécrits avec des classes Unicode : « expir\w* » doit couvrir « expiré » partout (le drapeau en ligne « U » n'existe pas sur Android, où toute la traduction échouait)
+            Entry(p[0], p[1], p.getOrNull(2)?.takeIf { it.isNotEmpty() }?.let { Regex(portable(it)) }, compile(p[0]), p[0].split(" ").size)
         }
     }
 
@@ -587,5 +614,35 @@ grandmaster | grand maître
 ~inner energy | énergie interne
 qi deviation | déviation du qi
 ~cultivation base | niveau de cultivation
+# ===== journal du 05/12 (Tang Clan, Mont Hua) : calques, contresens et faux amis relevés =====
+black eye | œil au beurre noir, coquard (« give you another black eye » = te faire un autre œil au beurre noir) | (œil|oeil) noir
+~breathe * last breath | rendre son dernier souffle (« he breathed his last breath » = il a rendu son dernier souffle) | expir\w* son dernier souffle
+~live up to | être à la hauteur de (« live up to my father » = être à la hauteur de mon père) | vivre à la hauteur
+what took you so long | pourquoi tu as mis autant de temps ? (jamais « qu'est-ce qui t'a pris ») | qu'est-ce qui t'a pris
+to think he'd/she'd/i'd/you'd/we'd/they'd/it'd | dire que (« to think he'd offer such a thing » = dire qu'il me proposerait ça ; jamais « de penser que ») | (de|à) penser qu
+~come at me/you/him/her/us/them | attaquer (« come at me » = attaque-moi, viens te battre ; jamais « venir contre moi ») | (viens|venir|vienne|venez|viendrai) (encore )?contre (moi|toi|lui|elle|nous|vous|eux)
+it actually ~work | ça marche vraiment, ça marche pour de bon (jamais « ça marche en fait ») | marche en fait
+firsthand | en personne, directement (« let me show you firsthand » = laisse-moi te montrer en personne ; « de vive voix » veut dire oralement) | de vive voix
+i'll/we'll/will/gonna * ~take care of | selon le sens : prendre soin de ; s'occuper de quelqu'un ; dans une menace, régler son compte à (« I'll take care of the beggars » dit par celui qui vient d'être battu = je vais régler leur compte à ces mendiants)
+~make it | selon le sens : y arriver, réussir ; arriver à temps ; fabriquer (« this kid made it? » à propos d'un objet = c'est ce gamin qui l'a fabriqué ?)
+let's see it | voyons ça, montre-moi ça (jamais « montrons-le ») | montrons
+^ we're here $ | on y est, nous voilà arrivés (jamais « nous sommes là ») | ^\W*nous sommes là\W*$
+how does it feel to | ça fait quoi de… ? (jamais « comment ça se fait ») | comment (ça|ca) se fait
+@be a natural | être doué, avoir un don (« he's a natural » = il est doué ; jamais « il est un naturel ») | un naturel
+in the lands | du pays, de la région (« the best physician in the lands » = le meilleur médecin du pays ; jamais « des terres ») | des terres
+shut up already | tais-toi donc, la ferme à la fin (jamais « tais-toi déjà ») | tais-toi déjà
+there's a degree to | il y a des limites à (« there's a degree to which a person can lose their mind » = il y a des limites à la folie) | il y a un degré
+yes it is | réponse seule : « Oui ! », « Mais oui ! » (jamais « oui, il / elle l'est ») | (il|elle) l'est
+how can that/it/this not | comment est-ce que ça peut ne pas… (« how can that not hurt? » = comment ça peut ne pas faire mal ?) | comment (ça|ca|cela) ne peut pas
+~bring you/him/her/them with me | t'emmener, te ramener avec moi (« bringing you with me » = en te ramenant avec moi : c'est moi qui t'emmène) | me prenant avec (toi|lui|elle|eux)|en me prenant
+physician/doctor/healer/mage/hero/dragon/demon/monster/giant/god killer | tueur de… (« X killer » = celui qui tue des X : « the physician killer » = le tueur de médecins ; jamais « le médecin tueur ») | (médecin|docteur|guérisseur|mage|héros|dragon|démon|monstre|géant|dieu)s? tueurs?
+attendant | serviteur, aide de camp, intendant (faux ami : jamais « l'attendant ») | (?<!en )\battendants?\b
+blessed * with | doté de, qui a reçu (« blessed me with martial talent » = m'a doté d'un talent martial ; jamais « béni avec ») | béni\w* avec
+under the same master | du même maître, disciple du même maître (jamais « sous le même maître ») | sous le même maître
+senpai | senpai (sans accent) | sénpai
+thank good/god _ | heureusement… ; Dieu mer… (mot coupé) | merci au bon
+how long @be the * line/queue | combien de temps faut-il attendre ? la file est longue ? (jamais « quelle est la file ») | quelle est la file
+~become a proper | devenir un vrai… (« you've become a proper physician » = tu es devenu un vrai médecin ; rien à ajouter) | de père en fils
+~wait * turn safely | attendez votre tour dans le calme, sagement (jamais « en toute sécurité ») | en toute sécurité
 """
 }

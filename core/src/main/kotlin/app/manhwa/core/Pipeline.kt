@@ -46,6 +46,8 @@ class PagePipeline(
     /** Vrai pour une ligne à ignorer (filigrane, logo, débris de lecture sur le dessin). */
     /** Texte à écarter ? (texte, hauteur relative à la médiane de la page, bloc ancré par le détecteur : zone ou bulle). */
     private val junk: (text: String, relativeHeight: Float, anchored: Boolean) -> Boolean = { _, _, _ -> false },
+    /** Texte hors bulle à écarter : fragment sans contenu (« of of », « At. », « ING », voir JunkFilter.isFragment). Jamais appliqué à un texte de bulle. */
+    private val fragment: (text: String) -> Boolean = { false },
     /** Répare les erreurs de lecture avant traduction (mots collés, chiffres ou minuscules parasites). */
     private val repair: (String) -> String = { it },
     /** Débris collé en fin de texte (voir OcrRepair.junkTail) : sa boîte ne fait pas partie du bloc, sans quoi la boîte du bloc déborde de la bulle sur le texte voisin. */
@@ -93,6 +95,9 @@ class PagePipeline(
         return big.count { b -> b.text.none { it.isLowerCase() } } >= 0.7 * big.size
     }
 
+    /** Texte hors bulle sans contenu (voir [fragment]). */
+    private fun isFreeFragment(b: TextBlock): Boolean = b.kind == BlockKind.FREE && try { fragment(b.text) } catch (_: Throwable) { false }
+
     /** Fragment de une à trois lettres, en minuscules seulement (jamais « I », « OK » ou un mot en majuscules). */
     private fun isLowercaseFragment(text: String): Boolean {
         val letters = text.filter { it.isLetter() }
@@ -136,7 +141,7 @@ class PagePipeline(
         val grouped = grouped0.mapNotNull { b -> withoutSfxLines(b, medianH) }
         // page en majuscules : un petit fragment en minuscules (« in » lu dans une marque du dessin) n'est pas du texte de la page ; traduit avec ses voisins, il en absorbait le début de phrase
         val capsPage = isAllCapsPage(grouped)
-        val blocks = grouped.filter { owns(it) && !TextNormalizer.isNoise(it.text) && !(capsPage && isLowercaseFragment(it.text)) && !junk(it.text, relH(it), it.kind != BlockKind.FREE || it.zone != null) && !isSfx(it.text, it.kind, relH(it)) }
+        val blocks = grouped.filter { owns(it) && !TextNormalizer.isNoise(it.text) && !(capsPage && isLowercaseFragment(it.text)) && !junk(it.text, relH(it), it.kind != BlockKind.FREE || it.zone != null) && !isSfx(it.text, it.kind, relH(it)) && !isFreeFragment(it) }
         return Reading(grouped0, grouped, blocks, capsPage, medianH)
     }
 
@@ -153,7 +158,7 @@ class PagePipeline(
         val sfxWhy = "onomatopée laissée telle quelle"
         for (g in rd.grouped) {
             if (g in rd.blocks || !owns(g)) continue
-            val why = if (TextNormalizer.isNoise(g.text)) "bruit" else if (rd.capsPage && isLowercaseFragment(g.text)) "fragment en minuscules" else if (isSfx(g.text, g.kind, relHeight(g, rd.medianH))) sfxWhy else "débris, filigrane ou répété"
+            val why = if (TextNormalizer.isNoise(g.text)) "bruit" else if (rd.capsPage && isLowercaseFragment(g.text)) "fragment en minuscules" else if (isSfx(g.text, g.kind, relHeight(g, rd.medianH))) sfxWhy else if (isFreeFragment(g)) "fragment hors bulle" else "débris, filigrane ou répété"
             add(g.box, g.text, why, g.vertical, medianLineHeight(g), g.lines, g.kind, g.container, g.zone)
         }
         // lignes d'onomatopée retirées d'un bloc qui garde le reste, ou bloc entier d'onomatopées
@@ -196,7 +201,7 @@ class PagePipeline(
         val grouped = rd.grouped; val blocks = rd.blocks; val capsPage = rd.capsPage
         fun relH(b: TextBlock) = relHeight(b, rd.medianH)
         for (g in grouped) if (g !in blocks && !owns(g)) log("écarté « ${g.text.take(40)} » (traduit par l'image voisine, de l'autre côté de la jonction)")
-        for (g in grouped) if (g !in blocks && owns(g)) log("écarté « ${g.text.take(40)} » (${if (TextNormalizer.isNoise(g.text)) "bruit" else if (capsPage && isLowercaseFragment(g.text)) "fragment en minuscules sur une page en majuscules" else if (isSfx(g.text, g.kind, relH(g))) "onomatopée laissée telle quelle" else "débris, filigrane ou répété"}${if (g.kind != BlockKind.IN_BUBBLE && g.zone == null) ", hors zone" else ""})")
+        for (g in grouped) if (g !in blocks && owns(g)) log("écarté « ${g.text.take(40)} » (${if (TextNormalizer.isNoise(g.text)) "bruit" else if (capsPage && isLowercaseFragment(g.text)) "fragment en minuscules sur une page en majuscules" else if (isSfx(g.text, g.kind, relH(g))) "onomatopée laissée telle quelle" else if (isFreeFragment(g)) "fragment hors bulle" else "débris, filigrane ou répété"}${if (g.kind != BlockKind.IN_BUBBLE && g.zone == null) ", hors zone" else ""})")
         discardSink?.let { sink -> try { sink(discardedFrom(ocrResult, rd)) } catch (e: Exception) { log("textes écartés : liste non établie (${e.message})") } }
         val clean = blocks.map { repair(it.text) }.toMutableList()
         reportDebug(ocrResult, grouped, blocks, emptySet())
@@ -216,8 +221,8 @@ class PagePipeline(
         if (pending.isNotEmpty()) {
             val llm = translator.usesGlossaryPrompt()
             val protectedTexts = pending.map {
-                if (llm) Protected(TextNormalizer.fixCase(clean[it]), emptyMap())
-                else g.protect(clean[it]).let { p -> p.copy(text = TextNormalizer.fixCase(p.text)) }
+                if (llm) Protected(TextNormalizer.fixCase(clean[it], capsPage), emptyMap())
+                else g.protect(clean[it]).let { p -> p.copy(text = TextNormalizer.fixCase(p.text, capsPage)) }
             }
             val terms = if (llm) g.terms().filter { t -> pending.any { clean[it].contains(t.source, ignoreCase = true) } } else emptyList()
             fun run(texts: List<String>): List<String> =
@@ -227,14 +232,14 @@ class PagePipeline(
             BatchContext.kinds.set(pending.map { if (blocks[it].kind == BlockKind.UNKNOWN) "" else blocks[it].kind.name })
             val batch = try { run(protectedTexts.map { it.text }) } catch (e: Exception) { lastError = e.message ?: e.javaClass.simpleName; null } finally { BatchContext.kinds.remove() }
             if (batch != null && batch.size == pending.size) {
-                pending.forEachIndexed { k, i -> translated[i] = TextNormalizer.matchCase(clean[i], finish(g, protectedTexts[k], batch[k], clean[i], source, target)) }
+                pending.forEachIndexed { k, i -> translated[i] = TextNormalizer.matchCase(clean[i], finish(g, protectedTexts[k], batch[k], clean[i], source, target), capsPage) }
             } else {
                 // le lot a échoué : on retente bloc par bloc pour ne perdre que les blocs réellement en erreur
                 pending.forEachIndexed { k, i ->
                     try {
                         BatchContext.kinds.set(listOf(if (blocks[i].kind == BlockKind.UNKNOWN) "" else blocks[i].kind.name))
                         val out = try { run(listOf(protectedTexts[k].text)).single() } finally { BatchContext.kinds.remove() }
-                        translated[i] = TextNormalizer.matchCase(clean[i], finish(g, protectedTexts[k], out, clean[i], source, target))
+                        translated[i] = TextNormalizer.matchCase(clean[i], finish(g, protectedTexts[k], out, clean[i], source, target), capsPage)
                     } catch (e: Exception) { errors++; lastError = e.message ?: e.javaClass.simpleName }
                 }
             }

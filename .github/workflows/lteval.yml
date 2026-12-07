@@ -1,0 +1,45 @@
+name: Évaluation de LanguageTool
+# Évaluation seulement (rien n'entre dans l'application) : les traductions du journal passent dans LanguageTool (règles françaises, hors ligne),
+# pour juger règle par règle ce qui vaut d'être repris en retouche sûre. Lancée par un envoi sur une branche lteval/…
+on:
+  push:
+    branches: ['lteval/**']
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: LanguageTool
+        run: |
+          curl -sSfL --retry 3 -o /tmp/lt.zip https://languagetool.org/download/LanguageTool-stable.zip
+          unzip -q /tmp/lt.zip -d /tmp/lt
+          LT=$(dirname $(ls /tmp/lt/*/languagetool-server.jar))
+          echo "LT=$LT" >> "$GITHUB_ENV"
+          ls $LT | head -20
+      - name: Serveur local
+        run: |
+          nohup java -Xmx3g -cp $LT/languagetool-server.jar org.languagetool.server.HTTPServer --port 8081 > /tmp/lt.log 2>&1 &
+          for i in $(seq 1 60); do curl -s "http://127.0.0.1:8081/v2/languages" > /dev/null && break; sleep 2; done
+          curl -s --data "language=fr&text=Il est un abruti, qu'est-ce que se passe ?" http://127.0.0.1:8081/v2/check | head -c 600; echo
+      - name: Vérification
+        run: |
+          python3 ci/tbench/unpack.py ci/lteval/data.bin /tmp/in
+          mkdir -p /tmp/res
+          python3 ci/lteval/check.py /tmp/in/lines.tsv /tmp/res/lt.jsonl
+          unzip -l /tmp/lt.zip | head -5 > /tmp/res/version.txt
+          tail -50 /tmp/lt.log > /tmp/res/server.log
+      - name: Publication des résultats (branche lteval-res-N, emballés comme les entrées)
+        if: always()
+        run: |
+          cp ci/tbench/pack.py /tmp/pack.py
+          git config user.name ci; git config user.email ci@example.invalid
+          git checkout --orphan lteval-res-${{ github.run_number }}
+          git rm -rf . >/dev/null 2>&1 || true
+          python3 /tmp/pack.py /tmp/res res.bin || echo "aucun résultat" > vide.txt
+          git add -A; git commit -q -m "LanguageTool ${{ github.ref_name }} (run ${{ github.run_number }})"
+          git push origin lteval-res-${{ github.run_number }} --force

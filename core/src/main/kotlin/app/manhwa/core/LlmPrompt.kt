@@ -12,9 +12,11 @@ object LlmPrompt {
     /**
      * Version courante du prompt (le banc d'essai de traduction compare plusieurs versions). 6 (28/11) : même consigne que la 5 ; lignes hors bulle signalées (narration, pensées,
      * cartouches), pensées entre parenthèses, ligne refaite seule avec ses voisines, les notes et le synopsis de l'œuvre ; mémoire de l'œuvre nourrie par les seules lignes réussies
-     * du premier coup et répliques d'exemple confirmées par deux chapitres.
+     * du premier coup et répliques d'exemple confirmées par deux chapitres. 7 (07/12) : même consigne ; expressions du journal du 05/12 (calques, faux amis, contresens), titre coupé entre
+     * deux lignes signalé, réplique faite d'un nom seul contrôlée (pas de phrase ajoutée), retouches sûres de fin de ligne (« qu'est-ce qui se passe », « toi et moi », « c'est un »,
+     * « HÉ », « N.d.T. »).
      */
-    const val CURRENT = 6
+    const val CURRENT = 7
 
     fun system(source: String, target: String, variant: Int = CURRENT): String =
         if (variant == 1 || target != "fr") systemV1(source, target) else if (variant >= 5) systemV5(source) else if (variant >= 4) systemV4(source) else systemV2(source, extended = variant >= 3)
@@ -211,10 +213,47 @@ Answer with exactly one line per input line, in the format `N| edited translatio
     fun stripRefineLabel(t: String): String = t.replace(Regex("(?i)^\\s*(final|draft|edited|source|traduction|brouillon)\\s*:\\s*"), "")
 
     /**
+     * Partage du terme français d'un titre coupé entre deux lignes (« Chunma The Heavenly » / « Demon » : « Démon Céleste » → « Démon » | « Céleste ») : autant de mots français en fin
+     * de première ligne que l'anglais en a (au prorata), le reste en tête de la seconde, dans l'ordre de lecture du français. null si le partage n'est pas sûr (terme d'un mot,
+     * équivalent avec remarques ou variantes, coupure introuvable).
+     */
+    /**
+     * Les deux moitiés du terme français d'un titre coupé, rendues à l'envers par le modèle (« Chunma Le Céleste » / « Démon » au lieu de « … Démon » / « Céleste ») : remises
+     * dans l'ordre de lecture, la casse de chaque mot remplacé gardée. null si la traduction n'a pas exactement ce défaut (rien d'autre n'est touché).
+     */
+    internal fun reorderCut(firstLine: String, hit: GenrePacks.Hit, a: String, b: String): Pair<String, String>? {
+        val (p1, p2) = frenchCut(firstLine, hit) ?: return null
+        fun q(x: String) = Regex.escape(x).replace(" ", "\\E\\s+\\Q")
+        val end = Regex("(?iu)(?<![\\p{L}])(" + q(p2) + ")([\\s.…!?~,-]*)$").find(a) ?: return null
+        val start = Regex("(?iu)^([\\s.…\"«]*)(" + q(p1) + ")(?![\\p{L}])").find(b) ?: return null
+        fun like(model: String, w: String) = when {
+            model.any { it.isLetter() } && model.all { !it.isLetter() || it.isUpperCase() } -> w.uppercase()
+            model.firstOrNull { it.isLetter() }?.isLowerCase() == true -> w.lowercase()
+            else -> w
+        }
+        val a2 = a.substring(0, end.range.first) + like(end.groupValues[1], p1) + end.groupValues[2]
+        val b2 = start.groupValues[1] + like(start.groupValues[2], p2) + b.substring(start.range.last + 1)
+        return a2 to b2
+    }
+
+    internal fun frenchCut(firstLine: String, hit: GenrePacks.Hit): Pair<String, String>? {
+        val fr = hit.french.trim()
+        if (fr.any { it in "();/«»" } || fr.contains(" ou ")) return null
+        val f = fr.split(Regex("\\s+")); val e = hit.source.lowercase().split(Regex("\\s+"))
+        if (f.size < 2 || e.size < 2) return null
+        val a = firstLine.lowercase().replace('’', '\'').split(Regex("[^a-z0-9']+")).filter { it.isNotEmpty() }
+        // mots du terme anglais déjà en fin de première ligne
+        val k = (e.size - 1 downTo 1).firstOrNull { j -> a.size >= j && a.takeLast(j) == e.take(j) } ?: return null
+        val fk = Math.round(k.toDouble() * f.size / e.size).toInt().coerceIn(1, f.size - 1)
+        return f.take(fk).joinToString(" ") to f.drop(fk).joinToString(" ")
+    }
+
+    /**
      * [page] : les autres lignes du lot déjà traduites, données pour le contexte quand seules quelques lignes sont refaites (lignes absentes de la réponse ou mal placées, voir [TranslationAlign]).
      */
     fun user(texts: List<String>, history: List<Pair<String, String>>, glossary: List<GlossaryEntry>, series: String? = null, names: List<String> = emptyList(), hints: List<IdiomHints.Hit> = emptyList(), style: List<String> = emptyList(), page: List<Pair<String, String>> = emptyList(), premise: String? = null,
-             notes: List<String> = emptyList(), terms: List<GenrePacks.Hit> = emptyList(), examples: List<Pair<String, String>> = emptyList(), outside: List<Int> = emptyList(), thoughts: Boolean = false): String = buildString {
+             notes: List<String> = emptyList(), terms: List<GenrePacks.Hit> = emptyList(), examples: List<Pair<String, String>> = emptyList(), outside: List<Int> = emptyList(), thoughts: Boolean = false,
+             cutTerms: List<GenrePacks.Split> = emptyList()): String = buildString {
         if (names.isNotEmpty()) { appendLine("Names and terms of this chapter to keep exactly as written (never translate them): ${names.joinToString(", ")}"); appendLine() }
         if (style.isNotEmpty()) { appendLine("Established in this chapter (keep it consistent):"); style.forEach { appendLine("- $it") }; appendLine() }
         if (!series.isNullOrBlank()) { appendLine("Series: $series (background only: never put the series title or its words in a translation unless the source line itself contains them)"); appendLine() }
@@ -251,6 +290,14 @@ Answer with exactly one line per input line, in the format `N| edited translatio
         if (splits.isNotEmpty()) {
             appendLine("Sentences cut in two, with other lines in between: the second part continues the first one. Translate the second part so that it reads as the end of that same French sentence (not as a new sentence, never word for word), and keep each part on its own numbered line:")
             splits.forEach { appendLine("- line ${it.first} \"${oneLine(texts[it.first - 1])}\" continues in line ${it.second} \"${oneLine(texts[it.second - 1])}\"") }
+            appendLine()
+        }
+        // titre ou nom coupé entre deux lignes (prompt 7) : le français se répartit sur les deux, dans l'ordre de lecture
+        for (c in cutTerms) {
+            val i = c.first
+            val cut = frenchCut(texts[i - 1], c.hit)
+            val order = if (cut != null) "in French reading order: line $i ends with \"${cut.first}\", line ${i + 1} begins with \"${cut.second}\"" else "in reading order (line $i takes its beginning, line ${i + 1} the rest)"
+            appendLine("Lines $i and ${i + 1} are one name or title cut in two: \"${oneLine(texts[i - 1])}\" + \"${oneLine(texts[i])}\" contains \"${c.hit.source}\" (= ${c.hit.french}). Write the French name once across the two lines, $order, never its words translated separately.")
             appendLine()
         }
         kindNotes(texts, outside, thoughts).forEach { appendLine(it); appendLine() }

@@ -53,6 +53,7 @@ object OcrRepair {
     private const val ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     private val possessiveRe = Regex("(.+)['’][sS]")
     private val legitMixedRe = Regex("(?i)^(\\d+(st|nd|rd|th)|[23]d|\\d+[kmgx]|\\d+p)$")
+    private val goAsDigits = Regex("(?i)(\\b(?:will|let's|lets|gonna|gotta|must|can|can't|cannot|don't|didn't|should|shall|i'll|we'll|you'll|they'll|he'll|she'll|wanna|ready to|time to|have to|need to|got to|want to|wants to) )60\\b(?![.,]?\\d)(?!\\s*(?:years?|days?|minutes?|seconds?|hours?|weeks?|months?|percent|%|times|people|men|women|kg|km|meters?|miles?|points?|gold|silver|coins?)\\b)")
     private val itAsDigits = Regex(
         "(^|[.!?…] )(?=\\S*[17])(?:[17Il|][17Tt]|[7Tt][1Il|])(?= +((?i:LOOKS|SEEMS|SOUNDS|FEELS|SMELLS|TASTES|APPEARS|IS|ISN'T|WAS|WASN'T|HAS|HASN'T|DOES|DOESN'T|DIDN'T|WON'T|CAN'T|" +
             "HURTS|MEANS|MAKES|TAKES|GOES|WORKS|BECOMES|BELONGS|HAPPENED|MUST|MIGHT|SHOULD|WOULD|COULD|WILL|CAN))\\b)"
@@ -123,6 +124,9 @@ object OcrRepair {
         // « 71 A L'AIR D'ÊTRE DÉLICIEUX »). Seulement en tête de texte ou de phrase, et seulement des chiffres qui ressemblent à I et T.
         s = itAsDigits.replace(s) { m -> m.groupValues[1] + (if (m.groupValues[2].any { it.isLowerCase() }) "It" else "IT") }
         s = s.replace(Regex("(?<![A-Za-z0-9])[Oo](?=[.,]\\d)"), "0")      // « SET TO O.1% » → « SET TO 0.1% » : un O collé à une décimale est un zéro
+        // « AS FAR AS YOU AND I WILL 60 » : le « GO » d'un lettrage stylisé lu « 60 » derrière un verbe qui l'attend (la traduction gardait « 60 » ou le contrôle des chiffres relançait
+        // la ligne pour rien) ; jamais devant une unité ou un nom de chose comptée (« WILL 60 YEARS »)
+        s = goAsDigits.replace(s) { m -> m.groupValues[1] + (if (m.groupValues[1].any { it.isLowerCase() } && m.groupValues[1].none { it.isUpperCase() }) "go" else "GO") }
         val letters = s.filter { it.isLetter() }
         val caps = letters.length >= 4 && letters.count { it.isUpperCase() }.toFloat() / letters.length >= 0.5f
         val tokens = tokenRe.findAll(s).toList()
@@ -661,6 +665,48 @@ object JunkFilter {
         val known = toks.count { t -> t.length >= 3 && t.none { it.isDigit() } && lex.known(t.trim('\'', '’')) }
         if (known * 5 > toks.size) return false   // plus d'un mot sur cinq est de l'anglais : une vraie phrase mal lue, pas du charabia
         return signs * 10 >= nonSpace || mixed >= 3
+    }
+
+    /**
+     * Fragment hors bulle sans contenu (journal du 05/12 : 17 % des textes hors bulle) : un à trois petits mots-outils (« of of », « I of », « At. », « He. », « TO », « My ») ou bouts de
+     * mots (« ING », « Pos. », « Y G », « i lA », « M AAL ») lus dans le décor ou sur un texte en partie caché. Traduits, ils posaient « de de », « Je de » ou « À. » sur le dessin ;
+     * laissés tels quels comme les autres débris, le dessin d'origine reste. Un seul long mot inconnu presque sans voyelle (« ATNSRTTTNG ») en est un aussi.
+     * Jamais un texte avec « ! », « ? » ou un chiffre, un cri, un nom du chapitre ([names], minuscules) ni un vrai mot (« ODD », « END », « FLOW », « WHA »).
+     * Seulement pour un texte hors bulle : dans une bulle, « ME. » ou « WE... » sont de vraies répliques.
+     */
+    fun isFragment(text: String, lex: EnglishLexicon, names: Set<String> = emptySet()): Boolean {
+        if (ScriptDetector.dominant(text) != "en") return false
+        if (text.any { it == '!' || it == '?' || it.isDigit() }) return false
+        val toks = fragmentToken.findAll(text).map { it.value.trim('\'', '’') }.filter { it.isNotEmpty() }.toList()
+        if (toks.isEmpty() || toks.size > 3) return false
+        if (toks.any { it.lowercase() in names }) return false
+        if (toks.size == 1 && toks[0].length >= 6) {
+            val low = toks[0].lowercase()
+            if (lex.known(low)) return false
+            return low.toSet().size >= 5 && low.count { it in "aeiouy" } * 4 < low.length
+        }
+        if (toks.sumOf { it.length } > 8) return false
+        return toks.all { fragmentBit(it, lex) }
+    }
+    private val fragmentToken = Regex("[A-Za-z'’]+")
+    private val fragmentWords = setOf("of", "to", "at", "in", "on", "by", "for", "and", "or", "the", "a", "an", "i", "am", "my", "me", "we", "he", "she", "it", "is", "be", "so", "as", "up", "us",
+        "his", "her", "its", "our", "off", "with", "from", "into", "if")
+    /** Fins de mots lues seules (« ING ») et restes de contractions. */
+    private val fragmentEnds = setOf("ing", "ed", "ly", "tion", "ness", "ment", "ted", "ers", "est", "s", "t", "d", "ll", "re", "ve")
+    /** Petits mots qui ont un sens seuls (cris, réponses, questions) : jamais des bouts de mots. */
+    private val wholeTwo = setOf("ah", "aw", "eh", "ha", "hi", "hm", "ho", "mm", "oh", "ow", "uh", "um", "yo", "no", "ok", "go", "do")
+    private val wholeThree = setOf("wha", "huh", "hmm", "ugh", "boo", "wow", "yay", "nah", "yep", "hey", "yes", "why", "who", "how", "now", "see", "run", "die")
+    private fun fragmentBit(t: String, lex: EnglishLexicon): Boolean {
+        val low = t.lowercase()
+        if (low in fragmentWords || low in fragmentEnds) return true
+        if (isInterjectionToken(t)) return false
+        return when (low.length) {
+            1 -> true
+            2 -> low !in wholeTwo
+            3 -> low !in wholeThree && (!lex.known(low) || lex.rank(low) >= 6_000)
+            4 -> !lex.known(low)
+            else -> false
+        }
     }
 
     /** Débris : aucun mot anglais reconnu, texte court et qui ne ressemble pas à une interjection. Texte non anglais : jamais un débris. */

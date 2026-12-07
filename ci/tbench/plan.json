@@ -1,8 +1,18 @@
 {
  "variants": {
-  "v5": "variant=5 memory=1"
+  "v7c": {
+   "opts": "variant=7 memory=1",
+   "shards": [
+    "hua-1"
+   ]
+  }
  },
  "shards": [
+  "tang-1",
+  "tang-2",
+  "tang-3",
+  "tang-4",
+  "hua-1",
   "return-of-the-mount-hua-sect",
   "lookism",
   "survivalism",

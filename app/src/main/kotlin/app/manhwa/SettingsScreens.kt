@@ -900,7 +900,12 @@ private fun DataSettings(graph: AppGraph, focus: String?) {
                 // traductions et dessins des pages : des centaines de fichiers, effacés en tâche de fond (l'écran ne se fige pas) ; la mesure est refaite ensuite
                 graph.controller.clearOverlays()
                 scope.launch {
-                    withContext(Dispatchers.IO) { graph.cache.clear(); graph.renderCache.clear() }
+                    // noté au journal : une retraduction qui suit s'explique alors (voir « dejaTraduite » dans les pages du journal)
+                    withContext(Dispatchers.IO) {
+                        val pages = try { graph.cache.diskBytes() } catch (_: Throwable) { 0L }
+                        graph.cache.clear(); graph.renderCache.clear()
+                        graph.journal.add(org.json.JSONObject().put("t", System.currentTimeMillis()).put("type", "cache").put("action", "vidé").put("octets", pages))
+                    }
                     measure++
                     Toast.makeText(ctx, "Cache vidé", Toast.LENGTH_SHORT).show()
                 }
