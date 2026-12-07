@@ -280,8 +280,9 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
                 val notes = try { mem?.promptNotes(texts, lexicon(), seriesPremise) ?: emptyList() } catch (_: Throwable) { emptyList() }
                 // prompt 6 : seulement des répliques confirmées par deux chapitres, jamais contre le glossaire
                 val examples = try { mem?.termExamples(texts, lexicon(), 3, glossary, agreed = promptVariant >= 6) ?: emptyList() } catch (_: Throwable) { emptyList() }
-                // prompt 7 : nom ou titre du genre coupé entre deux lignes (« Chunma The Heavenly » / « Demon ») ; son équivalent rejoint les termes d'usage
-                val cut = if (promptVariant >= 7 && texts.size >= 2) try { GenrePacks.splitAcross(genreIds(), texts).filter { c -> glossary.none { g -> g.source.equals(c.hit.source, ignoreCase = true) } } } catch (_: Throwable) { emptyList() } else emptyList()
+                // prompt 7 : nom ou titre coupé entre deux lignes (« Chunma The Heavenly » / « Demon ») ; son équivalent rejoint les termes d'usage. Tous les packs : au chapitre 1,
+                // le genre n'est pas encore reconnu (banc du 07/12 : Mont Hua, page 3), et un terme de plusieurs mots coupé pile à la fin d'une ligne suffit à le désigner.
+                val cut = if (promptVariant >= 7 && texts.size >= 2) try { GenrePacks.splitAcross(GenrePacks.allIds, texts).filter { c -> glossary.none { g -> g.source.equals(c.hit.source, ignoreCase = true) } } } catch (_: Throwable) { emptyList() } else emptyList()
                 val terms = genreTerms(texts, glossary).let { t -> t + cut.map { it.hit }.filter { h -> t.none { it.source == h.source } } }
                 fit(system, texts, if (kind == "miss" && texts.size == 1) SHORT_HISTORY else HISTORY_MAX) { hist, withNotes ->
                     LlmPrompt.user(texts, hist, glossary, series, namesFor(texts, target), hints, styleNotes(target), page, seriesPremise, if (withNotes) notes else emptyList(), terms, if (withNotes) examples else emptyList(),

@@ -1,10 +1,11 @@
 {
  "variants": {
-  "v7": {
+  "v7c": {
    "opts": "variant=7 memory=1",
-   "ref": "ff9ca68342aa8169d9a5216f1e3a09c4c5b3ff17"
-  },
-  "v7b": "variant=7 memory=1"
+   "shards": [
+    "hua-1"
+   ]
+  }
  },
  "shards": [
   "tang-1",

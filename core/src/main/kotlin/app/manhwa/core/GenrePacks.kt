@@ -194,6 +194,9 @@ object GenrePacks {
         return out
     }
 
+    /** Tous les packs : un terme de plusieurs mots coupé pile entre deux lignes se reconnaît sans connaître le genre (au chapitre 1, il n'est pas encore appris). */
+    val allIds: Set<String> get() = packs.map { it.id }.toSet()
+
     /** Un terme du genre coupé entre deux lignes voisines [first] et [first]+1 (à partir de 1) : « Chunma The Heavenly » / « Demon » contient « heavenly demon ». */
     data class Split(val first: Int, val hit: Hit)
 
@@ -211,7 +214,8 @@ object GenrePacks {
             // la première ligne ne finit pas une phrase (« Chunma The Heavenly ») : une phrase finie suivie d'une autre ne forme pas un terme
             if (texts[i].trimEnd().lastOrNull()?.let { it in ".!?…" } == true) continue
             val joined = (a.takeLast(3) + b.take(3)).joinToString(" ")
-            val alone = (find(ids, listOf(texts[i])) + find(ids, listOf(texts[i + 1]))).map { it.source }.toSet()
+            // le terme doit chevaucher la coupure : ni dans l'une des lignes, ni dans l'un des deux bouts mis ensemble (« …THE MOUNT HUA » contient déjà « mount hua »)
+            val alone = listOf(texts[i], texts[i + 1], a.takeLast(3).joinToString(" "), b.take(3).joinToString(" ")).flatMap { find(ids, listOf(it)) }.map { it.source }.toSet()
             for (h in find(ids, listOf(joined))) if (h.source !in alone && h.source.contains(' ')) { out.add(Split(i + 1, h)); break }
         }
         return out
