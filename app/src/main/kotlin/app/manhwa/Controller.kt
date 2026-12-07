@@ -1908,7 +1908,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         BatchContext.lastBatch.get()?.let { batchInfo[c.id] = it }
         BatchContext.lastDetail.get()?.let { batchDetail[c.id] = it }
         runStage[c.id] = "affichage"; finishing.add(c.id)
-        if (out is PageOutcome.Done && !out.fromCache) journalPage(c, pageUrl, engineId, s.target.code, out, System.currentTimeMillis() - t0)
+        // le journal (diagnostic) ne fait jamais échouer une page traduite : le 07/12, un motif refusé par Android dans un contrôle noté au journal faisait échouer toutes les pages
+        if (out is PageOutcome.Done && !out.fromCache) try { journalPage(c, pageUrl, engineId, s.target.code, out, System.currentTimeMillis() - t0) } catch (e: Throwable) { android.util.Log.w("MT", "journal de la page : $e") }
         if (!cancelled() && !staleFix() && !s.collectOnly) {      // mode collecte : rien n'est dessiné ni effacé
             val tRender = SystemClock.uptimeMillis()
             val ai0 = graph.lama.runs.get(); val aiMs0 = graph.lama.busyMs.get(); val aiFail0 = graph.lama.fails.get()
