@@ -219,6 +219,16 @@ object TranslationPost {
     /** « De penser qu'il… » en tête de phrase → « Dire qu'il… » (calque de « To think that… »). */
     private val dePenser = Regex("(?iu)(^|[.!?…]\\s*|\\.\\.\\.\\s*)(de\\s+penser)(\\s+qu)")
 
+    /**
+     * Élision devant un h aspiré (« LE ROI BRISEUR D'HACHES », « UNE VIE D'HÉROS ») : « de », « le / la », « je » reprennent leur voyelle. Mots courants seulement, avec leur genre
+     * pour « l' » ; un mot absent de la liste n'est jamais touché (h muet ou aspiré : on ne sait pas).
+     */
+    private val hAspire: Map<String, Char> = ("hache f,haches -,héros m,haine f,hasard m,hâte f,haut m,hauteur f,honte f,hibou m,homard m,hall m,hangar m,hanche f,harpe f," +
+        "hérisson m,hutte f,haricot m,hiérarchie f,hamster m,handicap m,hamac m,harem m,hareng m,harnais m,hargne f,hausse f,héron m,hurlement m,hurlements -,hockey m,halte f," +
+        "hameau m,hardiesse f,harpon m,huit m,huitième m,hais -,hait -").split(",").associate { e -> e.substringBefore(' ') to e.substringAfter(' ').first() }
+    private val hElided = Regex("(?iu)(?<![\\p{L}])([dlj])['’](h\\p{L}+)(?![\\p{L}])")
+    /** « J'APPRENDRA » → « J'APPRENDRAI » : un verbe à la première personne ne finit jamais en « -ra ». */
+    private val jeRa = Regex("(?iu)(?<![\\p{L}])((?:je|j['’])(?:\\s*(?:ne|n['’]|me|m['’]|te|t['’]|se|s['’]|le|la|les|l['’]|lui|leur|nous|vous|y|en)(?![\\p{L}])\\s*)*?\\s*)(\\p{L}+r)(a)(?![\\p{L}'’-])")
     /** Nom féminin que le modèle met au masculin (« UN RANCUNE », banc du 07/12). */
     private val unFeminin = Regex("(?iu)(?<![\\p{L}'’-])(un)(?=\\s+rancunes?(?![\\p{L}]))")
 
@@ -241,6 +251,15 @@ object TranslationPost {
             lead + first + m.groupValues[4] + " " + m.groupValues[5] + " "
         }
         s = unFeminin.replace(s) { m -> sameCase(m.groupValues[1], "une") }
+        s = hElided.replace(s) { m ->
+            val w = m.groupValues[2]; val g = hAspire[w.lowercase()] ?: return@replace m.value
+            val head = when (m.groupValues[1].lowercase()) {
+                "d" -> "de"; "j" -> if (g == '-') "je" else return@replace m.value
+                else -> when (g) { 'm' -> "le"; 'f' -> "la"; else -> return@replace m.value }
+            }
+            sameCase(m.groupValues[1] + w, head) + " " + w
+        }
+        s = jeRa.replace(s) { m -> m.groupValues[1] + m.groupValues[2] + m.groupValues[3] + (if (m.groupValues[3] == "A") "I" else "i") }
         s = premiereFois.replace(s) { m -> m.groupValues[1] + " " + sameCase(m.groupValues[2], "la") + " " + m.groupValues[2] }
         s = dePenser.replace(s) { m -> m.groupValues[1] + sameCase(m.groupValues[2], "dire") + m.groupValues[3] }
         return s

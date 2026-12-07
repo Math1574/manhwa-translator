@@ -365,11 +365,13 @@ object ShapeLayout {
  * espace insécable avant ? ! ; et avant : suivi d'une espace (ajoutée quand elle manque derrière un mot : « QUOI?! » → « QUOI ?! »), et après « ; une ponctuation ne se retrouve
  * jamais seule en début de ligne. Rien entre des points de suspension ou un tilde et « ? » / « ! » (« Quoi...? », « Toi~?! » : l'usage le plus courant des traductions, plus étroit
  * dans une bulle). Rien non plus à l'intérieur d'un groupe (« ? !! » → « ?!! »). « .. » devient « ... », collé au mot qui le précède (« SALAUD .. » → « SALAUD... »).
- * Les heures et les nombres (« 12:30 ») ne sont pas touchés.
+ * Un point seul devant « ! » ou « ? » (« MOURIR.!!!! ») devient « ... ». Les heures et les nombres (« 12:30 ») ne sont pas touchés.
  */
 object Typography {
     private const val NBSP = '\u00A0'
     private val twoDots = Regex("(?<![.…])\\.\\.(?![.…])")
+    /** Point seul collé à « ! » ou « ? » (« MOURIR.!!!! », « QUI A SURVÉCU.?! ») : des points de suspension lus en un seul point. */
+    private val dotMark = Regex("(?<![.…])(?<!\\.\\p{L})\\.(?=[!?])")
     private val insideMarks = Regex("([?!])[ \\t\u00A0\u202F]+(?=[?!])")
     private val afterEllipsis = Regex("(\\.\\.\\.|…|~)[ \\t\u00A0\u202F]+(?=[?!])")
     private val beforeEllipsis = Regex("(?<=[\\p{L}\\p{N}])[ \\t\u00A0\u202F]+(\\.\\.\\.|…)(?=[\\s?!]|$)")
@@ -380,6 +382,7 @@ object Typography {
 
     fun french(text: String): String {
         var s = twoDots.replace(insideMarks.replace(text, "$1"), "...")
+        s = dotMark.replace(s, "...")
         s = beforeEllipsis.replace(s, "$1")
         s = afterEllipsis.replace(s, "$1")
         s = gluedMark.replace(s, "$NBSP$1")

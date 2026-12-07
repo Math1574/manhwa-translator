@@ -49,6 +49,9 @@ fun trad7Tests() {
         T.eq("À 12:30, IL PART.", Typography.french("À 12:30, IL PART."), "heure intacte")
         T.eq("«${n}OUI${n}»", Typography.french("« OUI »"))
         T.eq("Il est parti...", Typography.french("Il est parti.."))
+        T.eq("JE VAIS MOURIR...!!!!", Typography.french("JE VAIS MOURIR.!!!!"))
+        T.eq("QUI A SURVÉCU...?!", Typography.french("QUI A SURVÉCU.?!"))
+        T.eq("N.D.T.?", Typography.french("N.D.T.?"), "abréviation : inchangé")
         T.eq("SALAUD... S'IL VOULAIT MOURIR", Typography.french("SALAUD .. S'IL VOULAIT MOURIR"))
         T.eq("COMMENT OSEZ-VOUS...?!", Typography.french("COMMENT OSEZ-VOUS ..?!"))
         T.eq("JE... JE NE SAIS PAS.", Typography.french("JE ... JE NE SAIS PAS."))
@@ -81,6 +84,15 @@ fun trad7Tests() {
         T.eq("CONTRE QUI TU AS UNE RANCUNE ?", TranslationPost.frenchFixes("CONTRE QUI TU AS UN RANCUNE ?"))
         T.eq("Il garde une rancune tenace.", TranslationPost.frenchFixes("Il garde un rancune tenace."))
         T.eq("Un rancunier.", TranslationPost.frenchFixes("Un rancunier."), "autre mot : inchangé")
+        // repérées par LanguageTool dans les journaux (évaluation du 07/12)
+        T.eq("LE ROI BRISEUR DE HACHES.", TranslationPost.frenchFixes("LE ROI BRISEUR D'HACHES."))
+        T.eq("Une vie de héros.", TranslationPost.frenchFixes("Une vie d'héros."))
+        T.eq("LE HÉROS ET LA HACHE", TranslationPost.frenchFixes("L'HÉROS ET L'HACHE"))
+        T.eq("Je hais ça.", TranslationPost.frenchFixes("J'hais ça."))
+        T.eq("L'homme d'honneur, l'heure, d'habitude.", TranslationPost.frenchFixes("L'homme d'honneur, l'heure, d'habitude."), "h muet : inchangé")
+        T.eq("ET PARMI LES TECHNIQUES, J'APPRENDRAI EN PREMIER...", TranslationPost.frenchFixes("ET PARMI LES TECHNIQUES, J'APPRENDRA EN PREMIER..."))
+        T.eq("Je ne te le dirai jamais, je serai là.", TranslationPost.frenchFixes("Je ne te le dira jamais, je sera là."))
+        T.eq("Il viendra, je le sais. Ça me sera égal.", TranslationPost.frenchFixes("Il viendra, je le sais. Ça me sera égal."), "autre sujet : inchangé")
     }
 
     T.test("prompt 7 : « HEY » → « HÉ », note du traducteur « T/N » → « N.d.T. »") {
