@@ -35,7 +35,9 @@ Une fois les modèles téléchargés, tout fonctionne sans connexion (hors charg
   Un filtre écarte filigranes, crédits et débris ; un dictionnaire anglais répare mots collés et lettres mal lues avant traduction.
 - **Traduction** par **Gemma 4** (LiteRT-LM, sur le GPU du téléphone) : toute la page d'un coup, avec les derniers dialogues du chapitre, la **mémoire de l'œuvre**
   (noms, termes, ton des personnages), le **glossaire**, le vocabulaire du genre et des consignes de traducteur ; narration, pensées et dialogues sont distingués.
-  Chaque ligne passe des contrôles (mots anglais restants, contenu perdu, noms modifiés…) et est refaite avec son contexte si besoin.
+  Chaque ligne passe des contrôles (mots anglais restants, contenu perdu, noms modifiés, phrase inventée, négation perdue…) et est refaite avec son contexte
+  si besoin ; les expressions toutes faites relevées dans les journaux sont données au modèle, et les fautes de français sans ambiguïté corrigées
+  (« qu'est-ce qui se passe », élisions, « c'est un… »), avec une typographie française uniforme à l'affichage.
   Les **onomatopées** sont laissées telles quelles (réglage pour les traduire). ML Kit reste disponible comme option légère, de qualité inférieure.
 - **Rendu** : le texte d'origine est effacé (aplat dans les bulles, fond reconstruit sur les dégradés, **effacement par IA** sur les dessins si le module
   est installé), puis la traduction est posée **à la taille et à l'emplacement du texte d'origine**, dans la forme réelle de la bulle, avec sa couleur, son contour
@@ -44,8 +46,8 @@ Une fois les modèles téléchargés, tout fonctionne sans connexion (hors charg
   défaire/refaire) ; **gomme** à traductions ; textes ou images à **ignorer** (filigranes, bandeaux) ; centre des corrections ; un terme ajouté au glossaire
   ne retraduit que les textes concernés, avec aperçu. Noms proposés d'après AniList.
 - **Réglages** rangés en groupes avec recherche, réglages rapides pendant la lecture, thème et mascotte réglables.
-- **Journal de traduction** (Réglages → Exporter) : texte lu, traduction, problèmes détectés, vitesse et fluidité de l'écran. Il reste sur le téléphone ;
-  c'est ce fichier qui sert à signaler un défaut.
+- **Journal de traduction** (Réglages → Exporter) : texte lu, traduction, problèmes détectés, vitesse et fluidité de l'écran, et pourquoi une page déjà
+  traduite l'est à nouveau. Il reste sur le téléphone ; c'est ce fichier qui sert à signaler un défaut.
 - **Cache** : une page déjà traduite se réaffiche instantanément.
 
 ## Limites connues
@@ -53,6 +55,8 @@ Une fois les modèles téléchargés, tout fonctionne sans connexion (hors charg
 - La traduction prend environ 5 à 20 s par page sur un téléphone récent ; de longues séances font chauffer le téléphone (la cadence baisse alors).
 - Sur un dessin chargé, le fond reconstruit derrière un texte effacé peut paraître flou.
 - L'anglais vers le français est la combinaison la plus travaillée ; coréen, chinois et japonais sont moins testés.
+- Traduction : le tutoiement et le vouvoiement entre deux personnages peuvent encore changer d'une page à l'autre ; les noms des stades de puissance
+  (« Pinnacle Realm »…) ne sont pas encore uniformisés ; une même page peut être traduite un peu différemment d'une fois à l'autre.
 - Pas encore : onglets multiples, NPU.
 
 ## Développement et tests

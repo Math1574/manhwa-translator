@@ -11,10 +11,12 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
 3. **Lecture du texte** : ML Kit, PaddleOCR (ONNX Runtime : détection PP-OCRv4, lecture PP-OCRv5 / PP-OCRv4 selon la langue), détecteur de bulles et de texte
    RT-DETR (`ComicDetector`, tuiles pour les webtoons) et manga-ocr pour le japonais vertical, lancés en parallèle (un à la fois quand le téléphone chauffe).
    Fusion (`OcrFusion`), réparation (`OcrRepair`, dictionnaires), regroupement en blocs (`BlockGrouper`), vérification des bulles (`BubbleVerifier`),
-   ordre de lecture, filtres (filigranes, onomatopées, textes ignorés).
+   ordre de lecture, filtres (filigranes, onomatopées, textes ignorés, débris hors bulle : `JunkFilter.isFragment`).
 4. **Traduction** (`LlmTranslator`, `LlmPrompt`, `TranslationBatcher`) : Gemma 4 par LiteRT-LM (`Llm.kt`), plusieurs pages regroupées en un appel ;
    contexte du chapitre, mémoire de l'œuvre (`SeriesMemory`), glossaire, vocabulaire du genre ; contrôles ligne par ligne (`TranslationChecks`) et reprise
-   des lignes fautives avec leur contexte ; accords et typographie française (`FrenchAgreement`, `TextFormat`).
+   des lignes fautives avec leur contexte ; expressions toutes faites (`IdiomHints`), termes du genre et titres coupés entre deux bulles (`GenrePacks`),
+   retouches de français sans ambiguïté (`TranslationPost`), accords et typographie française (`FrenchAgreement`, `TextFormat`, `Typography`).
+   Les motifs s'écrivent avec des classes Unicode explicites : le drapeau en ligne « U » de la JVM n'existe pas sur Android.
 5. **Effacement** (`TextErase`, `Erasure`, `ArtFill`) : aplat exact sur fond uni, reconstruction multi-échelle sur fond lisse, lettres seules sur dessin ;
    module facultatif d'effacement par IA (`AiEraser`, LaMa manga en ONNX, pleine résolution).
 6. **Mise en page et dessin** (`BlockLayout`, `ShapeLayout`, `StyleMatcher`, `Render.kt`) : texte à la taille et à l'emplacement d'origine, dans la forme
@@ -22,7 +24,8 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
 7. **Affichage** : les morceaux dessinés sont envoyés à la page (`window.__mt.apply`) et posés en positionnement absolu dans le document :
    ils suivent défilement et zoom, sans permission de superposition.
 8. **Caches** : résultat de lecture et de traduction (`ResultCache`) et dessin final (`RenderCache`, 200 Mo, clé : page, corrections, réglages qui touchent
-   le rendu, version) : une page déjà traduite se réaffiche sans recalcul.
+   le rendu, version) : une page déjà traduite se réaffiche sans recalcul. Un index des images déjà traduites (`TranslationSeen`) dit au journal
+   pourquoi une image est traduite une seconde fois.
 
 ## Moteur de traduction sur le GPU
 - Ordre d'essai : GPU en 32 bits avec décodage spéculatif adaptatif, GPU 32 bits, GPU 16 bits, CPU. Gardes contre les plantages natifs (`GpuGuard`) :
