@@ -217,6 +217,25 @@ Answer with exactly one line per input line, in the format `N| edited translatio
      * de première ligne que l'anglais en a (au prorata), le reste en tête de la seconde, dans l'ordre de lecture du français. null si le partage n'est pas sûr (terme d'un mot,
      * équivalent avec remarques ou variantes, coupure introuvable).
      */
+    /**
+     * Les deux moitiés du terme français d'un titre coupé, rendues à l'envers par le modèle (« Chunma Le Céleste » / « Démon » au lieu de « … Démon » / « Céleste ») : remises
+     * dans l'ordre de lecture, la casse de chaque mot remplacé gardée. null si la traduction n'a pas exactement ce défaut (rien d'autre n'est touché).
+     */
+    internal fun reorderCut(firstLine: String, hit: GenrePacks.Hit, a: String, b: String): Pair<String, String>? {
+        val (p1, p2) = frenchCut(firstLine, hit) ?: return null
+        fun q(x: String) = Regex.escape(x).replace(" ", "\\E\\s+\\Q")
+        val end = Regex("(?iu)(?<![\\p{L}])(" + q(p2) + ")([\\s.…!?~,-]*)$").find(a) ?: return null
+        val start = Regex("(?iu)^([\\s.…\"«]*)(" + q(p1) + ")(?![\\p{L}])").find(b) ?: return null
+        fun like(model: String, w: String) = when {
+            model.any { it.isLetter() } && model.all { !it.isLetter() || it.isUpperCase() } -> w.uppercase()
+            model.firstOrNull { it.isLetter() }?.isLowerCase() == true -> w.lowercase()
+            else -> w
+        }
+        val a2 = a.substring(0, end.range.first) + like(end.groupValues[1], p1) + end.groupValues[2]
+        val b2 = start.groupValues[1] + like(start.groupValues[2], p2) + b.substring(start.range.last + 1)
+        return a2 to b2
+    }
+
     internal fun frenchCut(firstLine: String, hit: GenrePacks.Hit): Pair<String, String>? {
         val fr = hit.french.trim()
         if (fr.any { it in "();/«»" } || fr.contains(" ou ")) return null

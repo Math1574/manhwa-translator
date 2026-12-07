@@ -140,6 +140,14 @@ fun trad7Tests() {
         T.eq("secte du Démon" to "Céleste", LlmPrompt.frenchCut("Leader of the Heavenly Demon", GenrePacks.Hit("heavenly demon sect", "secte du Démon Céleste")))
         T.eq(null, LlmPrompt.frenchCut("Chunma The Heavenly", GenrePacks.Hit("heavenly demon", "Démon Céleste (titre)")), "équivalent avec remarque : pas de partage")
         T.eq(null, LlmPrompt.frenchCut("Chunma The", GenrePacks.Hit("heavenly demon", "Démon Céleste")), "coupure introuvable")
+        val hd = GenrePacks.Hit("heavenly demon", "Démon Céleste")
+        T.eq("Chunma Le Démon" to "Céleste", LlmPrompt.reorderCut("Chunma The Heavenly", hd, "Chunma Le Céleste", "Démon"), "moitiés remises dans l'ordre")
+        T.eq("CHUNMA, LE DÉMON" to "CÉLESTE...", LlmPrompt.reorderCut("CHUNMA THE HEAVENLY", hd, "CHUNMA, LE CÉLESTE", "DÉMON..."), "capitales")
+        T.eq(null, LlmPrompt.reorderCut("Chunma The Heavenly", hd, "Chunma, le Démon", "Céleste"), "déjà dans l'ordre : rien")
+        T.eq(null, LlmPrompt.reorderCut("Chunma The Heavenly", hd, "Chunma le Céleste", "Un démon arrive"), "autre phrase : rien")
+        val mh = GenrePacks.Hit("mount hua sect", "secte du Mont Hua")
+        T.eq("secte" to "du Mont Hua", LlmPrompt.frenchCut("RETURN OF THE MOUNT", mh))
+        T.eq(null, LlmPrompt.reorderCut("RETURN OF THE MOUNT", mh, "LE RETOUR DE LA SECTE", "DU MONT HUA"), "bon ordre : rien")
     }
 
     T.test("prompt 7 (banc du 07/12) : négation perdue repérée (contresens ou traduction d'une autre ligne), jamais pour une tournure que le français dit sans négation") {

@@ -275,6 +275,7 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
         var inLen = system.length
         try {
             val hints = if (promptVariant >= 4 && target == "fr") IdiomHints.find(texts) else emptyList()
+            var cutUsed: List<GenrePacks.Split> = emptyList()
             val u = if (promptVariant >= 5 && target == "fr") {
                 val mem = this.series
                 val notes = try { mem?.promptNotes(texts, lexicon(), seriesPremise) ?: emptyList() } catch (_: Throwable) { emptyList() }
@@ -283,6 +284,7 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
                 // prompt 7 : nom ou titre coupé entre deux lignes (« Chunma The Heavenly » / « Demon ») ; son équivalent rejoint les termes d'usage. Tous les packs : au chapitre 1,
                 // le genre n'est pas encore reconnu (banc du 07/12 : Mont Hua, page 3), et un terme de plusieurs mots coupé pile à la fin d'une ligne suffit à le désigner.
                 val cut = if (promptVariant >= 7 && texts.size >= 2) try { GenrePacks.splitAcross(GenrePacks.allIds, texts).filter { c -> glossary.none { g -> g.source.equals(c.hit.source, ignoreCase = true) } } } catch (_: Throwable) { emptyList() } else emptyList()
+                cutUsed = cut
                 val terms = genreTerms(texts, glossary).let { t -> t + cut.map { it.hit }.filter { h -> t.none { it.source == h.source } } }
                 fit(system, texts, if (kind == "miss" && texts.size == 1) SHORT_HISTORY else HISTORY_MAX) { hist, withNotes ->
                     LlmPrompt.user(texts, hist, glossary, series, namesFor(texts, target), hints, styleNotes(target), page, seriesPremise, if (withNotes) notes else emptyList(), terms, if (withNotes) examples else emptyList(),
@@ -302,7 +304,14 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
             // ligne sautée (fragment incompris) et suivantes renumérotées : replacées, la ligne sautée sera traduite à part (voir TranslationAlign.repairSkip)
             val repaired = try { TranslationAlign.repairSkip(texts, parsed, lexicon(), chapterNames()) } catch (_: Throwable) { null }
             if (repaired != null) addCallNote("skip:" + (repaired.indexOfFirst { it == null } + 1) + "/" + texts.size)
-            return (repaired ?: parsed).toMutableList()
+            val out = (repaired ?: parsed).toMutableList()
+            // titre coupé que le modèle a quand même rendu à l'envers (« Chunma Le Céleste » / « Démon », banc du 07/12) : les deux moitiés du terme français sont remises dans l'ordre
+            for (c in cutUsed) {
+                val i = c.first - 1
+                val a = out.getOrNull(i) ?: continue; val b = out.getOrNull(i + 1) ?: continue
+                LlmPrompt.reorderCut(texts[i], c.hit, a, b)?.let { (x, y) -> out[i] = x; out[i + 1] = y; addCallNote("cut:${c.first}") }
+            }
+            return out
         } finally { note(kind, t0, setup, inLen, outLen) }
     }
 
