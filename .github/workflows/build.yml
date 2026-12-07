@@ -29,6 +29,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: 8.10.2 }
       - run: gradle :core:test --no-daemon
+      - name: "Expressions régulières compilées par ICU, le moteur d'Android (la JVM des tests en accepte que le téléphone refuse : Build 307)"
+        run: |
+          python3 ci/icu/extract.py core/src/main/kotlin/app/manhwa/core/*.kt app/src/main/kotlin/app/manhwa/*.kt > /tmp/literaux.jsonl
+          python3 ci/icu/icucheck.py core/build/regex-patterns.jsonl /tmp/literaux.jsonl
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: "Script de garde du bloqueur (JavaScript), syntaxe et comportements dans un navigateur simulé"
@@ -38,6 +42,8 @@ jobs:
           npm install jsdom@24 --no-audit --no-fund --silent
           node guard_test.js
   apk:
+    # l'APK n'est construit et publié qu'après les tests du cœur et la vérification des motifs par ICU : jamais une version dont la traduction échoue partout
+    needs: core-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

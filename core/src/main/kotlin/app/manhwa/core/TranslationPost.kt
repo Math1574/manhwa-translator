@@ -205,7 +205,8 @@ object TranslationPost {
     )
     /** Pronom tonique dans un sujet double : « tu et moi » → « toi et moi », « moi et tu » → « moi et toi ». */
     private val tuEt = Regex("(?iu)(?<![\\p{L}'’-])(tu)(?=\\s+et\\s+(?:moi|lui|elle|nous|eux|elles)(?![\\p{L}]))")
-    private val etTu = Regex("(?iu)(?<=(?:moi|lui|elle|nous|eux|elles)\\s+et\\s+)(tu)(?![\\p{L}'’-])")
+    // sans regard en arrière de longueur variable (« \\s+ ») : Android (ICU) le refuse, et tout le module ne se chargeait plus (Build 307)
+    private val etTu = Regex("(?iu)(?<![\\p{L}'’-])((?:moi|lui|elle|nous|eux|elles)\\s+et\\s+)(tu)(?![\\p{L}'’-])")
     /**
      * « il est un abruti », « qu'il est un pratiquant » → « c'est un abruti », « que c'est un pratiquant » : devant un nom précédé de « un / une », le français dit « c'est ».
      * Jamais « il est un peu », « il est une heure », « il est un des… » ni « il est une fois ».
@@ -242,7 +243,7 @@ object TranslationPost {
     fun frenchFixes(tr: String): String {
         var s = queSujet.replace(tr) { m -> m.groupValues[1] + " " + sameCase(m.groupValues[2], "qui") + " " }
         s = tuEt.replace(s) { m -> sameCase(m.groupValues[1], "toi") }
-        s = etTu.replace(s) { m -> sameCase(m.groupValues[1], "toi") }
+        s = etTu.replace(s) { m -> m.groupValues[1] + sameCase(m.groupValues[2], "toi") }
         s = ilEstUn.replace(s) { m ->
             val head = m.groupValues[1].lowercase().replace('’', '\'')
             val ce = sameCase(m.groupValues[2] + m.groupValues[3], "c'est")
