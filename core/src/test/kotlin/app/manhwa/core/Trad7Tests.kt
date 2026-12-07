@@ -111,7 +111,7 @@ fun trad7Tests() {
         T.ok(TranslationChecks.problems("CHUN MAAAAA??", "CHUN MAAAAA??", "fr", listOf("Chunma")).none { it.code == "non-traduit" }, "nom crié")
         T.ok(TranslationChecks.problems("Tremble Tremble..", "Tremble, tremble...", "fr").none { it.code == "non-traduit" }, "mot identique en français")
         T.ok(TranslationChecks.problems("YES YES", "YES YES", "fr").any { it.code == "non-traduit" }, "« YES » recopié reste un problème")
-        for ((s, t) in listOf("...SAHYUNG JANG MUN..." to "... SAHYUNG, JE T'AI TUÉ...", "... SAHYUNG JANG MU...." to "... SAHYUNG, JE SUIS...", "... SAHYUNG JANG MU...." to "... SAHYUNG, JE SUIS LÀ...", "SAHYUNG!" to "SAHYUNG, JE SUIS LÀ !")) {
+        for ((s, t) in listOf("...SAHYUNG JANG MUN..." to "... SAHYUNG, JE T'AI TUÉ...", "... SAHYUNG JANG MU...." to "... SAHYUNG, JE SUIS...", "... SAHYUNG JANG MU...." to "... SAHYUNG, JE SUIS LÀ...", "SAHYUNG!" to "SAHYUNG, JE SUIS LÀ !", "... SAHYUNG JANG MUN" to "... SAHYUNG, LE MAÎTRE...")) {
             val ajout = TranslationChecks.problems(s, t, "fr", emptyList(), null, lex)
             T.ok(ajout.any { it.code == "ajout" }, "phrase inventée derrière un nom : « $t » $ajout")
         }
@@ -119,6 +119,7 @@ fun trad7Tests() {
         T.ok(TranslationChecks.problems("Yes, Sahyung Jang Mun...", "Oui, Sahyung Jang Mun...", "fr", emptyList(), null, lex).none { it.code == "ajout" }, "« yes » : une vraie réplique")
         T.ok(TranslationChecks.problems("MASTER!", "MAÎTRE !", "fr", emptyList(), null, lex).none { it.code == "ajout" }, "interpellation traduite")
         T.ok(TranslationChecks.problems("YOUNG MASTER JANG?", "JEUNE MAÎTRE JANG ?", "fr", emptyList(), null, lex).none { it.code == "ajout" }, "« JEUNE » n'est pas « JE »")
+        T.ok(TranslationChecks.problems("MY LADY CHOSE...", "MA DAME A CHOISI...", "fr", emptyList(), null, EnglishLexicon(listOf("my", "lady", "chose"), listOf("my"))).none { it.code == "ajout" }, "verbe derrière un titre : pas un nom")
     }
 
     T.test("prompt 7 : titre du genre coupé entre deux lignes (« Chunma The Heavenly » / « Demon ») signalé au modèle, jamais deux phrases finies") {

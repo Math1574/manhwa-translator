@@ -107,19 +107,24 @@ object TranslationChecks {
                 var afterCall = false
                 var hasCall = false
                 val nameWords = ArrayList<String>()
+                val sureNames = ArrayList<String>()   // noms sûrs : connus comme noms, ou absents du dictionnaire (« JANG » ; « MU » est un mot du Scrabble, « CHOSE » un verbe)
                 val nameOnly = srcWords.isNotEmpty() && srcWords.size <= 6 && srcWords.all { w ->
                     val l = w.lowercase()
                     val call = l in callWords
                     val name = !call && !JunkFilter.isInterjectionToken(w) && (l in nameSet || !lex.known(l) || (afterCall && l.length <= 5 && lex.rank(l) >= 3000))
                     if (call && l !in fillerCallWords) hasCall = true
                     if (name && l.length >= 2) nameWords.add(l)
+                    if (name && l.length >= 2 && (l in nameSet || !lex.known(l))) sureNames.add(l)
                     afterCall = call || (afterCall && name)
                     call || name || JunkFilter.isInterjectionToken(w)
                 }
-                if (nameOnly && hasCall && frenchSubject.containsMatchIn(t)) {
-                    // un nom de l'original a disparu derrière le sujet ajouté (« SAHYUNG JANG MU... » → « SAHYUNG, JE SUIS... »), ou la phrase s'est allongée
+                if (nameOnly && hasCall) {
                     val trWords = toks.map { it.lowercase() }.toSet()
-                    if (nameWords.any { it !in trWords } || toks.size >= srcWords.size + 2)
+                    // un nom de l'original a disparu derrière le sujet ajouté (« SAHYUNG JANG MU... » → « SAHYUNG, JE SUIS... »), ou la phrase s'est allongée ;
+                    // ou le nom entier a disparu, remplacé par autre chose (« SAHYUNG JANG MUN » → « SAHYUNG, LE MAÎTRE », banc du 07/12)
+                    val added = frenchSubject.containsMatchIn(t) && (nameWords.any { it !in trWords } || toks.size >= srcWords.size + 2)
+                    val replaced = sureNames.isNotEmpty() && sureNames.none { it in trWords }
+                    if (added || replaced)
                         out.add(Problem("ajout", "l'original n'est qu'un nom ou une interpellation : le reprendre tel quel, sans ajouter de phrase"))
                 }
                 // négation perdue (journal : « DIDN'T I SAY… » → « LE SEIGNEUR ALLAIT-IL… », ou la traduction d'une autre ligne) : l'original est négatif hors des tournures
