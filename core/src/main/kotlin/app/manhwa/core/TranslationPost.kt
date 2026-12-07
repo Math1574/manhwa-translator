@@ -101,6 +101,8 @@ object TranslationPost {
     private val nextWord = Regex("^[\\p{L}'’]+")
     /** Pronoms et articles : devant un mot recopié de l'original (titre anglais « PICK ME UP », nom, charabia), on ne touche à rien. */
     private val pronounLike = setOf("le", "la", "je", "me", "te", "se", "ne")
+    /** Nom anglais qui s'écrit pareil en français (« union », « alliance », « essence », « acupuncture », « image ») : terminaison commune aux deux langues. */
+    private val frenchLikeNoun = Regex("\\p{L}{2,}(?:ion|ance|ence|ure|age|isme|iste|ude|ade)")
     private val ceEst = Regex("(?<![\\p{L}'’-])(ce)\\s+(?=(?:est|était|étaient|eût)(?![\\p{L}]))", RegexOption.IGNORE_CASE)
     private val siIl = Regex("(?<![\\p{L}'’-])(si)\\s+(?=ils?(?![\\p{L}'’]))", RegexOption.IGNORE_CASE)
     /** « du ancien » → « de l'ancien », « au enfant » → « à l'enfant » ; jamais après « avoir » (« j'aurais du aller » : c'est « dû »). */
@@ -125,7 +127,8 @@ object TranslationPost {
             val w = m.groupValues[1]; val wl = w.lowercase()
             val n = next(tr, m.range.last + 1)
             if (srcLow.contains(" $wl $n ")) return@replace m.value              // recopié de l'original (« PICK ME UP »)
-            if (n in srcWords && wl in pronounLike) return@replace m.value          // pronom devant un mot anglais ou un nom : on ne sait pas
+            // pronom devant un mot anglais ou un nom : on ne sait pas ; sauf un nom à terminaison française, le même dans les deux langues (« LA UNION DES MENDIANTS »)
+            if (n in srcWords && wl in pronounLike && !frenchLikeNoun.matches(n)) return@replace m.value
             if (wl == "la" && n == "une") return@replace m.value                    // « à la une »
             val el = when (wl) { "que" -> "qu'"; "jusque" -> "jusqu'"; "lorsque" -> "lorsqu'"; "puisque" -> "puisqu'"; "quoique" -> "quoiqu'"; else -> wl.take(1) + "'" }
             caseLike(w, el)
@@ -216,6 +219,9 @@ object TranslationPost {
     /** « De penser qu'il… » en tête de phrase → « Dire qu'il… » (calque de « To think that… »). */
     private val dePenser = Regex("(?iu)(^|[.!?…]\\s*|\\.\\.\\.\\s*)(de\\s+penser)(\\s+qu)")
 
+    /** Nom féminin que le modèle met au masculin (« UN RANCUNE », banc du 07/12). */
+    private val unFeminin = Regex("(?iu)(?<![\\p{L}'’-])(un)(?=\\s+rancunes?(?![\\p{L}]))")
+
     private fun sameCase(model: String, out: String): String = when {
         model.any { it.isLetter() } && model.all { !it.isLetter() || it.isUpperCase() } -> out.uppercase()
         model.firstOrNull { it.isLetter() }?.isUpperCase() == true -> out.replaceFirstChar { it.uppercase() }
@@ -234,6 +240,7 @@ object TranslationPost {
             val first = if (head.isEmpty()) ce else ce.lowercase().let { if (m.groupValues[2].all { c -> !c.isLetter() || c.isUpperCase() }) it.uppercase() else it }
             lead + first + m.groupValues[4] + " " + m.groupValues[5] + " "
         }
+        s = unFeminin.replace(s) { m -> sameCase(m.groupValues[1], "une") }
         s = premiereFois.replace(s) { m -> m.groupValues[1] + " " + sameCase(m.groupValues[2], "la") + " " + m.groupValues[2] }
         s = dePenser.replace(s) { m -> m.groupValues[1] + sameCase(m.groupValues[2], "dire") + m.groupValues[3] }
         return s

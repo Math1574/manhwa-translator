@@ -79,7 +79,7 @@ object IdiomHints {
         "swing swung swinging", "teach taught teaching", "tear tore torn tearing", "understand understood", "win won winning", "draw drew drawn drawing", "drive drove driven driving",
         "eat ate eaten eating", "fly flew flown flying", "forget forgot forgotten forgetting", "hide hid hidden hiding", "lay laid laying", "lend lent lending", "read reading",
         "ride rode ridden riding", "rise rose risen rising", "seek sought seeking", "sell sold selling", "spend spent spending", "strike struck striking", "stick stuck sticking",
-        "wear wore worn wearing", "have has had having", "do does did done doing", "bleed bled", "burn burnt burned", "dig dug digging", "hang hung hanging", "shake shook shaken shaking", "slip slipped slipping", "sneak snuck sneaked",
+        "wear wore worn wearing", "have has had having", "do does did done doing", "bleed bled", "burn burnt burned", "dig dug digging", "hang hung hanging", "shake shook shaken shaking", "slip slipped slipping", "sneak snuck sneaked", "become became becoming",
     ).associate { l -> val p = l.split(" "); p[0] to (p + (p[0] + "s")).distinct() }
 
     private fun forms(v: String): List<String> {

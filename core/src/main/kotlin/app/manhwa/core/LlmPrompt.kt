@@ -213,6 +213,23 @@ Answer with exactly one line per input line, in the format `N| edited translatio
     fun stripRefineLabel(t: String): String = t.replace(Regex("(?i)^\\s*(final|draft|edited|source|traduction|brouillon)\\s*:\\s*"), "")
 
     /**
+     * Partage du terme français d'un titre coupé entre deux lignes (« Chunma The Heavenly » / « Demon » : « Démon Céleste » → « Démon » | « Céleste ») : autant de mots français en fin
+     * de première ligne que l'anglais en a (au prorata), le reste en tête de la seconde, dans l'ordre de lecture du français. null si le partage n'est pas sûr (terme d'un mot,
+     * équivalent avec remarques ou variantes, coupure introuvable).
+     */
+    internal fun frenchCut(firstLine: String, hit: GenrePacks.Hit): Pair<String, String>? {
+        val fr = hit.french.trim()
+        if (fr.any { it in "();/«»" } || fr.contains(" ou ")) return null
+        val f = fr.split(Regex("\\s+")); val e = hit.source.lowercase().split(Regex("\\s+"))
+        if (f.size < 2 || e.size < 2) return null
+        val a = firstLine.lowercase().replace('’', '\'').split(Regex("[^a-z0-9']+")).filter { it.isNotEmpty() }
+        // mots du terme anglais déjà en fin de première ligne
+        val k = (e.size - 1 downTo 1).firstOrNull { j -> a.size >= j && a.takeLast(j) == e.take(j) } ?: return null
+        val fk = Math.round(k.toDouble() * f.size / e.size).toInt().coerceIn(1, f.size - 1)
+        return f.take(fk).joinToString(" ") to f.drop(fk).joinToString(" ")
+    }
+
+    /**
      * [page] : les autres lignes du lot déjà traduites, données pour le contexte quand seules quelques lignes sont refaites (lignes absentes de la réponse ou mal placées, voir [TranslationAlign]).
      */
     fun user(texts: List<String>, history: List<Pair<String, String>>, glossary: List<GlossaryEntry>, series: String? = null, names: List<String> = emptyList(), hints: List<IdiomHints.Hit> = emptyList(), style: List<String> = emptyList(), page: List<Pair<String, String>> = emptyList(), premise: String? = null,
@@ -259,7 +276,9 @@ Answer with exactly one line per input line, in the format `N| edited translatio
         // titre ou nom coupé entre deux lignes (prompt 7) : le français se répartit sur les deux, dans l'ordre de lecture
         for (c in cutTerms) {
             val i = c.first
-            appendLine("Lines $i and ${i + 1} are one name or title cut in two: \"${oneLine(texts[i - 1])}\" + \"${oneLine(texts[i])}\" contains \"${c.hit.source}\" (= ${c.hit.french}). Write the French name once across the two lines, in reading order (line $i takes its beginning, line ${i + 1} the rest), never its words translated separately.")
+            val cut = frenchCut(texts[i - 1], c.hit)
+            val order = if (cut != null) "in French reading order: line $i ends with \"${cut.first}\", line ${i + 1} begins with \"${cut.second}\"" else "in reading order (line $i takes its beginning, line ${i + 1} the rest)"
+            appendLine("Lines $i and ${i + 1} are one name or title cut in two: \"${oneLine(texts[i - 1])}\" + \"${oneLine(texts[i])}\" contains \"${c.hit.source}\" (= ${c.hit.french}). Write the French name once across the two lines, $order, never its words translated separately.")
             appendLine()
         }
         kindNotes(texts, outside, thoughts).forEach { appendLine(it); appendLine() }

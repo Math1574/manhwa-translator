@@ -58,6 +58,16 @@ object TranslationChecks {
         "teacher", "sensei", "senpai", "kouhai", "hyung", "noona", "oppa", "unnie", "sunbae", "ajussi", "ajumma", "the", "my", "our", "dear", "great", "honorable", "respected",
         "majesty", "highness", "prince", "princess", "king", "queen", "duke", "general", "leader", "head", "patriarch", "matriarch", "son", "daughter",
     )
+    /** Négation anglaise sûre : « not », « never », « nothing », « nobody », « cannot », « n't » (et « n+t », « shouldn+have » lus de travers) ; « no » seul en début de phrase. */
+    private val negationEn = Regex("(?i)\\b(?:not|never|nothing|nobody|cannot)\\b|n['’+]t\\b|\\b(?:should|could|would|does|did|is|are|was|were|has|have|had|must|need|might)n\\+|(?:^|[.!?…]\\s+)no\\b(?=[\\s,!.?…]|$)")
+    /** Tournures négatives en anglais que le français dit sans négation (« no matter what » = quoi qu'il arrive, « I don't care » = je m'en fiche, « can't wait » = j'ai hâte). */
+    private val negationIdiom = Regex("(?i)\\bno matter\\b|\\bnever ?mind\\b|\\bno use\\b|\\bno (?:other )?choice but\\b|\\bnothing (?:but|more than|less than|other than)\\b|\\bnot long\\b|" +
+        "\\bnone other\\b|\\bcan['’]?t wait\\b|\\b(?:don['’]?t|doesn['’]?t|didn['’]?t) (?:care|mind|matter)\\b|\\bif (?:not|you don['’]?t|i don['’]?t|we don['’]?t)\\b|\\bwhy (?:don['’]?t|not)\\b|" +
+        "\\bout of nowhere\\b|\\bnot that\\b|\\bno way\\b|\\bno wonder\\b|\\bnot only\\b|\\bnot just\\b|\\bcan['’]?t help but\\b|\\bcan['’]?t imagine\\b|\\bcouldn['’]?t be (?:better|happier)\\b|" +
+        "\\ba nobody\\b|\\bdidn['’]?t mean to\\b|\\bhasn['’]?t been\\b|\\bnot bad\\b|\\bno problem\\b|\\bnot at all\\b|\\bno doubt\\b|\\bno sooner\\b|\\bnot even\\b|\\bdon['’]?t be (?:so |too )?\\w+")
+    /** Négation française, ou tournure qui en tient lieu (« sans », « impossible », « peu importe », « sinon »). */
+    private val negationFr = Regex("(?iu)(?<![\\p{L}])(?:ne|pas|jamais|plus|rien|personne|aucun|aucune|non|ni|guère|sans|nul|nulle|impossible|interdit|inutile|peu importe|quoi qu|sinon)(?![\\p{L}])|(?<![\\p{L}])n['’]")
+
     /** Mots de [callWords] qui accompagnent un titre sans en être un. */
     private val fillerCallWords = setOf("the", "my", "our", "dear", "great", "honorable", "respected", "young")
     private val frenchSubject = Regex("(?iu)(?<![\\p{L}'’-])(?:je|j['’]|tu|il|elle|nous|vous|ils|elles|on)(?![\\p{L}])")
@@ -111,6 +121,15 @@ object TranslationChecks {
                     val trWords = toks.map { it.lowercase() }.toSet()
                     if (nameWords.any { it !in trWords } || toks.size >= srcWords.size + 2)
                         out.add(Problem("ajout", "l'original n'est qu'un nom ou une interpellation : le reprendre tel quel, sans ajouter de phrase"))
+                }
+                // négation perdue (journal : « DIDN'T I SAY… » → « LE SEIGNEUR ALLAIT-IL… », ou la traduction d'une autre ligne) : l'original est négatif hors des tournures
+                // que le français dit sans négation (« no matter », « never mind », « I don't care »…), et la traduction n'a aucune négation. Seulement sur un texte lisible
+                // (au moins deux mots du dictionnaire, les trois cinquièmes connus) : « SHW NO », « er der do no » sont des fautes de lecture.
+                if (negationEn.containsMatchIn(src) && negationEn.containsMatchIn(negationIdiom.replace(src, " ")) && !negationFr.containsMatchIn(t)) {
+                    val ws = Regex("[A-Za-z]{2,}").findAll(src).map { it.value }.toList()
+                    val known = ws.count { lex.known(it) }
+                    if (known >= 2 && known * 5 >= ws.size * 3)
+                        out.add(Problem("négation", "l'original est à la forme négative et la traduction ne l'est plus (ou traduit une autre ligne) : traduire cette ligne-ci, avec sa négation"))
                 }
             }
         }

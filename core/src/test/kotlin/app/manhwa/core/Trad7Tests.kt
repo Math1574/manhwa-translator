@@ -72,6 +72,17 @@ fun trad7Tests() {
         T.eq("Je refuse de penser que tu as tort.", TranslationPost.frenchFixes("Je refuse de penser que tu as tort."), "« de penser » au milieu d'une phrase : inchangé")
     }
 
+    T.test("prompt 7 (banc du 07/12) : « LA UNION » → « L'UNION », « UN RANCUNE » → « UNE RANCUNE », sans toucher aux mots anglais recopiés") {
+        T.eq("LE CHEF DE L'UNION DES MENDIANTS", TranslationPost.grammar("THE LEADER OF THE BEGGARS' UNION", "LE CHEF DE LA UNION DES MENDIANTS"))
+        T.eq("de l'Union des Mendiants", TranslationPost.grammar("the beggars' union", "de la Union des Mendiants"))
+        T.eq("L'ACUPUNCTURE", TranslationPost.grammar("ACUPUNCTURE", "LE ACUPUNCTURE"))
+        T.eq("CONTRAIREMENT À MOI, LA A STAR SHAY", TranslationPost.grammar("UNLIKE ME, A STAR SHAY", "CONTRAIREMENT À MOI, LA A STAR SHAY"), "lettre seule : inchangé")
+        T.eq("BIENVENUE DANS PICK ME UP !", TranslationPost.grammar("WELCOME TO PICK ME UP!", "BIENVENUE DANS PICK ME UP !"), "titre recopié : inchangé")
+        T.eq("CONTRE QUI TU AS UNE RANCUNE ?", TranslationPost.frenchFixes("CONTRE QUI TU AS UN RANCUNE ?"))
+        T.eq("Il garde une rancune tenace.", TranslationPost.frenchFixes("Il garde un rancune tenace."))
+        T.eq("Un rancunier.", TranslationPost.frenchFixes("Un rancunier."), "autre mot : inchangé")
+    }
+
     T.test("prompt 7 : « HEY » → « HÉ », note du traducteur « T/N » → « N.d.T. »") {
         T.eq("HÉ~!", TranslationPost.hey("HEY~!", "HEY~!"))
         T.eq("Hé, attends !", TranslationPost.hey("Hey, wait!", "Hey, attends !"))
@@ -108,6 +119,28 @@ fun trad7Tests() {
         T.eq("heavenly demon sect", GenrePacks.splitAcross(ids, listOf("The Heavenly Demon", "Sect")).firstOrNull()?.hit?.source, "terme plus long coupé")
         val u = LlmPrompt.user(listOf("Chunma The Heavenly", "Demon"), emptyList(), emptyList(), cutTerms = cut.map { GenrePacks.Split(1, it.hit) })
         T.ok(u.contains("Lines 1 and 2 are one name or title cut in two"), u)
+        T.ok(u.contains("line 1 ends with \"Démon\", line 2 begins with \"Céleste\""), "partage français donné au modèle : $u")
+        T.eq("Démon" to "Céleste", LlmPrompt.frenchCut("Chunma The Heavenly", GenrePacks.Hit("heavenly demon", "Démon Céleste")))
+        T.eq("secte du Démon" to "Céleste", LlmPrompt.frenchCut("Leader of the Heavenly Demon", GenrePacks.Hit("heavenly demon sect", "secte du Démon Céleste")))
+        T.eq(null, LlmPrompt.frenchCut("Chunma The Heavenly", GenrePacks.Hit("heavenly demon", "Démon Céleste (titre)")), "équivalent avec remarque : pas de partage")
+        T.eq(null, LlmPrompt.frenchCut("Chunma The", GenrePacks.Hit("heavenly demon", "Démon Céleste")), "coupure introuvable")
+    }
+
+    T.test("prompt 7 (banc du 07/12) : négation perdue repérée (contresens ou traduction d'une autre ligne), jamais pour une tournure que le français dit sans négation") {
+        fun neg(s: String, t: String) = TranslationChecks.problems(s, t, "fr", emptyList(), null, lex).any { it.code == "négation" }
+        val lex2 = EnglishLexicon(listOf("i", "say", "the", "lord", "would", "be", "gathering", "troops", "you", "put", "any", "of", "those", "things", "matter", "what", "happens", "care", "about", "it", "they",
+            "have", "let", "me", "die", "there", "many", "but", "some", "are", "still", "nobody", "like", "a", "no", "shw", "is", "it's", "true", "way", "mean", "that", "soul", "can", "escape", "not", "at", "all", "long", "after", "never", "mind"),
+            listOf("i", "the", "you", "of", "it", "be", "a", "no", "not", "is", "are", "have"))
+        fun neg2(s: String, t: String) = TranslationChecks.problems(s, t, "fr", emptyList(), null, lex2).any { it.code == "négation" }
+        T.ok(neg2("DIDN'T I SAY THE LORD WOULD BE GATHERING TROOPS?", "MAIS LE SEIGNEUR ALLAIT-IL RASSEMBLER DES TROUPES ?"), "négation perdue")
+        T.ok(neg2("THERE AREN'T MANY, BUT SOME ARE STILL BREATHING.", "JE PEUX LEUR PRODIGUER LES PREMIERS SOINS."), "traduction d'une autre ligne")
+        T.ok(neg2("I shouldn+have let you die.", "J'aurais dû te laisser mourir."), "« n+t » lu de travers")
+        T.ok(neg2("No, it's not true.", "C'est vrai."), "« No » en tête")
+        for ((s, t) in listOf("NO MATTER WHAT HAPPENS..." to "QUOI QU'IL ARRIVE...", "I DON'T CARE ABOUT IT." to "JE M'EN FICHE.", "NEVER MIND." to "LAISSE TOMBER.",
+                "NOT LONG AFTER," to "PEU APRÈS,", "A NOBODY LIKE ME" to "UN INCONNU COMME MOI", "SHW NO" to "SHW NO", "DIDN'T I SAY THE LORD WOULD BE GATHERING TROOPS?" to "N'AVAIS-JE PAS DIT QUE LE SEIGNEUR RASSEMBLERAIT DES TROUPES ?",
+                "NOT AT ALL!" to "PAS DU TOUT !", "NO WAY!" to "IMPOSSIBLE !", "YOU CAN'T ESCAPE." to "TU NE PEUX PAS T'ÉCHAPPER.", "I can't wait to have all your love." to "J'ai hâte d'avoir tout ton amour."))
+            T.ok(!neg2(s, t), "pas de négation perdue : « $s » → « $t »")
+        T.ok(!neg("DIDN'T I SAY THE LORD WOULD BE GATHERING TROOPS?", "MAIS LE SEIGNEUR ALLAIT-IL RASSEMBLER DES TROUPES ?"), "texte trop peu lisible pour ce dictionnaire : rien")
     }
 
     T.test("prompt 7 : « 60 » lu pour « GO » derrière un verbe qui l'attend, jamais un vrai nombre") {
@@ -131,6 +164,7 @@ fun trad7Tests() {
         T.ok(IdiomHints.calques("WE'RE HERE.", "ON Y EST.").isEmpty(), "attendu n°9")
         T.ok(IdiomHints.calques("I GUESS HE REALLY IS ECCENTRIC. TO THINK HE'D OFFER SUCH A THING", "JE SUPPOSE. DE PENSER QU'IL PROPOSERAIT ÇA").isNotEmpty(), "attendu n°10")
         T.ok(IdiomHints.find(listOf("I'LL MAKE SURE TO TAKE CARE OF THE BEGGARS")).any { it.french.contains("régler son compte") }, "take care of : les deux sens")
+        T.ok(IdiomHints.find(listOf("YOU'VE TRULY BECOME A PROPER PHYSICIAN.")).isNotEmpty() && IdiomHints.find(listOf("YOU REALLY BECAME A PROPER PHYSICIAN.")).isNotEmpty(), "become / became")
     }
 
     T.test("diagnostic des retraductions : adresse sans l'identifiant de l'œuvre, clé et date gardées d'un démarrage à l'autre") {
