@@ -45,19 +45,48 @@ object TextNormalizer {
         return letters.length >= 4 && letters.count { it.isUpperCase() }.toFloat() / letters.length >= 0.8f
     }
 
-    /** Le lettrage d'origine est en majuscules : on garde cette apparence dans la traduction. */
-    fun matchCase(source: String, translated: String): String = if (isAllCaps(source)) translated.uppercase() else translated
+    /**
+     * Le lettrage d'origine est en majuscules : on garde cette apparence dans la traduction. [capsPage] : la page est écrite en capitales (voir [isCapsPage]) ; un cri court sans minuscule
+     * (« OW!! », « I AM. », moins de quatre lettres) ou un lettrage stylisé lu en casse mêlée (« If ONLY YOu weRe ») y passe aussi en capitales. Ils restaient en minuscules au milieu
+     * des bulles en capitales (« Aïe !! », « Oui. », « ... MAIS il semble que », journal du 05/12).
+     */
+    fun matchCase(source: String, translated: String, capsPage: Boolean = false): String =
+        if (isAllCaps(source) || (capsPage && capsLike(source))) translated.uppercase() else translated
+
+    /** Lettre capitale qui suit une minuscule dans un mot (« aNd », « faR », « weRe ») : la casse d'un lettrage en capitales mal lue, pas celle d'une phrase. */
+    private val caseNoise = Regex("\\p{Ll}\\p{Lu}")
+
+    /**
+     * Texte à traiter comme du lettrage en capitales, sur une page en capitales : aucune minuscule ; ou au moins 8 lettres dont la moitié en capitales ; ou deux mots au moins dont une
+     * capitale suit une minuscule (« ... BUT it seems THAT THis is as faR as you aNd I Will »). Une phrase en casse normale (« It's red. », « Hm~I think… ») n'en est pas un.
+     */
+    fun capsLike(text: String): Boolean {
+        // lettres à casse seulement : un texte coréen, japonais ou chinois n'a ni capitales ni minuscules (sa traduction garde la casse du modèle)
+        val letters = text.filter { it.isUpperCase() || it.isLowerCase() }
+        if (letters.isEmpty()) return false
+        if (letters.none { it.isLowerCase() }) return true
+        if (letters.length >= 8 && letters.count { it.isUpperCase() } * 2 >= letters.length) return true
+        return text.split(Regex("[^\\p{L}]+")).count { caseNoise.containsMatchIn(it) } >= 2
+    }
+
+    /** Page écrite en capitales : au moins trois textes de 8 lettres ou plus, dont 70 % sans aucune minuscule (même règle que la lecture de la page). */
+    fun isCapsPage(texts: List<String>): Boolean {
+        val big = texts.filter { t -> t.count { it.isUpperCase() || it.isLowerCase() } >= 8 }
+        if (big.size < 3) return false
+        return big.count { t -> t.none { it.isLowerCase() } } >= 0.7 * big.size
+    }
 
     /**
      * Le texte de bulle est souvent en majuscules, ce qui dégrade nettement la traduction automatique.
      * Si plus de 80 % des lettres sont en capitales, on passe en casse de phrase. Les jetons du glossaire sont conservés.
+     * [capsPage] : sur une page en capitales, un texte lu en casse mêlée (voir [capsLike]) passe lui aussi en casse de phrase : le modèle recopiait sa casse (« MAIS il semble que »).
      */
-    fun fixCase(text: String): String {
+    fun fixCase(text: String, capsPage: Boolean = false): String {
         val tokens = ArrayList<String>()
         val masked = tokenRe.replace(text) { tokens.add(it.value); "\uE000${tokens.size - 1}\uE001" }
         val letters = masked.filter { it.isLetter() }
         if (letters.length < 4) return text
-        if (letters.count { it.isUpperCase() }.toFloat() / letters.length < 0.8f) return text
+        if (letters.count { it.isUpperCase() }.toFloat() / letters.length < 0.8f && !(capsPage && capsLike(masked))) return text
         val sb = StringBuilder()
         var cap = true
         for (ch in masked.lowercase()) {

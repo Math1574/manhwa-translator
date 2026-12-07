@@ -1,14 +1,18 @@
 {
  "variants": {
-  "v6": "variant=6 memory=1",
-  "v6b": {
+  "base": {
    "opts": "variant=6 memory=1",
+   "ref": "591637935fb54fceb6f2c24d070856139ac594c5"
+  },
+  "v7": "variant=7 memory=1",
+  "v7g": {
+   "opts": "variant=7 memory=1 greedy=1",
    "shards": [
     "tang-1",
     "tang-2",
-    "hua-1",
-    "lookism",
-    "survivalism"
+    "tang-3",
+    "tang-4",
+    "hua-1"
    ]
   }
  },

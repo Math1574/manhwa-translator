@@ -65,6 +65,9 @@ class ResultCache(private val dir: File, private val maxEntries: Int = 64, priva
         evictDisk()
     }
 
+    /** La page de clé [keyId] (voir [CacheKey.id]) est-elle encore rangée sur le disque ? (diagnostic des retraductions) */
+    @Synchronized fun hasFile(keyId: String): Boolean = File(dir, "$keyId.page").exists()
+
     @Synchronized fun diskBytes(): Long = dir.listFiles { f -> f.name.endsWith(".page") }?.sumOf { it.length() } ?: 0L
 
     @Synchronized fun clear() {

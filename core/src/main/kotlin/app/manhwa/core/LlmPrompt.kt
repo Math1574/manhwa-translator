@@ -12,9 +12,11 @@ object LlmPrompt {
     /**
      * Version courante du prompt (le banc d'essai de traduction compare plusieurs versions). 6 (28/11) : même consigne que la 5 ; lignes hors bulle signalées (narration, pensées,
      * cartouches), pensées entre parenthèses, ligne refaite seule avec ses voisines, les notes et le synopsis de l'œuvre ; mémoire de l'œuvre nourrie par les seules lignes réussies
-     * du premier coup et répliques d'exemple confirmées par deux chapitres.
+     * du premier coup et répliques d'exemple confirmées par deux chapitres. 7 (07/12) : même consigne ; expressions du journal du 05/12 (calques, faux amis, contresens), titre coupé entre
+     * deux lignes signalé, réplique faite d'un nom seul contrôlée (pas de phrase ajoutée), retouches sûres de fin de ligne (« qu'est-ce qui se passe », « toi et moi », « c'est un »,
+     * « HÉ », « N.d.T. »).
      */
-    const val CURRENT = 6
+    const val CURRENT = 7
 
     fun system(source: String, target: String, variant: Int = CURRENT): String =
         if (variant == 1 || target != "fr") systemV1(source, target) else if (variant >= 5) systemV5(source) else if (variant >= 4) systemV4(source) else systemV2(source, extended = variant >= 3)
@@ -214,7 +216,8 @@ Answer with exactly one line per input line, in the format `N| edited translatio
      * [page] : les autres lignes du lot déjà traduites, données pour le contexte quand seules quelques lignes sont refaites (lignes absentes de la réponse ou mal placées, voir [TranslationAlign]).
      */
     fun user(texts: List<String>, history: List<Pair<String, String>>, glossary: List<GlossaryEntry>, series: String? = null, names: List<String> = emptyList(), hints: List<IdiomHints.Hit> = emptyList(), style: List<String> = emptyList(), page: List<Pair<String, String>> = emptyList(), premise: String? = null,
-             notes: List<String> = emptyList(), terms: List<GenrePacks.Hit> = emptyList(), examples: List<Pair<String, String>> = emptyList(), outside: List<Int> = emptyList(), thoughts: Boolean = false): String = buildString {
+             notes: List<String> = emptyList(), terms: List<GenrePacks.Hit> = emptyList(), examples: List<Pair<String, String>> = emptyList(), outside: List<Int> = emptyList(), thoughts: Boolean = false,
+             cutTerms: List<GenrePacks.Split> = emptyList()): String = buildString {
         if (names.isNotEmpty()) { appendLine("Names and terms of this chapter to keep exactly as written (never translate them): ${names.joinToString(", ")}"); appendLine() }
         if (style.isNotEmpty()) { appendLine("Established in this chapter (keep it consistent):"); style.forEach { appendLine("- $it") }; appendLine() }
         if (!series.isNullOrBlank()) { appendLine("Series: $series (background only: never put the series title or its words in a translation unless the source line itself contains them)"); appendLine() }
@@ -251,6 +254,12 @@ Answer with exactly one line per input line, in the format `N| edited translatio
         if (splits.isNotEmpty()) {
             appendLine("Sentences cut in two, with other lines in between: the second part continues the first one. Translate the second part so that it reads as the end of that same French sentence (not as a new sentence, never word for word), and keep each part on its own numbered line:")
             splits.forEach { appendLine("- line ${it.first} \"${oneLine(texts[it.first - 1])}\" continues in line ${it.second} \"${oneLine(texts[it.second - 1])}\"") }
+            appendLine()
+        }
+        // titre ou nom coupé entre deux lignes (prompt 7) : le français se répartit sur les deux, dans l'ordre de lecture
+        for (c in cutTerms) {
+            val i = c.first
+            appendLine("Lines $i and ${i + 1} are one name or title cut in two: \"${oneLine(texts[i - 1])}\" + \"${oneLine(texts[i])}\" contains \"${c.hit.source}\" (= ${c.hit.french}). Write the French name once across the two lines, in reading order (line $i takes its beginning, line ${i + 1} the rest), never its words translated separately.")
             appendLine()
         }
         kindNotes(texts, outside, thoughts).forEach { appendLine(it); appendLine() }

@@ -16,10 +16,12 @@ class TermRefresh(private val translator: TranslationEngine) {
     fun retranslate(result: PageResult, indices: List<Int>, g: Glossary, source: String, target: String): Map<Int, String> {
         if (indices.isEmpty()) return emptyMap()
         val clean = indices.map { i -> result.blocks[i].let { it.repaired.ifEmpty { it.source } } }
+        // page en capitales : même casse qu'à la traduction de la page (voir TextNormalizer.matchCase)
+        val capsPage = TextNormalizer.isCapsPage(result.blocks.map { it.source })
         val llm = translator.usesGlossaryPrompt()
         val prot = clean.map { c ->
-            if (llm) Protected(TextNormalizer.fixCase(c), emptyMap())
-            else g.protect(c).let { p -> p.copy(text = TextNormalizer.fixCase(p.text)) }
+            if (llm) Protected(TextNormalizer.fixCase(c, capsPage), emptyMap())
+            else g.protect(c).let { p -> p.copy(text = TextNormalizer.fixCase(p.text, capsPage)) }
         }
         val terms = if (llm) g.terms().filter { t -> clean.any { it.contains(t.source, ignoreCase = true) } } else emptyList()
         fun run(texts: List<String>): List<String> =
@@ -28,12 +30,12 @@ class TermRefresh(private val translator: TranslationEngine) {
         val out = LinkedHashMap<Int, String>()
         val batch = try { run(prot.map { it.text }) } catch (e: Exception) { null }
         if (batch != null && batch.size == indices.size) {
-            indices.forEachIndexed { k, i -> out[i] = TextNormalizer.matchCase(clean[k], finish(g, prot[k], batch[k], clean[k], source, target)) }
+            indices.forEachIndexed { k, i -> out[i] = TextNormalizer.matchCase(clean[k], finish(g, prot[k], batch[k], clean[k], source, target), capsPage) }
         } else {
             indices.forEachIndexed { k, i ->
                 try {
                     val one = run(listOf(prot[k].text)).single()
-                    out[i] = TextNormalizer.matchCase(clean[k], finish(g, prot[k], one, clean[k], source, target))
+                    out[i] = TextNormalizer.matchCase(clean[k], finish(g, prot[k], one, clean[k], source, target), capsPage)
                 } catch (e: Exception) { /* ce bloc garde sa traduction actuelle */ }
             }
         }

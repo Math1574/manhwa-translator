@@ -17,7 +17,8 @@ import java.time.Duration
  * chapitres déjà lus optionnels dans <entrée sans .tsv>.warm.tsv (mêmes colonnes + traduction du journal) : ils nourrissent la mémoire de l'œuvre sans appeler le modèle,
  * comme si le lecteur les avait lus avant.
  * Sortie : chapitre \t page \t n° \t texte lu \t traduction \t durée de la page (ms) \t détail des appels \t problèmes du premier jet ; <sortie>.memory : la mémoire de chaque œuvre à la fin.
- * Options : variant=<n> (version du prompt) ; memory=1 (mémoire de l'œuvre et lettres mal lues, comme l'application à partir du prompt 5).
+ * Options : variant=<n> (version du prompt) ; memory=1 (mémoire de l'œuvre et lettres mal lues, comme l'application à partir du prompt 5) ; greedy=1 (choix le plus probable à chaque mot).
+ * Comme l'application : un fragment hors bulle sans contenu (« of of », « At. ») n'est pas traduit (sortie « <ÉCARTÉ> ») et la casse suit la page (page en capitales).
  */
 fun main(args: Array<String>) {
     val input = File(args[0]); val output = File(args[1]); val url = args[2]; val lexDir = File(args[3])
@@ -44,6 +45,7 @@ fun main(args: Array<String>) {
     }
     val tr = LlmTranslator(backend) { lex }
     opts["variant"]?.toIntOrNull()?.let { tr.promptVariant = it }
+    if (opts["greedy"] == "1") tr.sampling = LlmSampling(1, 1.0, 1.0)
 
     class Row(val chapter: String, val series: String, val page: String, val clean: String, val src: String, val tr: String = "", val kind: String = "")
     fun read(f: File) = f.readLines().filter { it.isNotBlank() }.map { l -> val p = l.split('\t'); Row(p[0], p[1], p[2], p[3], p.getOrElse(4) { p[3] }, p.getOrElse(5) { "" }, p.getOrElse(6) { "" }) }
@@ -65,7 +67,7 @@ fun main(args: Array<String>) {
             if (key.first != chapter) { chapter = key.first; chapterMemory.reset() }
             val m = memoryOf(blocks[0].series)
             for (b in blocks) m.observeReading(b.src, lex)
-            val texts = blocks.map { TextNormalizer.fixCase(it.clean) }
+            val texts = blocks.map { TextNormalizer.fixCase(it.clean, TextNormalizer.isCapsPage(blocks.map { b -> b.clean })) }
             // comme l'application : prompt 6, seules les lignes sans problème au contrôle apprennent de leur traduction (ici, celles du journal) ; avant, toutes
             val names = chapterMemory.namesToKeep()
             val trusted = if (v6) texts.indices.map { TranslationChecks.problems(texts[it], blocks[it].tr, "fr", names).isEmpty() } else null
@@ -91,19 +93,23 @@ fun main(args: Array<String>) {
         val m = if (useMemory) memoryOf(blocks[0].series) else null
         tr.series = m
         val cleans = blocks.map { b -> if (m == null) b.clean else OcrRepair.repairWithSeries(b.src, lex, tr.chapterNames(), m, tr.seriesPremise) }
-        val texts = cleans.map { TextNormalizer.fixCase(it) }
+        // comme la lecture de la page dans l'application : page en capitales, fragments hors bulle écartés
+        val capsPage = TextNormalizer.isCapsPage(cleans)
+        val keep = blocks.indices.filter { i -> !(blocks[i].kind == "FREE" && JunkFilter.isFragment(cleans[i], lex, tr.chapterNames())) }
+        val texts = keep.map { TextNormalizer.fixCase(cleans[it], capsPage) }
         tr.beginCallLog()
         val t0 = System.currentTimeMillis()
-        val kinds = blocks.map { it.kind }.takeIf { k -> k.all { it.isNotEmpty() } }
-        val res = try { tr.translate(texts, "en", "fr", emptyList(), kinds = kinds) } catch (e: Throwable) { println("échec de la page ${key.second} : $e"); null }
+        val kinds = keep.map { blocks[it].kind }.takeIf { k -> k.all { it.isNotEmpty() } }
+        val res = if (texts.isEmpty()) emptyList() else try { tr.translate(texts, "en", "fr", emptyList(), kinds = kinds) } catch (e: Throwable) { println("échec de la page ${key.second} : $e"); null }
         val ms = System.currentTimeMillis() - t0
         val calls = (tr.lastCallDetail() ?: "").replace('\t', ' ').replace('\n', ' ')
-        val report = if (res != null) tr.lastReport else emptyList()
+        val report = if (res != null && texts.isNotEmpty()) tr.lastReport else emptyList()
         blocks.forEachIndexed { i, b ->
             val clean = cleans[i]
-            val t = res?.getOrNull(i)?.let { TranslationEcho.strip(clean, TextNormalizer.matchCase(clean, it), b.src) } ?: "<ÉCHEC>"
+            val k = keep.indexOf(i)
+            val t = if (k < 0) "<ÉCARTÉ>" else res?.getOrNull(k)?.let { TranslationEcho.strip(clean, TextNormalizer.matchCase(clean, it, capsPage), b.src) } ?: "<ÉCHEC>"
             // problèmes du premier jet (ce qui a déclenché une correction) : « code+code|corrigé|refait »
-            val rep = report.getOrNull(i)?.let { r -> r.initial.joinToString("+") + "|" + (if (r.fixed) "corrigé" else "") + "|" + (if (r.retried) "refait" else "") } ?: ""
+            val rep = (if (k < 0) null else report.getOrNull(k))?.let { r -> r.initial.joinToString("+") + "|" + (if (r.fixed) "corrigé" else "") + "|" + (if (r.retried) "refait" else "") } ?: ""
             out.write(listOf(key.first, key.second, i.toString(), clean, t, ms.toString(), calls, rep).joinToString("\t") { it.replace('\t', ' ').replace('\n', ' ') })
             out.newLine()
         }

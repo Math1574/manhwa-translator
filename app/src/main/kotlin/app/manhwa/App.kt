@@ -102,6 +102,8 @@ class AppGraph(ctx: Context) {
     val cache = ResultCache(File(ctx.filesDir, "cache"), maxEntries = 64, maxDiskBytes = 100L * 1024 * 1024)
     /** Dessin déjà fait des pages traduites (réaffichage sans redessiner, voir [app.manhwa.core.RenderCache]). */
     val renderCache = app.manhwa.core.RenderCache(File(ctx.filesDir, "render"))
+    /** Images déjà traduites et leur clé de cache : dit au journal pourquoi une image est traduite une seconde fois (voir [app.manhwa.core.TranslationSeen]). */
+    val seen = app.manhwa.core.TranslationSeen(File(ctx.filesDir, "seen_pages.tsv"))
     val glossary = GlossaryStore(File(ctx.filesDir, "glossary.tsv"))
     val models = TranslationModels(ctx)
     val library = LibraryStore(File(ctx.filesDir, "library.tsv"))

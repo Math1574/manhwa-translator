@@ -909,6 +909,12 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             (try { JunkFilter.isTinyDebris(t, lexicon, graph.gemma.chapterNames()) } catch (_: Throwable) { false }) || repeatedAcrossPages(t, keysById[c.id]?.imageHash ?: c.id))
     }
 
+    /** Fragment hors bulle sans contenu (« of of », « At. », « ING ») : laissé tel quel, comme un débris (voir JunkFilter.isFragment) ; les noms du chapitre sont épargnés. */
+    private fun fragmentRule(s: AppSettings, lexicon: EnglishLexicon): (String) -> Boolean = { t ->
+        s.source.code != "ja" && s.source.code != "ko" && !s.source.code.startsWith("zh") &&
+            (try { JunkFilter.isFragment(t, lexicon, graph.gemma.chapterNames()) } catch (_: Throwable) { false })
+    }
+
     // ---------- textes écartés : les voir et les traduire d'un appui ----------
 
     /**
@@ -982,6 +988,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         return PagePipeline(
             graph.cache, timedOcr, TranslationEngine { t, _, _ -> t }, "scan",
             junk = junkRule(c, s, lexicon),
+            fragment = fragmentRule(s, lexicon),
             isSfx = { t, kind, rel -> skipSfx && Onomatopoeia.isSfx(t, kind, rel, lexicon) },
             owns = { b -> !(ctxH > 0 || nextTakes) || Seams.owns(b.box, b.container, b.zone, ctxH, imageH, nextTakes) },
         )
@@ -1849,6 +1856,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             // l'anglais est lu par OCR avec beaucoup de bruit : on écarte filigranes et débris, puis on répare mots collés et chiffres parasites
             // un texte libre sans zone du détecteur est écarté s'il ne contient aucun mot reconnu, même en gros lettrage (décor lu comme du texte : « IC », « RIC », « PY »)
             junk = junkRule(c, s, lexicon),
+            fragment = fragmentRule(s, lexicon),
             isSfx = { t, kind, rel -> skipSfx && Onomatopoeia.isSfx(t, kind, rel, lexicon) },
             // lettres que le lettrage de l'œuvre fait lire de travers (« P » pour « D » dans tout un chapitre) : apprises au fil des pages, corrigées avant le reste de la réparation ;
             // noms coupés par la lecture (« PEN ELOPE ») recollés d'après les noms de l'œuvre et de son synopsis
@@ -2052,11 +2060,26 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         out.result.blocks.forEach { b ->
             blocks.put(
                 JSONObject().put("src", b.source).put("rep", b.repaired).put("tr", b.translated).put("k", b.kind)
-                    .put("p", JSONArray(TranslationChecks.problems(b.source, b.translated, target).map { it.code })),
+                    .put("p", JSONArray(TranslationChecks.problems(b.repaired.ifEmpty { b.source }, b.translated, target).map { it.code })),
             )
         }
+        // image déjà traduite : depuis quand, sous quelle clé, et si sa page rangée existe encore (la raison d'une retraduction se lit dans le journal)
+        val seenBefore = try {
+            keysById[c.id]?.takeIf { !graph.cache.isolated }?.let { key ->
+                val pk = app.manhwa.core.TranslationSeen.pageKey(pageUrl, c.id)
+                val desc = "${key.source}|${key.engineId}|${key.imageHash.take(12)}"
+                val now = System.currentTimeMillis()
+                val prev = graph.seen.lookup(pk)
+                graph.seen.record(pk, key.id, desc, now)
+                prev?.let { p ->
+                    JSONObject().put("h", Math.round((now - p.time) / 360_000.0) / 10.0).put("memeCle", p.keyId == key.id).put("pageRangee", graph.cache.hasFile(p.keyId))
+                        .apply { if (p.keyId != key.id) put("avant", p.desc).put("maintenant", desc) }
+                }
+            }
+        } catch (_: Throwable) { null }
         graph.journal.add(
             JSONObject().put("t", System.currentTimeMillis()).put("type", "page").put("url", pageUrl).put("series", app.manhwa.core.SeriesHint.fromUrl(pageUrl) ?: "")
+                .apply { if (seenBefore != null) put("dejaTraduite", seenBefore) }
                 .put("memory", try { graph.gemma.core.series?.let { m -> synchronized(m) { m.summary() } } ?: "" } catch (_: Throwable) { "" })
                 .put("engine", engineId).put("img", c.id).put("w", out.result.imageWidth).put("h", out.result.imageHeight).put("ms", ms)
                 .put("fetch", fetchInfo[c.id]?.first ?: "").put("fetchMs", fetchInfo[c.id]?.second ?: 0L).put("fetchWhy", fetchInfo[c.id]?.third ?: "")

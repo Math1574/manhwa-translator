@@ -42,7 +42,17 @@ jobs:
           curl -sSfL -o /tmp/kc.zip https://github.com/JetBrains/kotlin/releases/download/v2.4.0/kotlin-compiler-2.4.0.zip
           unzip -q /tmp/kc.zip -d /tmp/kc
       - name: Compilation du cœur et du banc
-        run: /tmp/kc/kotlinc/bin/kotlinc -jvm-target 17 -nowarn -d /tmp/bench.jar core/src/main/kotlin ci/tbench/TranslationBench.kt 2>&1 | grep -v '^warning' | head -40; ls -la /tmp/bench.jar
+        run: |
+          # variante « ref » : le cœur et le banc d'une autre version (comparaison avant / après dans la même exécution, mêmes données)
+          SRC=.
+          if [ -n "${{ matrix.ref }}" ]; then
+            # jamais de repli silencieux sur la version courante : la comparaison serait faussée
+            git fetch -q --depth=1 origin "${{ matrix.ref }}" || { echo "version de référence ${{ matrix.ref }} introuvable"; exit 1; }
+            git worktree add -q /tmp/src FETCH_HEAD || exit 1
+            SRC=/tmp/src
+            git -C /tmp/src log --oneline -1
+          fi
+          /tmp/kc/kotlinc/bin/kotlinc -jvm-target 17 -nowarn -d /tmp/bench.jar $SRC/core/src/main/kotlin $SRC/ci/tbench/TranslationBench.kt 2>&1 | grep -v '^warning' | head -40; ls -la /tmp/bench.jar
       - name: Données
         run: python3 ci/tbench/unpack.py ci/tbench/data.bin /tmp/data
       - name: Serveur du modèle

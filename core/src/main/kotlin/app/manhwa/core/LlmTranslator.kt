@@ -37,6 +37,8 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
     @Volatile var series: SeriesMemory? = null
     /** Chapitre en cours (adresse de la page) : la mémoire de l'œuvre note de quel chapitre vient chaque réplique d'exemple (voir [SeriesMemory.Example]). */
     @Volatile var chapterKey: String = ""
+    /** Échantillonnage imposé à toutes les demandes (banc d'essai : choix le plus probable) ; null = réglages habituels de chaque demande. */
+    @Volatile var sampling: LlmSampling? = null
     /** Taille de la fenêtre du moteur (consigne + message + réponse), en jetons : le message est raccourci (dialogue précédent d'abord) pour y tenir. */
     @Volatile var contextTokens: Int = 4096
 
@@ -112,6 +114,8 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
         if (promptVariant >= 5 && source == "en") final = final.mapIndexed { i, t -> if (foreignBlock(texts[i])) texts[i] else t }
         if ((refine || refinePass) && target == "fr") final = refineDraft(texts, final, glossary)
         final = checkAndFix(texts, final, target, source, glossary, outside)
+        // retouches sûres sur les lignes finies, refaites comprises (elles ne passaient pas par les retouches du premier jet) : grammaire, « HÉ », « N.d.T. »
+        if (target == "fr" && promptVariant >= 7) final = final.mapIndexed { i, t -> TranslationPost.finishLine(texts[i], t) }
         if (target == "fr" && promptVariant >= 4) final = final.mapIndexed { i, t -> TranslationPost.rescueStutter(texts[i], TranslationPost.stutter(texts[i], t)) }   // « B-BUT » → « M-MAIS » ; « Y-YOU… » recopié → « T-TOI… »
         // la page a changé pendant la traduction (le contexte a été oublié) : ce dialogue n'appartient plus au chapitre en cours
         // prompt 6 : seules les lignes réussies du premier coup (ni refaites, ni corrigées après contrôle) apprennent à la mémoire du chapitre et à celle de l'œuvre ce qui se lit
@@ -196,7 +200,7 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
             val system = LlmPrompt.refineSystem()
             val u = LlmPrompt.refineUser(texts, draft, recentDialogue(), glossary, seriesTitle, seriesPremise, keptNames(), styleNotes("fr"))
             inLen = system.length + u.length
-            val r = backend.generate(system, u, LlmSampling(20, 0.9, 0.15), LlmPrompt.maxOutputTokens(texts))
+            val r = backend.generate(system, u, sampling ?: LlmSampling(20, 0.9, 0.15), LlmPrompt.maxOutputTokens(texts))
             setup = r.setupMs; outLen = r.text.length
             // une ligne relue vide, ou qui ne correspond plus à son texte (relecture décalée), garde le brouillon
             val edited = LlmPrompt.parse(r.text, texts.size, texts).mapIndexed { i, t -> t?.let { LlmPrompt.stripRefineLabel(it) }?.takeIf { it.isNotBlank() } ?: draft[i] }
@@ -213,11 +217,13 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
      */
     private fun checkAndFix(texts: List<String>, draft: List<String>, target: String, source: String, glossary: List<GlossaryEntry>, outside: Set<Int> = emptySet()): List<String> {
         val names = namesFor(texts, target)
+        // prompt 7 : le dictionnaire repère une réplique faite d'un nom seul (la traduction n'y ajoute pas de phrase)
+        val lex = if (promptVariant >= 7) try { lexicon() } catch (_: Throwable) { null } else null
         // tutoiement et genre du narrateur établis par le chapitre ; chaque ligne de la page y est ajoutée une fois finie, pour que la suivante s'y accorde
         val style = synchronized(ctxLock) { memory.styleCopy() }
         val out = draft.toMutableList(); val reports = ArrayList<LineReport>()
         for (i in out.indices) {
-            var probs = TranslationChecks.problems(texts[i], out[i], target, names, style)
+            var probs = TranslationChecks.problems(texts[i], out[i], target, names, style, lex)
             val initial = probs.map { it.code }
             var retried = false; var fixed = false
             if (probs.isNotEmpty()) {
@@ -229,7 +235,7 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
                 ) else null
                 val again = try { askFix(texts[i], out[i], probs.map { "${it.code}: ${it.detail}" }, source, target, glossary, names, if (target == "fr" && promptVariant >= 4) style.hints() else emptyList(), ctx) } catch (e: Throwable) { null }
                 if (again != null) {
-                    val p2 = TranslationChecks.problems(texts[i], again, target, names, style)
+                    val p2 = TranslationChecks.problems(texts[i], again, target, names, style, lex)
                     if (p2.size < probs.size) { out[i] = again; fixed = p2.isEmpty(); probs = p2 }
                 }
             }
@@ -257,7 +263,7 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
             val u = LlmPrompt.fixUser(text, previous, problems, historyFor().takeLast(if (promptVariant >= 5) SHORT_HISTORY else HISTORY_MAX), gloss, names, hints, styleHints,
                 before = ctx?.before ?: emptyList(), after = ctx?.after ?: emptyList(), notes = notes, premise = if (ctx != null) seriesPremise else null, examples = examples, outside = ctx?.outside == true)
             inLen += u.length
-            val r = backend.generate(system, u, LlmSampling(20, 0.9, 0.1), LlmPrompt.maxOutputTokens(listOf(text)))
+            val r = backend.generate(system, u, sampling ?: LlmSampling(20, 0.9, 0.1), LlmPrompt.maxOutputTokens(listOf(text)))
             setup = r.setupMs; outLen = r.text.length
             return LlmPrompt.parse(r.text, 1, listOf(text)).firstOrNull()
         } finally { note("fix", t0, setup, inLen, outLen) }
@@ -274,14 +280,16 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
                 val notes = try { mem?.promptNotes(texts, lexicon(), seriesPremise) ?: emptyList() } catch (_: Throwable) { emptyList() }
                 // prompt 6 : seulement des répliques confirmées par deux chapitres, jamais contre le glossaire
                 val examples = try { mem?.termExamples(texts, lexicon(), 3, glossary, agreed = promptVariant >= 6) ?: emptyList() } catch (_: Throwable) { emptyList() }
-                val terms = genreTerms(texts, glossary)
+                // prompt 7 : nom ou titre du genre coupé entre deux lignes (« Chunma The Heavenly » / « Demon ») ; son équivalent rejoint les termes d'usage
+                val cut = if (promptVariant >= 7 && texts.size >= 2) try { GenrePacks.splitAcross(genreIds(), texts).filter { c -> glossary.none { g -> g.source.equals(c.hit.source, ignoreCase = true) } } } catch (_: Throwable) { emptyList() } else emptyList()
+                val terms = genreTerms(texts, glossary).let { t -> t + cut.map { it.hit }.filter { h -> t.none { it.source == h.source } } }
                 fit(system, texts, if (kind == "miss" && texts.size == 1) SHORT_HISTORY else HISTORY_MAX) { hist, withNotes ->
                     LlmPrompt.user(texts, hist, glossary, series, namesFor(texts, target), hints, styleNotes(target), page, seriesPremise, if (withNotes) notes else emptyList(), terms, if (withNotes) examples else emptyList(),
-                        outside = outside.map { it + 1 }.sorted(), thoughts = promptVariant >= 6)
+                        outside = outside.map { it + 1 }.sorted(), thoughts = promptVariant >= 6, cutTerms = cut)
                 }
             } else LlmPrompt.user(texts, historyFor(), glossary, series, keptNames(), hints, styleNotes(target), page, if (target == "fr") seriesPremise else null)
             inLen += u.length
-            val r = backend.generate(system, u, LlmSampling(20, 0.9, 0.15), LlmPrompt.maxOutputTokens(texts))
+            val r = backend.generate(system, u, sampling ?: LlmSampling(20, 0.9, 0.15), LlmPrompt.maxOutputTokens(texts))
             setup = r.setupMs; outLen = r.text.length
             val reply = r.text
             lastReply = reply
@@ -297,11 +305,13 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
         } finally { note(kind, t0, setup, inLen, outLen) }
     }
 
+    /** Genres de l'œuvre (arts martiaux, fantasy de cour…), d'après sa mémoire, son titre et son synopsis. */
+    private fun genreIds(): Set<String> = try { series?.genres(seriesTitle, seriesPremise) ?: GenrePacks.detect(emptyMap(), seriesTitle, seriesPremise) } catch (_: Throwable) { emptySet() }
+
     /** Termes d'usage du genre de l'œuvre présents dans [texts] ; un terme que le glossaire de l'utilisateur fixe déjà n'est pas répété. */
     private fun genreTerms(texts: List<String>, glossary: List<GlossaryEntry>): List<GenrePacks.Hit> {
-        val ids = try { series?.genres(seriesTitle, seriesPremise) ?: GenrePacks.detect(emptyMap(), seriesTitle, seriesPremise) } catch (_: Throwable) { emptySet() }
         val user = glossary.map { it.source.lowercase() }.toSet()
-        return GenrePacks.find(ids, texts).filter { it.source !in user }
+        return GenrePacks.find(genreIds(), texts).filter { it.source !in user }
     }
 
     /**
