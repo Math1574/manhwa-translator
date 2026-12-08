@@ -291,6 +291,13 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     private var resumeUrl = ""
     /** Chapitre commencé ouvert sans passer par la bibliothèque : proposition « Reprendre à X % ». */
     var resumeOffer by mutableIntStateOf(0)
+    /**
+     * La page ouverte est en français (site de scans VF) : la traduction automatique ne l'a pas prise (proposition « Page en français · Traduire »). Voir [PageLanguage]
+     * et [checkLanguage].
+     */
+    var frenchPage by mutableStateOf(false)
+    /** Langue de la page ouverte : vrai en français, faux sinon, nul tant qu'on ne l'a pas regardée. */
+    private var pageFrench: Boolean? = null
     private val candidatesById = ConcurrentHashMap<String, Candidate>()
     /** Change à chaque nouvelle page : un rafraîchissement différé (file pleine) d'une page quittée est abandonné. */
     @Volatile private var pageEpoch = 0
@@ -738,7 +745,9 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 pageEpoch++
                 pageUrl = if (url.startsWith("http")) url else null
                 graph.adFilters.log.newPage()
-                if (translateOn && url.startsWith("http") && (testing || BrowsingLibrary.looksLikeChapter(url))) warmUp()   // les modèles se chargent pendant que la page arrive
+                frenchPage = false; pageFrench = null
+                // les modèles se chargent pendant que la page arrive (pas sur un site déjà vu en français : on n'y traduira pas)
+                if (translateOn && url.startsWith("http") && (testing || BrowsingLibrary.looksLikeChapter(url)) && !(knownFrenchSite(url) && skipsFrench(url))) warmUp()
                 try { view.settings.setSupportMultipleWindows(blockerOn(url)) } catch (_: Throwable) {}   // bloqueur éteint : comportement normal du navigateur
                 if (!guardAtDocumentStart) view.evaluateJavascript(AdGuardScript.JS, null)
                 graph.gemma.seriesTitle = if (url.startsWith("http")) app.manhwa.core.SeriesHint.fromUrl(url) else null
@@ -772,8 +781,9 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                         resumeOffer = if (p != null && !p.done && p.percent in 5..93) p.percent else 0
                     }
                 }
-                // traduction pendant la lecture (bouton Original | Traduit) : seulement les pages de chapitre, pas les accueils ni les listes d'œuvres
-                if (translateOn && url.startsWith("http") && (testing || BrowsingLibrary.looksLikeChapter(url))) start(false)
+                // traduction pendant la lecture (bouton Original | Traduit) : seulement les pages de chapitre, pas les accueils ni les listes d'œuvres, et pas les pages en français ;
+                // la langue de toute page est regardée (et notée dans la bibliothèque : ses chapitres s'y rangent comme « VF »)
+                if (url.startsWith("http")) checkLanguage(view, url, translateOn && (testing || BrowsingLibrary.looksLikeChapter(url)))
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -1603,7 +1613,74 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         pageEpoch++
         releaseLatch()
         if (!active) return
-        if (translateOn && BrowsingLibrary.looksLikeChapter(currentUrl)) start(false) else active = false
+        val wv = webView
+        if (translateOn && BrowsingLibrary.looksLikeChapter(currentUrl) && wv != null) { active = false; checkLanguage(wv, currentUrl, true) } else active = false
+    }
+
+    /**
+     * Regarde la langue de la page (voir [PageLanguage]) et la note dans la bibliothèque ; puis, si [thenStart], lance la traduction, sauf sur une page en français quand
+     * on traduit vers le français et que le site n'a pas été traduit « quand même » ([skipsFrench]) : la proposition « Page en français · Traduire » s'affiche alors.
+     * Une réponse illisible de la page vaut « pas en français » (la traduction part comme avant).
+     */
+    private fun checkLanguage(view: WebView, url: String, thenStart: Boolean) {
+        val epoch = pageEpoch
+        view.evaluateJavascript(app.manhwa.core.PageLanguage.PROBE_JS) { r ->
+            if (epoch != pageEpoch) return@evaluateJavascript
+            val french = try {
+                val raw = org.json.JSONArray("[${r ?: "null"}]").optString(0, "")
+                if (raw.isEmpty() || raw == "null") null
+                else org.json.JSONObject(raw).let { o ->
+                    app.manhwa.core.PageLanguage.isFrench(
+                        app.manhwa.core.PageLanguage.Signals(o.optString("lang"), o.optString("og"), o.optString("cl"), o.optString("title"), url, o.optString("text")),
+                    )
+                }
+            } catch (_: Throwable) { null }
+            pageFrench = french
+            if (french != null && !ninja) graph.library.setFrench(url, french)
+            if (!thenStart) return@evaluateJavascript
+            if (french == true && skipsFrench(url)) {
+                frenchPage = true
+                if (testing) android.util.Log.i("MT", "page en français : pas de traduction automatique ($url)")
+                return@evaluateJavascript
+            }
+            start(false)
+        }
+    }
+
+    /** Une page en français n'est pas traduite d'office : quand la traduction va vers le français, et sauf sur un site qu'on a choisi de traduire quand même. */
+    private fun skipsFrench(url: String): Boolean {
+        val st = graph.settingsStore.settings
+        if (st.target.code != "fr") return false
+        val site = Sites.hostOf(url)?.let { Sites.registrable(it.removePrefix("www.")) } ?: return true
+        return site !in st.translateFrenchSiteSet
+    }
+
+    /** Le site de la page a déjà été vu en français (une de ses pages de l'historique) : sert à ne pas charger les modèles pour rien à l'arrivée d'une page. */
+    private fun knownFrenchSite(url: String): Boolean {
+        if (ninja) return false
+        val host = BrowsingLibrary.hostOf(url)
+        return graph.library.library.history.any { it.french == true && BrowsingLibrary.hostOf(it.url) == host }
+    }
+
+    /** Site de la page ouverte traduit même en français (voir [skipsFrench]) : le menu du lecteur propose de revenir en arrière. */
+    val frenchSiteTranslated: Boolean get() = Sites.hostOf(currentUrl)?.let { Sites.registrable(it.removePrefix("www.")) }?.let { it in graph.settingsStore.settings.translateFrenchSiteSet } ?: false
+
+    /** Page en français : la traduire quand même, et traduire désormais ce site d'office (on peut revenir en arrière depuis le menu du lecteur). */
+    fun translateFrenchPage() {
+        frenchPage = false
+        setFrenchSiteTranslated(true)
+        if (!translateOn) setTranslate(true) else { showOverlays(true); start(false) }
+    }
+
+    /** Ajoute ou retire le site de la page ouverte de ceux traduits même en français. Retiré sur une page en français : la traduction s'arrête et l'original revient. */
+    fun setFrenchSiteTranslated(on: Boolean) {
+        val site = Sites.hostOf(currentUrl)?.let { Sites.registrable(it.removePrefix("www.")) } ?: return
+        graph.settingsStore.update { st ->
+            val set = st.translateFrenchSiteSet.toMutableSet()
+            if (on) set.add(site) else set.remove(site)
+            st.copy(translateFrenchSites = set.sorted().joinToString(","))
+        }
+        if (!on && pageFrench == true && active) { stopWork(); active = false; showOverlays(false); frenchPage = true }
     }
 
     /** Traduire pendant la lecture (bouton Original | Traduit) : réglage mémorisé entre les lancements. */
@@ -1617,13 +1694,18 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     /** Active ou désactive la traduction pendant la lecture. Désactivée : le travail en cours s'arrête et l'original réapparaît ; la page garde ses traductions en cache. */
     fun setTranslate(on: Boolean) {
         graph.settingsStore.update { it.copy(readTranslate = on) }
-        if (on) { showOverlays(true); start(false) } else { stopWork(); active = false; showOverlays(false) }
+        if (on) {
+            showOverlays(true)
+            // page en français (vue à son chargement) : la traduction est en marche pour la suite, cette page reste telle quelle (proposition « Traduire »)
+            if (pageFrench == true && skipsFrench(currentUrl) && !testing) frenchPage = true else start(false)
+        } else { stopWork(); active = false; showOverlays(false); frenchPage = false }
     }
 
     /** Appui sur le bouton Original | Traduit : traduit la page (puis les chapitres suivants), ou, si elle l'est déjà, revient à l'original. */
     fun onTranslateButton() {
         when {
             !translateOn -> setTranslate(true)
+            frenchPage -> translateFrenchPage()   // page en français laissée telle quelle : on la traduit, et ce site désormais
             !active -> { showOverlays(true); start(false) }   // activé, mais cette page n'est pas traduite (ce n'est pas un chapitre) : on la traduit maintenant
             else -> setTranslate(false)
         }

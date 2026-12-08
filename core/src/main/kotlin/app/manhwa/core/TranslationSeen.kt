@@ -51,6 +51,14 @@ class TranslationSeen(private val file: File, private val max: Int = 3000) {
         if (lines > max * 3 / 2) compact()
     }
 
+    /** Clés de cache des pages traduites, par chapitre (l'adresse de [pageKey] sans le numéro d'image) : sert à vérifier la traduction notée dans la bibliothèque (voir [TranslationAudit]). */
+    @Synchronized fun byChapter(): Map<String, List<String>> {
+        load()
+        val out = HashMap<String, MutableList<String>>()
+        for ((k, e) in map) out.getOrPut(k.substringBeforeLast('#')) { ArrayList() }.add(e.keyId)
+        return out
+    }
+
     @Synchronized fun clear() { map.clear(); lines = 0; try { file.delete() } catch (_: Throwable) {} }
 
     companion object {

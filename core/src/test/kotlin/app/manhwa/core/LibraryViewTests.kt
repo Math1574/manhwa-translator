@@ -50,8 +50,11 @@ fun libraryViewTests() {
         val l = BrowsingLibrary().visit("https://s.test/comics/zebre-aaaaaa/chapter/1", "", 10).visit("https://s.test/comics/Ecole-bbbbbb/chapter/1", "", 20)
             .visit("https://s.test/comics/abeille-cccccc/chapter/1", "", 30)
         T.eq(listOf("Abeille", "Ecole", "Zebre"), titles(LibraryView.series(l.series(), "", SeriesFilter.ALL, SeriesSort.TITLE)))
-        val tie = BrowsingLibrary().visit("https://a.test/comics/same-name-aaaaaa/chapter/1", "", 10).visit("https://b.test/comics/same-name-bbbbbb/chapter/1", "", 20)
-        T.eq(listOf("b.test", "a.test"), LibraryView.series(tie.series(), "", SeriesFilter.ALL, SeriesSort.TITLE).map { it.host }, "même titre sur deux sites : le plus récent d'abord")
+        // même titre sur deux sites : une seule fiche, sauf si on les a séparées ; séparées, la plus récente vient d'abord
+        val both = BrowsingLibrary().visit("https://a.test/comics/same-name-aaaaaa/chapter/1", "", 10).visit("https://b.test/comics/same-name-bbbbbb/chapter/1", "", 20)
+        T.eq(1, both.series().size, "même titre sur deux sites : une fiche")
+        val tie = both.separate("a.test|same name", 30)
+        T.eq(listOf("b.test", "a.test"), LibraryView.series(tie.series(), "", SeriesFilter.ALL, SeriesSort.TITLE).map { it.host }, "même titre sur deux sites séparés : le plus récent d'abord")
         T.eq(SeriesSort.RECENT, SeriesSort.of("inconnu")); T.eq(SeriesSort.TITLE, SeriesSort.of("title")); T.eq(SeriesSort.RECENT, SeriesSort.of(null))
     }
 

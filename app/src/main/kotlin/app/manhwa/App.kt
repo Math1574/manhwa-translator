@@ -233,8 +233,53 @@ class LibraryStore(private val file: File) {
     fun markDone(url: String, done: Boolean) = commit { it.markDone(url, done, System.currentTimeMillis()) }
     fun toggleSeriesFavorite(key: String, title: String) = commit { it.toggleSeriesFavorite(key, title, System.currentTimeMillis()) }
     fun removeSeries(key: String) = commit { it.removeSeries(key) }
+    /** Oublie plusieurs œuvres d'un coup (chacune avec toute sa fiche : la même œuvre lue sur d'autres sites). */
+    fun removeSeries(keys: Collection<String>) = commit { it.removeSeries(keys) }
+    /** Retire des chapitres (toutes leurs pages) de la bibliothèque, avec leur avancement de lecture et de traduction. */
+    fun removeChapters(urls: Collection<String>) = commit { it.removeChapters(urls) }
+    fun markDone(urls: Collection<String>, done: Boolean) = commit { it.markDone(urls, done, System.currentTimeMillis()) }
     /** Marque une œuvre « terminée », ou la remet en cours. */
     fun setFinished(key: String, finished: Boolean) = commit { it.setFinished(key, finished, System.currentTimeMillis()) }
+    /** Range l'œuvre [key] sous la fiche de [into] (la même œuvre sur un autre site), ou la sort de sa fiche. */
+    fun link(key: String, into: String) = commit { it.link(key, into, System.currentTimeMillis()) }
+    fun separate(key: String) = commit { it.separate(key, System.currentTimeMillis()) }
+    /** La page ouverte est (ou n'est pas) en français : ses chapitres se rangent comme « VF » dans la bibliothèque. */
+    fun setFrench(url: String, french: Boolean) {
+        if (Ninja.on) return
+        val next = library.setFrench(url, french)
+        if (next !== library) { library = next; write() }
+    }
+    /** Le cache des traductions vient d'être vidé : plus aucun chapitre n'est traduit. */
+    fun clearTranslations() { if (library.translations.isNotEmpty()) commit { it.clearTranslations() } }
+    /** Remet la lecture à zéro (voir [BrowsingLibrary.clearReading]). */
+    fun clearReading() = commit { it.clearReading() }
+
+    /**
+     * Actualise la bibliothèque : la traduction notée est ramenée à ce qui est encore dans le cache des traductions (voir [app.manhwa.core.TranslationAudit]) et le ménage est fait
+     * ([BrowsingLibrary.prune]). Les fichiers sont regardés en tâche de fond ; la bibliothèque change sur le fil principal, et seulement s'il y a lieu. [done] reçoit le nombre de
+     * chapitres qui ne passent plus pour traduits (ou moins qu'avant).
+     */
+    fun refresh(seen: app.manhwa.core.TranslationSeen, inCache: (String) -> Boolean, done: ((Int) -> Unit)? = null) {
+        val snap = library
+        writer.execute {
+            val present = HashMap<String, Boolean>()
+            val byChapter = try { seen.byChapter() } catch (_: Throwable) { emptyMap() }
+            try {
+                for (t in snap.translations) byChapter[app.manhwa.core.TranslationAudit.chapterId(t.url)]?.forEach { k -> if (k !in present) present[k] = inCache(k) }
+            } catch (_: Throwable) {}
+            main.post {
+                if (Ninja.on) { done?.invoke(0); return@post }
+                val before = library
+                // une clé que l'on n'a pas regardée (chapitre traduit entre-temps) est tenue pour présente
+                val next = app.manhwa.core.TranslationAudit.apply(before, byChapter) { present[it] ?: true }.prune()
+                val old = before.translations.associate { it.url to it.percent }
+                val changed = before.translations.size - next.translations.size + next.translations.count { t -> (old[t.url] ?: 0) > t.percent }
+                if (next != before) { library = next; write() }
+                done?.invoke(changed)
+            }
+        }
+    }
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     /**
      * Tests automatiques : trois œuvres de démonstration aux dates, à l'avancement et aux titres de page connus (Zulu Quest lue il y a 3 h, Mid Tale hier, Alpha Saga il y a 3 jours ;
