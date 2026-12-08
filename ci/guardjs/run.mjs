@@ -53,6 +53,8 @@ res.sync=res.cb||0; res.hasTypes=(t.types instanceof Set); res.skip=typeof t.ski
     <div id="trig">Rechercher une œuvre</div><div id="trig2">Liste des chapitres</div><div id="txt">${long}</div><input id="field" placeholder="Champ">${searchJs}`,
   // liseuse qui fait défiler ses pages dans un cadre fixe plein écran
   'reader.html': head + `<style>${css} #rd{position:fixed;inset:0;overflow-y:auto} #rd p{margin:16px}</style><body><div id="rd">${long}${long}</div>`,
+  // page qui déclare sa propre fonction globale « open » (le script de garde ne doit pas faire échouer son script)
+  'open.html': head + `<body><script>window.ok1 = 1; function open(){ return 'site'; } window.ok2 = 2;</script>`,
   // champ mis en avant par la page au chargement, sans appui
   'autofocus.html': head + `<style>${css}</style><body>${long}<input id="af" placeholder="Recherche"><script>setTimeout(function(){ document.getElementById('af').focus(); }, 300);</script>`,
 };
@@ -116,6 +118,9 @@ try {
   check('transition : objet {update, types}, rappel asynchrone', j1.res.cb2 === 1 && j1.res.fin2 === 1, j1);
   check('transition : l\'erreur du rappel arrive au site (finished rejetée)', /boom/.test(j1.res.err3 || ''), j1);
   check('transition : aucune erreur du script de garde', j1.errs.length === 0, j1);
+  await open('open.html', [mock, guardJs]); await sleep(300);
+  const jo = JSON.parse(await ev('JSON.stringify({ok1: window.ok1, ok2: window.ok2, open: String(window.open())})'));
+  check('page qui déclare sa fonction « open » : son script s\'exécute', jo.ok1 === 1 && jo.ok2 === 2 && jo.open === 'site', jo);
   await open('shim.html', [mock]); await sleep(600);
   const w = JSON.parse(await ev('JSON.stringify({res:res})'));
   check('témoin sans garde : la vraie transition tourne (le banc d\'essai a un sens)', w.res.cb === 1, w);
