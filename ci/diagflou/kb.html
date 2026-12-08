@@ -12,6 +12,8 @@ body{margin:0;font:18px sans-serif;background:#111;color:#eee}
 <div class="row" id="t2">Recherche B div focus 50 ms</div>
 <button class="row" id="t3">Recherche C bouton focus direct</button>
 <input id="real" placeholder="Champ direct">
+<div class="row" id="t4">Recherche D panneau 85vh</div>
+<div id="p-vh" style="height:50vh"></div><div id="p-dvh" style="height:50dvh"></div><div id="p-svh" style="height:50svh"></div><div id="p-lvh" style="height:50lvh"></div>
 <p>Texte de la page pour la lecture. Texte de la page pour la lecture. Texte de la page pour la lecture.</p>
 <div style="height:1500px"></div>
 <script>
@@ -31,4 +33,14 @@ function openSearch(delay){ var o = document.createElement('div'); o.className =
 document.getElementById('t1').addEventListener('click', function(){ openSearch(0); });
 document.getElementById('t2').addEventListener('click', function(){ openSearch(50); });
 document.getElementById('t3').addEventListener('click', function(){ openSearch(0); });
+// fenêtre de recherche comme celle de rimu-scans : panneau en colonne, défilant, limité à 85 % de la hauteur de l'écran (85vh), bordure d'un pixel
+function openPanel(){ var o = document.createElement('div'); o.id = 'ov'; o.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding-top:16px';
+  var b = document.createElement('div'); b.id = 'bk'; b.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(8px)';
+  b.addEventListener('click', function(){ o.remove(); document.body.style.overflow = ''; });
+  var p = document.createElement('div'); p.id = 'panel'; p.style.cssText = 'position:relative;width:100%;margin:0 8px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:12px;display:flex;flex-direction:column;overflow:hidden;max-height:85vh';
+  p.innerHTML = '<div style="display:flex;align-items:center;padding:12px;border-bottom:1px solid #2a2a2a;flex-shrink:0"><input id="q2" style="flex:1;background:transparent;color:#fff;border:0;font-size:16px" placeholder="Rechercher"></div>' +
+    '<div style="overflow-y:auto;padding:12px;color:#ccc">Résultat 1<br>Résultat 2<br>Résultat 3<br>Résultat 4</div><div style="padding:12px;border-top:1px solid #2a2a2a;color:#999">Voir tout</div>';
+  o.appendChild(b); o.appendChild(p); document.body.appendChild(o); document.body.style.overflow = 'hidden'; document.getElementById('q2').focus(); }
+document.getElementById('t4').addEventListener('click', openPanel);
+window.__units = function(){ var r = {}; ['vh','dvh','svh','lvh'].forEach(function(u){ r[u] = Math.round(document.getElementById('p-' + u).getBoundingClientRect().height); }); r.innerHeight = innerHeight; r.clientHeight = document.documentElement.clientHeight; var pn = document.getElementById('panel'); if (pn) r.panel = Math.round(pn.getBoundingClientRect().height); return r; };
 </script></body></html>

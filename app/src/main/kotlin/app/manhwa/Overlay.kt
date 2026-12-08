@@ -29,6 +29,16 @@ object PageScript {
 (function(){
   if (window.__mt) return;
   var S = {entries:{}, seen:{}, first:{}, seq:0, visible:true, timer:null, gen:{}};
+  // journal de bug (réglage de l'application) : les décisions du script et l'état de la page sont envoyés à l'application ; rien sinon
+  var DBG = {on: false};
+  function bug(o){ if (!DBG.on) return; try { AndroidMT.bug(JSON.stringify(o)); } catch(e) {} }
+  function dsc(el){ if (!el || !el.tagName) return String(el); var s = el.tagName.toLowerCase(); if (el.id) s += '#' + String(el.id).slice(0, 30);
+    var c = typeof el.className === 'string' ? el.className : (el.className && el.className.baseVal) || ''; if (c.trim()) s += '.' + c.trim().split(/\s+/).slice(0, 4).join('.');
+    var t = txt(el); if (t) s += ' « ' + t.slice(0, 30) + ' »'; return s.slice(0, 160); }
+  // début du texte d'un élément, sans calculer la mise en page ni parcourir tout son contenu (il peut s'agir de la page entière)
+  function txt(el){ var t = ''; try { var w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), n, k = 0;
+    while ((n = w.nextNode()) && t.length < 40 && k++ < 400) { var pn = n.parentNode && n.parentNode.nodeName; if (pn !== 'SCRIPT' && pn !== 'STYLE' && pn !== 'NOSCRIPT') t += ' ' + n.nodeValue; } } catch(e) {}
+    return t.replace(/\s+/g, ' ').trim(); }
   var ER = {on:false, t:0, x:0, y:0};      // gomme : active, instant et position du dernier toucher qui a supprimé une traduction
   function mark(el, on){ el.style.outline = on ? '2px dashed rgba(255,70,70,0.95)' : ''; el.style.outlineOffset = '-2px'; }
   var MIN = 150;
@@ -408,8 +418,32 @@ object PageScript {
   function layerAt(x, y){ var el = document.elementFromPoint(x, y), top = null; for (var i = 0; el && el.nodeType === 1 && i < 30; i++, el = el.parentElement) { try { var ps = getComputedStyle(el).position; if (ps === 'fixed' || ps === 'sticky') top = el; } catch(err) {} } return top; }
   function pageState(x, y){ var o = ''; try { o = getComputedStyle(document.documentElement).overflowY + ' ' + getComputedStyle(document.body).overflowY + ' ' + getComputedStyle(document.body).position; } catch(err) {}
     return {a: document.activeElement, c: layerAt(innerWidth / 2, innerHeight / 2), f: layerAt(x, y), o: o, d: document.querySelectorAll('dialog[open]').length, u: location.href}; }
-  function pageReacted(s, x, y){ if (!s) return false; var n = pageState(x, y);
-    return tp.prevented || editable(n.a) || (n.a !== s.a && editable(s.a)) || n.c !== s.c || n.f !== s.f || n.o !== s.o || n.d !== s.d || n.u !== s.u; }
+  // ce qui montre que la page a répondu à l'appui (texte pour le journal de bug), '' sinon
+  function pageReacted(s, x, y){ if (!s) return ''; var n = pageState(x, y);
+    return tp.prevented ? 'action empêchée par le site' : editable(n.a) ? 'champ avec le curseur' : (n.a !== s.a && editable(s.a)) ? 'champ quitté' : n.c !== s.c ? 'fenêtre au centre' :
+      n.f !== s.f ? 'calque sous le doigt' : n.o !== s.o ? 'défilement bloqué ou rendu' : n.d !== s.d ? 'dialogue' : n.u !== s.u ? 'adresse' : ''; }
+  // l'élément touché (ou un de ses parents) est une commande du site : sa raison (texte), '' sinon
+  function siteControl(el){
+    while (el && el !== document.body && el !== document.documentElement) {
+      var tn = el.tagName;
+      if (tn === 'A' || tn === 'BUTTON' || tn === 'INPUT' || tn === 'TEXTAREA' || tn === 'SELECT' || tn === 'VIDEO' || tn === 'LABEL') return 'balise ' + tn.toLowerCase();
+      if (el.onclick) return 'onclick';
+      // icône (loupe, menu, liste) : toujours une commande du site
+      if (el.ownerSVGElement || tn === 'svg' || tn === 'SVG') return 'icône';
+      // en-tête, barre du bas, bouton flottant du site : fixes ou collés à l'écran, et loin de couvrir la page, ce sont ses commandes (une liseuse qui fait
+      // défiler les pages dans un cadre fixe plein écran n'en est pas une : un appui sur ses pages montre ou masque les barres comme ailleurs)
+      try { var ps = getComputedStyle(el).position; if (ps === 'fixed' || ps === 'sticky') { var rr = el.getBoundingClientRect(); if (rr.width * rr.height < innerWidth * innerHeight * 0.6) return 'commande ' + ps; } } catch(err) {}
+      // contrôles des sites « application » (React, Vue…) sans balise de bouton : rôle, focus clavier, menu déroulant, zone modifiable, curseur de lien.
+      // Un appui dessus est pour le site (ouvrir sa recherche, son menu) : les barres de l'application ne bougent pas en même temps
+      var role = el.getAttribute ? el.getAttribute('role') : null;
+      if (role && /^(button|link|menuitem|tab|option|switch|checkbox|radio|combobox|searchbox|textbox|search|dialog)$/.test(role)) return 'role=' + role;
+      if (el.isContentEditable) return 'zone modifiable';
+      if (el.hasAttribute && (el.hasAttribute('tabindex') || el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded') || el.hasAttribute('aria-controls'))) return 'attribut de commande';
+      try { if (getComputedStyle(el).cursor === 'pointer') return 'curseur'; } catch(err) {}
+      el = el.parentElement;
+    }
+    return '';
+  }
   // le site a traité l'appui lui-même (action empêchée) : il était pour lui
   window.addEventListener('click', function(e){ if (Date.now() - tp.t < 1500 && e.defaultPrevented) tp.prevented = true; }, false);
   document.addEventListener('touchstart', function(e){
@@ -424,30 +458,21 @@ object PageScript {
   }, {passive:true, capture:true});
   document.addEventListener('touchend', function(e){
     if (tp.moved || Date.now() - tp.t > 300 || e.changedTouches.length !== 1) return;
-    var el = e.target;
-    if (editable(document.activeElement)) return;              // un champ de saisie a le focus : l'appui est pour lui (ou pour fermer le clavier)
-    while (el && el !== document.body && el !== document.documentElement) {
-      var tn = el.tagName;
-      if (tn === 'A' || tn === 'BUTTON' || tn === 'INPUT' || tn === 'TEXTAREA' || tn === 'SELECT' || tn === 'VIDEO' || tn === 'LABEL' || el.onclick) return;
-      // icône (loupe, menu, liste) : toujours une commande du site
-      if (el.ownerSVGElement || tn === 'svg' || tn === 'SVG') return;
-      // en-tête, barre du bas, bouton flottant du site : fixes ou collés à l'écran, et loin de couvrir la page, ce sont ses commandes (une liseuse qui fait
-      // défiler les pages dans un cadre fixe plein écran n'en est pas une : un appui sur ses pages montre ou masque les barres comme ailleurs)
-      try { var ps = getComputedStyle(el).position; if (ps === 'fixed' || ps === 'sticky') { var rr = el.getBoundingClientRect(); if (rr.width * rr.height < innerWidth * innerHeight * 0.6) return; } } catch(err) {}
-      // contrôles des sites « application » (React, Vue…) sans balise de bouton : rôle, focus clavier, menu déroulant, zone modifiable, curseur de lien.
-      // Un appui dessus est pour le site (ouvrir sa recherche, son menu) : les barres de l'application ne bougent pas en même temps
-      var role = el.getAttribute ? el.getAttribute('role') : null;
-      if (role && /^(button|link|menuitem|tab|option|switch|checkbox|radio|combobox|searchbox|textbox|search|dialog)$/.test(role)) return;
-      if (el.isContentEditable || (el.hasAttribute && (el.hasAttribute('tabindex') || el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded') || el.hasAttribute('aria-controls')))) return;
-      try { if (getComputedStyle(el).cursor === 'pointer') return; } catch(err) {}
-      el = el.parentElement;
-    }
+    var target = e.target, x = tp.x, y = tp.y;
+    function note(d){ bug({type: 'appui', cible: dsc(target), x: Math.round(x), y: Math.round(y), decision: d}); }
+    // un champ de saisie a le focus : l'appui est pour lui (ou pour fermer le clavier) ; une commande du site : pour le site
+    var why = editable(document.activeElement) ? 'champ avec le curseur' : siteControl(target);
+    if (why) { note('pour le site (' + why + ')'); return; }
     var now = Date.now();
     clearTimeout(tp.timer);
-    if (now - tp.last < 320) { tp.last = 0; return; }
+    if (now - tp.last < 320) { tp.last = 0; note('double appui'); return; }
     tp.last = now;
-    var before = tp.before, x = tp.x, y = tp.y;
-    tp.timer = setTimeout(function(){ tp.last = 0; var r = false; try { r = pageReacted(before, x, y); } catch(err) {} if (r) return; try { AndroidMT.onTap(); } catch(e) {} }, 330);
+    var before = tp.before;
+    tp.timer = setTimeout(function(){
+      tp.last = 0; var r = ''; try { r = pageReacted(before, x, y); } catch(err) {}
+      if (r) { note('le site a répondu (' + r + ')'); return; }
+      note('barres'); try { AndroidMT.onTap(); } catch(e) {}
+    }, 330);
   }, {passive:true, capture:true});
 
   // Le site met le curseur dans un de ses champs juste après un appui : sa recherche ou sa liste des chapitres s'ouvre (voile flou par-dessus la page) et son champ
@@ -467,8 +492,8 @@ object PageScript {
     if (editable(el)) { try { AndroidMT.leftField(); } catch(err) {} }
   }, true);
 
-  // Fenêtre du site ouverte par un appui (recherche, liste des chapitres, menu) : son état un instant après va au journal de l'application (« fenetre-site »),
-  // pour voir ce qui s'affiche si elle ne se comporte pas comme dans Chrome. Rien n'est changé dans la page ; deux relevés par page au plus.
+  // Journal de bug activé : la fenêtre du site ouverte par un appui (recherche, liste des chapitres, menu) est relevée un instant après (« fenetre-site » : sa structure,
+  // ses tailles, l'état de la page), pour voir ce qui s'affiche si elle ne se comporte pas comme dans Chrome. Rien n'est changé dans la page ; six relevés par page au plus.
   function swd(el){ if (!el || !el.tagName) return null; var cs = getComputedStyle(el), r = el.getBoundingClientRect(), c = typeof el.className === 'string' ? el.className : (el.className && el.className.baseVal) || '';
     var o = {t: el.tagName.toLowerCase(), r: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]};
     if (el.id) o.id = String(el.id).slice(0, 40); if (c.trim()) o.c = c.trim().slice(0, 90);
@@ -484,20 +509,20 @@ object PageScript {
   function swTree(el, depth, budget){ var o = swd(el); if (budget.n-- <= 0) return o; if (depth < 4 && el.children.length) { o.k = []; for (var i = 0; i < el.children.length && i < 12; i++) o.k.push(swTree(el.children[i], depth + 1, budget)); } return o; }
   var sw = {n: 0, timer: null, last: null};
   document.addEventListener('touchend', function(){
-    if (sw.n >= 2 || tp.moved || Date.now() - tp.t > 300 || !tp.before) return;
+    if (!DBG.on || sw.n >= 6 || tp.moved || Date.now() - tp.t > 300 || !tp.before) return;
     var before = tp.before;
     clearTimeout(sw.timer);                         // un relevé par appui : le dernier appui compte
     sw.timer = setTimeout(function(){
       try {
         var c = layerAt(innerWidth / 2, innerHeight / 2);
-        if (!c || c === before.c || c === sw.last || sw.n >= 2) return;
+        if (!c || c === before.c || c === sw.last || sw.n >= 6) return;
         sw.last = c;
         var r = c.getBoundingClientRect(); if (r.width * r.height < innerWidth * innerHeight * 0.5) return;
         sw.n++;
         var a = document.activeElement, v = window.visualViewport;
         AndroidMT.siteWindow(JSON.stringify({fenetre: swTree(c, 0, {n: 70}), actif: swd(a), corps: getComputedStyle(document.body).overflowY, vue: innerWidth + 'x' + innerHeight,
           visuel: v ? Math.round(v.width) + 'x' + Math.round(v.height) : '', points: [[0.5,0.2],[0.5,0.5],[0.5,0.8]].map(function(q){ var d = swd(document.elementFromPoint(innerWidth*q[0], innerHeight*q[1]));
-            return d ? d.t + (d.id ? '#' + d.id : '') + (d.c ? '.' + d.c.split(/\s+/).slice(0, 3).join('.') : '') : null; })}));
+            return d ? d.t + (d.id ? '#' + d.id : '') + (d.c ? '.' + d.c.split(/\s+/).slice(0, 3).join('.') : '') : null; }), etat: JSON.parse(state(false))}));
       } catch(err) {}
     }, 1200);
   }, {passive:true, capture:true});
@@ -739,10 +764,41 @@ object PageScript {
       setTimeout(tick, 400);
     })();
   }
-  window.__mt = {wake:wake, probe:probe, collect:collect, collectTail:collectTail, waiting:waiting, chainPending:chainPending, apply:apply, setVisible:setVisible, motion:motion, clear:clear, getB64:getB64, resumeTo:resumeTo, forget:forget, dropPatch:dropPatch, setErase:setErase, testErase:testErase, setDisc:setDisc, setDiscs:setDiscs, testDisc:testDisc};
+  // relevé de l'état de la page pour le journal de bug ; « full » : avec la structure des calques fixes et des cadres
+  function state(full){
+    var o = {}, b = document.body, h = document.documentElement, v = window.visualViewport;
+    try {
+      var p = document.createElement('div'); p.style.cssText = 'position:absolute;left:-9999px;top:0;width:1px;height:50vh;visibility:hidden;pointer-events:none';
+      (b || h).appendChild(p); o.vh50 = Math.round(p.getBoundingClientRect().height); p.style.height = '50dvh'; o.dvh50 = Math.round(p.getBoundingClientRect().height); p.remove();
+    } catch(e) {}
+    o.fenetre = innerWidth + 'x' + innerHeight; o.client = h.clientWidth + 'x' + h.clientHeight; o.visuel = v ? Math.round(v.width) + 'x' + Math.round(v.height) + '@' + v.scale + ' +' + Math.round(v.offsetTop) : '';
+    o.dpr = window.devicePixelRatio; o.defile = Math.round(scrollY) + '/' + Math.round(h.scrollHeight); o.etat = document.readyState; o.visible = document.visibilityState; o.focusPage = document.hasFocus();
+    try { o.corps = getComputedStyle(b).overflowY + ' ' + getComputedStyle(b).position + ' / html ' + getComputedStyle(h).overflowY; o.classes = ((b.className || '') + ' | ' + (h.className || '')).slice(0, 200); } catch(e) {}
+    o.actif = dsc(document.activeElement); o.dialogues = document.querySelectorAll('dialog[open]').length;
+    o.scripts = document.scripts.length; o.cadres = document.querySelectorAll('iframe').length; o.images = document.images.length;
+    var g = document.querySelector('meta[name=generator]'); if (g) o.generateur = (g.content || '').slice(0, 60);
+    o.next = !!window.__NEXT_DATA__ || !!document.querySelector('script[src*="/_next/"]');
+    if (full) {
+      var layers = [], all = document.querySelectorAll('body *');
+      for (var i = 0; i < all.length && i < 5000 && layers.length < 6; i++) {
+        var el = all[i], cs = getComputedStyle(el); if ((cs.position !== 'fixed' && cs.position !== 'sticky') || cs.display === 'none') continue;
+        var r = el.getBoundingClientRect(); if (r.width * r.height < innerWidth * innerHeight * 0.05) continue;
+        var inside = false; for (var k = 0; k < layers.length; k++) if (layers[k].el.contains(el)) { inside = true; break; } if (inside) continue;
+        layers.push({el: el, t: swTree(el, 0, {n: 60})});
+      }
+      o.calques = layers.map(function(l){ return l.t; });
+      o.cadresListe = Array.prototype.slice.call(document.querySelectorAll('iframe'), 0, 8).map(function(f){ var r = f.getBoundingClientRect(); return String(f.src || '').slice(0, 100) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height); });
+      o.points = [[0.5,0.2],[0.5,0.5],[0.5,0.8],[0.2,0.5],[0.8,0.5]].map(function(q){ return dsc(document.elementFromPoint(innerWidth*q[0], innerHeight*q[1])); });
+    }
+    return JSON.stringify(o);
+  }
+  function debug(on){ DBG.on = !!on; }
+  window.__mt = {state:state, debug:debug, wake:wake, probe:probe, collect:collect, collectTail:collectTail, waiting:waiting, chainPending:chainPending, apply:apply, setVisible:setVisible, motion:motion, clear:clear, getB64:getB64, resumeTo:resumeTo, forget:forget, dropPatch:dropPatch, setErase:setErase, testErase:testErase, setDisc:setDisc, setDiscs:setDiscs, testDisc:testDisc};
 })();
 """
 
     /** Fondus d'Original | Traduit et d'arrivée des traductions (coupés si les animations sont réduites). */
     fun motion(on: Boolean): String = ";window.__mt&&window.__mt.motion($on)"
+    /** Journal de bug : le script de page envoie ses décisions (appuis, fenêtres des sites) à l'application. */
+    fun debug(on: Boolean): String = ";window.__mt&&window.__mt.debug($on)"
 }

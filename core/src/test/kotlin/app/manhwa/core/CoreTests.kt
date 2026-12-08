@@ -341,6 +341,11 @@ fun settingsTests() {
         val s = AppSettings(SourceLang.KO, TargetLang.DE, 1.4f, true, QualityMode.ENHANCED, 5, TranslationEngineChoice.GEMMA_E4B, true, true, false, true)
         T.eq(s, AppSettings.parse(s.serialize()))
     }
+    T.test("paramètres: journal de bug désactivé par défaut, choix retenu, absent des réglages du dessin") {
+        T.ok(!AppSettings().bugJournal && !AppSettings.parse(null).bugJournal, "désactivé par défaut")
+        T.ok(AppSettings.parse(AppSettings(bugJournal = true).serialize()).bugJournal, "activé : retenu")
+        T.eq(AppSettings().renderSignature(), AppSettings(bugJournal = true).renderSignature())
+    }
     T.test("paramètres: traduction automatique par défaut, anciens réglages migrés") {
         T.ok(AppSettings().autoTranslate, "défaut"); T.ok(AppSettings.parse("autoTranslate=false").autoTranslate, "ancien format migré")
         T.ok(!AppSettings.parse(AppSettings(autoTranslate = false).serialize()).autoTranslate, "choix récent respecté")

@@ -27,13 +27,19 @@ imm() { adb logcat -d 2>/dev/null | grep -E -i "showSoftInput|not served|ImeTrac
 
 # l'émulateur doit être tout à fait prêt (le lanceur ne répond parfois pas tout de suite) : on attend, on ferme ce qui gêne, puis on ouvre la page
 sleep 20; dismiss_anr; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
-adb shell am start -n $PKG/app.manhwa.MainActivity -a android.intent.action.VIEW --es mt_resume_url "http://10.0.2.2:8000/kb.html" --ei mt_resume_pct 0 >/dev/null
+adb shell am start -n $PKG/app.manhwa.MainActivity -a android.intent.action.VIEW --es mt_resume_url "http://10.0.2.2:8000/kb.html" --ei mt_resume_pct 0 --es mt_bugjournal on >/dev/null
 sleep 15; dismiss_anr
-adb shell am start -n $PKG/app.manhwa.MainActivity -a android.intent.action.VIEW --es mt_resume_url "http://10.0.2.2:8000/kb.html" --ei mt_resume_pct 0 >/dev/null
+adb shell am start -n $PKG/app.manhwa.MainActivity -a android.intent.action.VIEW --es mt_resume_url "http://10.0.2.2:8000/kb.html" --ei mt_resume_pct 0 --es mt_bugjournal on >/dev/null
 sleep 5
 SOCK=$(adb shell cat /proc/net/unix | grep -o "webview_devtools_remote_[0-9]*" | head -1)
 log "DevTools : $SOCK"; adb forward tcp:9222 localabstract:$SOCK
 log "=== état initial"; focus; ime; state; bars init; shot 00-initial
+# unités de hauteur d'écran (50vh, 50dvh, 50svh, 50lvh) : la moitié de la vue web attendue, 0 si la vue web calcule la page sur une hauteur nulle
+log "=== unités de hauteur d'écran"; cdp "JSON.stringify(window.__units && window.__units())"
+log "=== fenêtre comme celle de rimu (panneau limité à 85vh)"; adb logcat -c
+tapAt panneau "Recherche D"; sleep 2.5; cdp "JSON.stringify(window.__units && window.__units())"; shot 05-panneau
+if [ "$(node ci/diagflou/cdp.mjs "String((window.__units && window.__units().panel) || 0)")" -gt 40 ] 2>/dev/null; then log "VERDICT panneau : affiché"; else log "VERDICT panneau : ÉCRASÉ"; fi
+adb shell input keyevent KEYCODE_BACK; sleep 1; cdp "location.reload(); 'rechargée'"; sleep 4
 
 # témoin : la barre d'adresse de l'application (champ Compose) ouvre-t-elle le clavier ?
 log "=== témoin : barre d'adresse de l'application"; adb logcat -c
@@ -54,4 +60,28 @@ for T in "Recherche A" "Recherche B" "Recherche C" "@EditText"; do
   fi
   adb shell input keyevent KEYCODE_BACK; sleep 1
 done
+# journal de bug (activé au lancement par mt_bugjournal, APK de branche) : rempli ? hauteurs d'écran relevées ? appuis et barres notés ?
+log "=== journal de bug"; sleep 2
+adb shell run-as $PKG cat files/bugs.jsonl > $OUT/bugs.jsonl 2>/dev/null || true
+python3 - "$OUT/bugs.jsonl" <<'PY' 2>&1 | tee -a $OUT/emu.log
+import json, sys, collections
+rows = []
+for l in open(sys.argv[1], encoding='utf-8', errors='replace'):
+    try: rows.append(json.loads(l))
+    except Exception: pass
+c = collections.Counter(o.get('type') for o in rows)
+print('entrées :', len(rows), dict(c))
+skip = ('t', 'type', 'reglages', 'empreinte', 'agent', 'memoire', 'calques', 'fenetre', 'points', 'cadresListe')
+for o in rows:
+    t = o.get('type')
+    if t == 'etat-page':
+        p = o.get('page'); print('  etat-page :', o.get('raison'), '| vue', o.get('vue'), o.get('parametres'), '| page', {k: p.get(k) for k in ('vh50', 'dvh50', 'fenetre', 'actif')} if isinstance(p, dict) else p)
+    elif t == 'fenetre-site':
+        e = o.get('etat') or {}; print('  fenetre-site : 50vh', e.get('vh50'), 'fenêtre', e.get('fenetre'), '| calque', (o.get('fenetre') or {}).get('r'))
+    elif t in ('session', 'vue-web', 'appui', 'barres', 'clavier', 'clavier-demande', 'taille-vue', 'focus', 'page-debut', 'page-fin', 'onglet', 'application', 'totaux-page'):
+        print('  ' + t + ' :', json.dumps({k: v for k, v in o.items() if k not in skip}, ensure_ascii=False)[:300])
+vh = [o['page']['vh50'] for o in rows if o.get('type') == 'etat-page' and isinstance(o.get('page'), dict) and o['page'].get('vh50')]
+ok = c['session'] >= 1 and c['page-debut'] >= 1 and c['appui'] >= 1 and len(vh) >= 1 and min(vh) > 0
+print('VERDICT journal de bug :', 'rempli (session, pages, appuis, 50vh = %s)' % sorted(set(vh)) if ok else 'INCOMPLET')
+PY
 log "fin"

@@ -68,10 +68,12 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         try { (application as App).graph.smoothness.attach(window) } catch (_: Throwable) {}
+        try { (application as App).graph.bugs.add("application", org.json.JSONObject().put("etat", "au premier plan")) } catch (_: Throwable) {}
     }
 
     override fun onPause() {
         try { (application as App).graph.smoothness.detach(window) } catch (_: Throwable) {}
+        try { (application as App).graph.bugs.add("application", org.json.JSONObject().put("etat", "en arrière-plan")) } catch (_: Throwable) {}
         super.onPause()
     }
 
@@ -125,6 +127,8 @@ private fun Root(graph: AppGraph) {
 
     // ouverture par le raccourci de l'icône : retour sur l'onglet Lecture
     LaunchedEffect(c.readingTick) { if (c.readingTick > 0) tab = 0 }
+    // journal de bug : onglet affiché
+    LaunchedEffect(tab) { graph.bugs.add("onglet", org.json.JSONObject().put("onglet", tabs.getOrNull(tab)?.label ?: "$tab")) }
 
     // Un nouvel appui sur l'onglet déjà ouvert ramène à sa page de base : l'accueil pour Lecture, la liste des œuvres pour Bibliothèque, l'accueil des réglages pour Réglages.
     // Les deux derniers sont reconstruits à neuf (la clé change) : la page ouverte, la recherche et le défilement repartent de zéro.

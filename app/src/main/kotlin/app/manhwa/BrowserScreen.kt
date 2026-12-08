@@ -500,6 +500,11 @@ private fun AddressBar(graph: AppGraph) {
                         { menu = false; c.toggleAdsHere() }, leading = AppIcons.Block,
                     )
                 }
+                // journal de bug en cours : l'état exact de la page au moment où le problème se voit
+                if (graph.settingsStore.settings.bugJournal && c.currentUrl.startsWith("http")) MochiMenuItem("Journal de bug : marquer ce moment", {
+                    menu = false; c.bugSnapshot("moment marqué")
+                    Toast.makeText(ctx, "Moment noté au journal de bug", Toast.LENGTH_SHORT).show()
+                }, leading = AppIcons.Eye)
                 MochiMenuItem("Copier l'adresse", {
                     menu = false
                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
