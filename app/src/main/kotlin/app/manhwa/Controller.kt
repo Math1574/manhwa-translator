@@ -297,6 +297,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     /** Images laissées telles quelles parce que l'utilisateur ne veut jamais les voir traduites (identifiant de l'image de la page → règle qui la vise) : retraitées si la règle est retirée. */
     private val skipped = ConcurrentHashMap<String, IgnoredImage>()
     private val keysById = ConcurrentHashMap<String, CacheKey>()
+    private val cacheHadById = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     /** Pages récemment traitées, avec de quoi corriger leurs blocs (éditeur) : les plus anciennes sont oubliées. */
     private val workInfos = object : LinkedHashMap<String, WorkInfo>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, WorkInfo>?): Boolean = size > 12
@@ -1829,6 +1830,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         val lexicon = Lexicon.get(ctx)
         candidatesById[c.id] = c
         keysById[c.id] = CacheKey(sha256Hex(workBytes), s.source.code, s.target.code, engineId)
+        // le cache avait-il cette page AVANT ce passage ? (relevé ici : après la traduction, la page vient d'y être rangée et le journal disait toujours « oui »)
+        cacheHadById[c.id] = try { !graph.cache.isolated && graph.cache.hasFile(keysById[c.id]!!.id) } catch (_: Throwable) { false }
         // durées mesurées pour le journal : lecture du texte, traduction (le rendu est mesuré plus bas)
         val stages = LongArray(3)
         stageInfo[c.id] = stages
@@ -2073,7 +2076,9 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 val prev = graph.seen.lookup(pk)
                 graph.seen.record(pk, key.id, desc, now)
                 prev?.let { p ->
-                    JSONObject().put("h", Math.round((now - p.time) / 360_000.0) / 10.0).put("memeCle", p.keyId == key.id).put("pageRangee", graph.cache.hasFile(p.keyId))
+                    // « rangeeAvant » : la page de cette clé était dans le cache avant ce passage (vrai avec la même clé : le cache n'a pas servi, à chercher pourquoi)
+                    JSONObject().put("h", Math.round((now - p.time) / 360_000.0) / 10.0).put("memeCle", p.keyId == key.id)
+                        .put("rangeeAvant", if (p.keyId == key.id) (cacheHadById[c.id] ?: false) else graph.cache.hasFile(p.keyId))
                         .apply { if (p.keyId != key.id) put("avant", p.desc).put("maintenant", desc) }
                 }
             }

@@ -68,6 +68,11 @@ object TranslationChecks {
     /** Négation française, ou tournure qui en tient lieu (« sans », « impossible », « peu importe », « sinon »). */
     private val negationFr = Regex("(?iu)(?<![\\p{L}])(?:ne|pas|jamais|plus|rien|personne|aucun|aucune|non|ni|guère|sans|nul|nulle|impossible|interdit|inutile|peu importe|quoi qu|sinon)(?![\\p{L}])|(?<![\\p{L}])n['’]")
 
+    /** Appel de politesse en apostrophe (« …, monsieur ? », « Mon seigneur, … ») : pas « le seigneur », « son seigneur ». */
+    private val formalAddress = Regex("(?iu)(?:^|[,.!?…~]\\s*)(?:monsieur|madame|mademoiselle|messire|mon seigneur|ma dame|votre majesté|votre altesse|votre excellence|votre grâce)(?=\\s*(?:[,.!?…~]|$))")
+    private val tuForm = Regex("(?iu)(?<![\\p{L}'’-])(?:tu|te|toi|ton|ta|tes)(?![\\p{L}'’-])|-toi(?![\\p{L}])|(?<![\\p{L}])t['’](?=\\p{L})")
+    private val vousForm = Regex("(?iu)(?<![\\p{L}'’-])(?:vous|votre|vos)(?![\\p{L}'’-])")
+
     /** Mots de [callWords] qui accompagnent un titre sans en être un. */
     private val fillerCallWords = setOf("the", "my", "our", "dear", "great", "honorable", "respected", "young")
     private val frenchSubject = Regex("(?iu)(?<![\\p{L}'’-])(?:je|j['’]|tu|il|elle|nous|vous|ils|elles|on)(?![\\p{L}])")
@@ -127,6 +132,9 @@ object TranslationChecks {
                     if (added || replaced)
                         out.add(Problem("ajout", "l'original n'est qu'un nom ou une interpellation : le reprendre tel quel, sans ajouter de phrase"))
                 }
+                // la personne est appelée « monsieur », « madame », « mon seigneur »… et tutoyée dans la même réplique (« Tu prends tes médicaments, monsieur ? ») : on la vouvoie
+                if (formalAddress.containsMatchIn(t) && tuForm.containsMatchIn(t) && !vousForm.containsMatchIn(formalAddress.replace(t, " ")))
+                    out.add(Problem("accord", "la personne est appelée « monsieur », « madame » ou « seigneur » : la vouvoyer (« vous »), pas la tutoyer"))
                 // négation perdue (journal : « DIDN'T I SAY… » → « LE SEIGNEUR ALLAIT-IL… », ou la traduction d'une autre ligne) : l'original est négatif hors des tournures
                 // que le français dit sans négation (« no matter », « never mind », « I don't care »…), et la traduction n'a aucune négation. Seulement sur un texte lisible
                 // (au moins deux mots du dictionnaire, les trois cinquièmes connus) : « SHW NO », « er der do no » sont des fautes de lecture.

@@ -67,7 +67,7 @@ fun main(args: Array<String>) {
             if (key.first != chapter) { chapter = key.first; chapterMemory.reset() }
             val m = memoryOf(blocks[0].series)
             for (b in blocks) m.observeReading(b.src, lex)
-            val texts = blocks.map { TextNormalizer.fixCase(it.clean, TextNormalizer.isCapsPage(blocks.map { b -> b.clean })) }
+            val texts = blocks.map { TextNormalizer.fixCase(it.clean, TextNormalizer.isCapsPage(blocks.map { b -> b.clean }, blocks.map { b -> b.kind })) }
             // comme l'application : prompt 6, seules les lignes sans problème au contrôle apprennent de leur traduction (ici, celles du journal) ; avant, toutes
             val names = chapterMemory.namesToKeep()
             val trusted = if (v6) texts.indices.map { TranslationChecks.problems(texts[it], blocks[it].tr, "fr", names).isEmpty() } else null
@@ -94,7 +94,7 @@ fun main(args: Array<String>) {
         tr.series = m
         val cleans = blocks.map { b -> if (m == null) b.clean else OcrRepair.repairWithSeries(b.src, lex, tr.chapterNames(), m, tr.seriesPremise) }
         // comme la lecture de la page dans l'application : page en capitales, fragments hors bulle écartés
-        val capsPage = TextNormalizer.isCapsPage(cleans)
+        val capsPage = TextNormalizer.isCapsPage(cleans, blocks.map { it.kind })
         val keep = blocks.indices.filter { i -> !(blocks[i].kind == "FREE" && JunkFilter.isFragment(cleans[i], lex, tr.chapterNames())) }
         val texts = keep.map { TextNormalizer.fixCase(cleans[it], capsPage) }
         tr.beginCallLog()

@@ -89,12 +89,6 @@ class PagePipeline(
     }
 
     /** Vrai si presque tout le texte de la page est en majuscules (au moins trois blocs de 8 lettres ou plus, 70 % sans aucune minuscule). */
-    private fun isAllCapsPage(blocks: List<TextBlock>): Boolean {
-        val big = blocks.filter { b -> b.text.count { it.isLetter() } >= 8 }
-        if (big.size < 3) return false
-        return big.count { b -> b.text.none { it.isLowerCase() } } >= 0.7 * big.size
-    }
-
     /** Texte hors bulle sans contenu (voir [fragment]). */
     private fun isFreeFragment(b: TextBlock): Boolean = b.kind == BlockKind.FREE && try { fragment(b.text) } catch (_: Throwable) { false }
 
@@ -140,7 +134,7 @@ class PagePipeline(
         // une onomatopée collée à une phrase voisine (même bloc) : sa ligne est retirée du bloc, qui garde le reste ; l'image n'y touche pas
         val grouped = grouped0.mapNotNull { b -> withoutSfxLines(b, medianH) }
         // page en majuscules : un petit fragment en minuscules (« in » lu dans une marque du dessin) n'est pas du texte de la page ; traduit avec ses voisins, il en absorbait le début de phrase
-        val capsPage = isAllCapsPage(grouped)
+        val capsPage = TextNormalizer.isCapsPage(grouped.map { it.text }, grouped.map { it.kind.name })
         val blocks = grouped.filter { owns(it) && !TextNormalizer.isNoise(it.text) && !(capsPage && isLowercaseFragment(it.text)) && !junk(it.text, relH(it), it.kind != BlockKind.FREE || it.zone != null) && !isSfx(it.text, it.kind, relH(it)) && !isFreeFragment(it) }
         return Reading(grouped0, grouped, blocks, capsPage, medianH)
     }

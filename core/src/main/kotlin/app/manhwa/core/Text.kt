@@ -69,11 +69,19 @@ object TextNormalizer {
         return text.split(Regex("[^\\p{L}]+")).count { caseNoise.containsMatchIn(it) } >= 2
     }
 
-    /** Page écrite en capitales : au moins trois textes de 8 lettres ou plus, dont 70 % sans aucune minuscule (même règle que la lecture de la page). */
-    fun isCapsPage(texts: List<String>): Boolean {
-        val big = texts.filter { t -> t.count { it.isUpperCase() || it.isLowerCase() } >= 8 }
-        if (big.size < 3) return false
-        return big.count { t -> t.none { it.isLowerCase() } } >= 0.7 * big.size
+    /**
+     * Page écrite en capitales. Le lettrage des bulles décide quand la page en a au moins deux de 8 lettres ou plus ([kinds] : nature de chaque texte,
+     * « IN_BUBBLE » pour une bulle) : 70 % d'entre elles en capitales ou presque (voir [capsLike] : « Oh... I APOLOGIZE, SIR... » lu en casse mêlée).
+     * Narration et pensées hors bulle, souvent en casse normale sur une page de dialogues en capitales, ne comptent pas (journal du 08/12 : « OW!! »
+     * traduit « Aïe ! » en minuscules sur une telle page). Sans bulles assez nombreuses : au moins trois textes de 8 lettres ou plus, dont 70 % sans minuscule.
+     */
+    fun isCapsPage(texts: List<String>, kinds: List<String>? = null): Boolean {
+        fun big(t: String) = t.count { it.isUpperCase() || it.isLowerCase() } >= 8
+        val bubbles = if (kinds == null) emptyList() else texts.indices.filter { kinds.getOrNull(it) == "IN_BUBBLE" && big(texts[it]) }.map { texts[it] }
+        if (bubbles.size >= 2) return bubbles.count { capsLike(it) } >= 0.7 * bubbles.size
+        val all = texts.filter { big(it) }
+        if (all.size < 3) return false
+        return all.count { t -> t.none { it.isLowerCase() } } >= 0.7 * all.size
     }
 
     /**

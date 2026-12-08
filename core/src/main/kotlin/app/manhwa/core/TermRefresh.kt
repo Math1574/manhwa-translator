@@ -17,7 +17,7 @@ class TermRefresh(private val translator: TranslationEngine) {
         if (indices.isEmpty()) return emptyMap()
         val clean = indices.map { i -> result.blocks[i].let { it.repaired.ifEmpty { it.source } } }
         // page en capitales : même casse qu'à la traduction de la page (voir TextNormalizer.matchCase)
-        val capsPage = TextNormalizer.isCapsPage(result.blocks.map { it.source })
+        val capsPage = TextNormalizer.isCapsPage(result.blocks.map { it.source }, result.blocks.map { it.kind })
         val llm = translator.usesGlossaryPrompt()
         val prot = clean.map { c ->
             if (llm) Protected(TextNormalizer.fixCase(c, capsPage), emptyMap())
