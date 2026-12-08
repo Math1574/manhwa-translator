@@ -265,7 +265,7 @@ fun GlossaryScreen(graph: AppGraph, fixed: Pair<String, String>? = null) {
     val g = graph.glossary
     val c = graph.controller
     val series = fixed?.first ?: c.currentSeriesKey
-    val seriesName = fixed?.second ?: if (series != null) (app.manhwa.core.SeriesHint.fromUrl(c.currentUrl) ?: series) else null
+    val seriesName = fixed?.second ?: if (series != null) (graph.library.library.titleOf(c.currentUrl) ?: series) else null
     var scopeSeries by remember { mutableStateOf(series != null) }
     var src by remember { mutableStateOf("") }
     var dst by remember { mutableStateOf("") }

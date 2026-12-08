@@ -51,7 +51,7 @@ internal fun CorrectionsSettings(graph: AppGraph, focus: String?, openGlossary: 
     val cs = MaterialTheme.colorScheme
     val motion = LocalMotion.current
     val version = graph.edits.version
-    val chapters = remember(version) { Corrections.byChapter(graph.edits.snapshot(), graph.edits.originsSnapshot()) }
+    val chapters = remember(version) { Corrections.byChapter(graph.edits.snapshot(), graph.edits.originsSnapshot()) { graph.library.library.titleOf(it) } }
     val retained = remember(version, gl.corrections.size) { Corrections.orphanRetained(graph.edits.snapshot().flatMap { it.edits }, gl.current(null)) }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
     var confirm by remember { mutableStateOf<ChapterCorrections?>(null) }

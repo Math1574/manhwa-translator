@@ -67,6 +67,13 @@ data class KnownChapter(val url: String, val title: String, val addedAt: Long)
  */
 data class WorkPage(val url: String, val title: String, val at: Long)
 
+/**
+ * Titre d'œuvre corrigé : l'adresse du site met un numéro devant le titre (« …/oeuvre/831-the-beginning-after-the-end/ ») que ses pages n'affichent pas. [key] : la clé d'œuvre
+ * déduite de l'adresse (elle ne change pas) ; [title] : le titre sans le numéro. Retenu quand le titre d'une page du site montre le titre sans le numéro (voir
+ * [BrowsingLibrary.idFix]) : un titre qui commence vraiment par un nombre (« 86 Eighty-Six », « 100 Girlfriends… ») n'est jamais touché.
+ */
+data class TitleFix(val key: String, val title: String)
+
 /** Ce que « Effacer l'historique de lecture » peut retirer (voir [BrowsingLibrary.clearParts]). */
 enum class ReadingPart { HISTORY, PROGRESS, TRANSLATIONS, CATALOG, SERIES_FAVORITES, FINISHED, LINKS, SAVED_PAGES }
 
@@ -100,6 +107,8 @@ data class BrowsingLibrary(
     val catalog: List<KnownChapter> = emptyList(),
     /** Pages d'œuvres repérées par un lien, une par œuvre (voir [WorkPage]). */
     val workPages: List<WorkPage> = emptyList(),
+    /** Titres d'œuvres sans le numéro d'identifiant de leur adresse (voir [TitleFix]). */
+    val titleFixes: List<TitleFix> = emptyList(),
 ) {
     /** Traduction notée par adresse de page (construite une fois par bibliothèque : la liste des chapitres d'une œuvre la consulte pour chaque page de l'historique). */
     private val translationByUrl: Map<String, Int> by lazy { translations.associate { it.url to it.percent } }
@@ -126,6 +135,9 @@ data class BrowsingLibrary(
         m
     }
 
+    /** Titres corrigés par œuvre (voir [TitleFix]). */
+    private val fixByKey: Map<String, String> by lazy { titleFixes.associate { it.key to it.title } }
+
     /** Fiches : œuvre → clé de sa fiche, et clé de fiche → œuvres réunies (la clé de la fiche d'abord). */
     private val groups: Pair<Map<String, String>, Map<String, List<String>>> by lazy { buildGroups() }
 
@@ -138,8 +150,41 @@ data class BrowsingLibrary(
         val existing = history.firstOrNull { it.url == u }
         val entry = VisitedPage(u, title.trim().ifEmpty { existing?.title ?: "" }, now, (existing?.visits ?: 0) + 1, existing?.french)
         val rest = history.filter { it.url != u }
-        return copy(history = (listOf(entry) + rest).take(maxHistory))
+        return copy(history = (listOf(entry) + rest).take(maxHistory)).learnTitle(u, entry.title)
     }
+
+    /** Retient le titre sans numéro d'identifiant quand le titre de cette page le montre (voir [idFix]). */
+    private fun learnTitle(url: String, pageTitle: String): BrowsingLibrary {
+        val fix = idFix(url, pageTitle) ?: return this
+        if (fixByKey.containsKey(fix.key)) return this
+        return copy(titleFixes = titleFixes + fix)
+    }
+
+    /** Applique [idFix] à toute l'historique (pages notées avant ce suivi) ; la même bibliothèque quand il n'y a rien à retenir. */
+    fun withLearnedTitles(): BrowsingLibrary {
+        var fixes = titleFixes
+        val known = fixes.mapTo(HashSet()) { it.key }
+        for (h in history) {
+            val f = idFix(h.url, h.title) ?: continue
+            if (known.add(f.key)) fixes = fixes + f
+        }
+        for (w in workPages) {
+            val f = idFix(w.url, w.title) ?: continue
+            if (known.add(f.key)) fixes = fixes + f
+        }
+        return if (fixes === titleFixes) this else copy(titleFixes = fixes)
+    }
+
+    /** Titre de l'œuvre de [url] pour l'affichage : celui de l'adresse, sans le numéro d'identifiant retenu par [TitleFix] ; null si l'adresse ne désigne pas d'œuvre. */
+    fun titleOf(url: String): String? {
+        val t = SeriesHint.fromUrl(url) ?: return null
+        if (titleFixes.isEmpty()) return t
+        return seriesKey(url)?.let { fixByKey[it] } ?: t
+    }
+
+    /** Clé d'œuvre avec le titre corrigé : c'est son titre qui réunit d'elles-mêmes les œuvres de deux sites. */
+    private fun fixedKey(k: String): String = fixByKey[k]?.let { k.substringBefore('|') + "|" + it.lowercase() } ?: k
+    private fun groupTitle(k: String): String = autoTitle(fixedKey(k))
 
     /** Donne son titre à une page de l'historique (site qui change de page sans la recharger : le titre arrive après l'adresse). Le nombre de visites ne bouge pas. */
     fun retitle(url: String, title: String): BrowsingLibrary {
@@ -148,7 +193,7 @@ data class BrowsingLibrary(
         if (t.isEmpty()) return this
         val i = history.indexOfFirst { it.url == u }
         if (i < 0 || history[i].title == t) return this
-        return copy(history = history.toMutableList().also { it[i] = it[i].copy(title = t) })
+        return copy(history = history.toMutableList().also { it[i] = it[i].copy(title = t) }).learnTitle(u, t)
     }
 
     /** Retient la page de l'œuvre [w] (repérée par un lien) ; une seule par œuvre, la dernière remplace la précédente. */
@@ -157,7 +202,7 @@ data class BrowsingLibrary(
         val k = seriesKey(u) ?: return this
         val old = workPageByKey[k]
         if (old != null && old.url == u && old.title == w.title) return this
-        return copy(workPages = workPages.filter { seriesKey(it.url) != k } + w.copy(url = u))
+        return copy(workPages = workPages.filter { seriesKey(it.url) != k } + w.copy(url = u)).learnTitle(u, w.title)
     }
 
     /** La page de l'œuvre [key] sur son site est-elle connue (ouverte, ou repérée par un lien) ? */
@@ -194,7 +239,7 @@ data class BrowsingLibrary(
      * Remet la lecture à zéro : historique, œuvres et chapitres, avancement de lecture et de traduction, favoris d'œuvres et marques « terminée ». Les pages enregistrées
      * restent (ce n'est pas de l'historique), et les regroupements choisis à la main aussi (ils resservent si l'on relit ces œuvres).
      */
-    fun clearReading() = BrowsingLibrary(favorites = favorites, links = links)
+    fun clearReading() = BrowsingLibrary(favorites = favorites, links = links, titleFixes = titleFixes)
 
     /**
      * Efface ce qui a été noté depuis [since] (millisecondes ; [Long.MIN_VALUE] : depuis toujours) dans les parties choisies : pages de l'historique ouvertes depuis,
@@ -367,7 +412,7 @@ data class BrowsingLibrary(
             workPages = workPages.filter { w -> seriesKey(w.url)?.let { k -> membersOf(k).any { it in keys } } ?: false },
             progress = progress.filter { it.url in urls }, translations = translations.filter { it.url in urls },
             seriesFavorites = seriesFavorites.filter { it.key in keys }, finishedSeries = finishedSeries.filter { it.key in keys },
-            links = links.filter { it.key in keys && (it.into.isEmpty() || it.into in keys) },
+            links = links.filter { it.key in keys && (it.into.isEmpty() || it.into in keys) }, titleFixes = titleFixes.filter { it.key in keys },
         )
         return if (next == this) this else next
     }
@@ -399,7 +444,7 @@ data class BrowsingLibrary(
             history = history.filter { it.url !in urls }, progress = progress.filter { it.url !in urls }, translations = translations.filter { it.url !in urls },
             seriesFavorites = seriesFavorites.filter { it.key !in ms }, finishedSeries = finishedSeries.filter { it.key !in ms },
             links = links.filter { it.key !in ms && it.into !in ms }, catalog = catalog.filter { it.url !in urls },
-            workPages = workPages.filter { seriesKey(it.url) !in ms },
+            workPages = workPages.filter { seriesKey(it.url) !in ms }, titleFixes = titleFixes.filter { it.key !in ms },
         )
     }
 
@@ -428,7 +473,7 @@ data class BrowsingLibrary(
      */
     fun separate(key: String, now: Long): BrowsingLibrary {
         val rest = links.filter { it.key != key && it.into != key }
-        val sameTitle = (pagesByKey.keys + catalogByKey.keys).any { it != key && autoTitle(it) == autoTitle(key) }
+        val sameTitle = (pagesByKey.keys + catalogByKey.keys).any { it != key && groupTitle(it) == groupTitle(key) }
         return copy(links = if (sameTitle) rest + SeriesLink(key, "", now) else rest)
     }
 
@@ -445,7 +490,7 @@ data class BrowsingLibrary(
         val byTitle = HashMap<String, String>()
         for (k in keys) {
             if (separated(k)) continue
-            val t = autoTitle(k)
+            val t = groupTitle(k)
             if (t.isEmpty()) continue
             val first = byTitle.putIfAbsent(t, k)
             if (first != null) union(first, k)
@@ -561,7 +606,7 @@ data class BrowsingLibrary(
             val openedNumbered = numbered.filter { it.opened }
             val mark = finishMark(key)
             SeriesEntry(
-                key, SeriesHint.fromUrl(own.url) ?: key, last.url, last.title, last.visitedAt, pages.size, chapterLabel(last.url, last.title),
+                key, titleOf(own.url) ?: key, last.url, last.title, last.visitedAt, pages.size, chapterLabel(last.url, last.title),
                 favorite = seriesFavorites.any { it.key in ms }, chapters = distinct, doneChapters = done, percent = progressByUrl[last.url]?.percent ?: 0,
                 host = hostOf(own.url), finished = mark != null && numbered.filter { it.opened }.map { it.number }.distinct().size <= mark.chaptersAtMark,
                 members = ms, hosts = ms.map { k -> hostOf(pagesByKey[k]?.first()?.url ?: catalogByKey[k]!!.first().url) }.distinct(),
@@ -579,6 +624,7 @@ data class BrowsingLibrary(
         for (t in translations) append("T\t${esc(t.url)}\t${t.percent}\t${t.updatedAt}\n")
         for (g in links) append("G\t${esc(g.key)}\t${esc(g.into)}\t${g.at}\n")
         for (w in workPages) append("W\t${esc(w.url)}\t${esc(w.title)}\t${w.at}\n")
+        for (f in titleFixes) append("N\t${esc(f.key)}\t${esc(f.title)}\n")
     }
 
     /** Chapitres connus par les listes de sites, dans leur propre fichier (ils peuvent être des milliers ; la bibliothèque, elle, s'écrit à chaque défilement). */
@@ -630,6 +676,24 @@ data class BrowsingLibrary(
         fun seriesKey(url: String): String? {
             val title = SeriesHint.fromUrl(url) ?: return null
             return "${hostOf(url)}|${title.lowercase()}"
+        }
+
+        private val idSlug = Regex("/[0-9]{1,7}[-_][^/]*[A-Za-z]")
+        private val leadingId = Regex("^[0-9]+ (.+)$")
+
+        /**
+         * Le titre de l'œuvre de [url] sans le numéro d'identifiant que son adresse met devant (« 831-the-beginning-after-the-end »), quand le titre de la page [pageTitle] montre le
+         * titre sans ce numéro ; null sinon : pas de numéro, ou le titre de la page le porte (« 86 Eighty-Six » reste tel quel), ou une page sans titre (cela ne prouve rien).
+         */
+        fun idFix(url: String, pageTitle: String): TitleFix? {
+            if (pageTitle.isBlank() || !idSlug.containsMatchIn(url)) return null
+            val key = seriesKey(url) ?: return null
+            val base = SeriesHint.fromUrl(url) ?: return null
+            val rest = leadingId.matchEntire(base)?.groupValues?.get(1) ?: return null
+            if (rest.count { it.isLetter() } < 4) return null
+            val ft = " " + LibraryView.fold(pageTitle) + " "
+            if (!ft.contains(" " + LibraryView.fold(rest) + " ") || ft.contains(" " + LibraryView.fold(base) + " ")) return null
+            return TitleFix(key, rest)
         }
 
         /** Mentions qui suivent ou précèdent parfois le titre dans l'adresse d'un site (« solo-leveling-vf », « scan-one-piece ») : elles ne distinguent pas deux œuvres. */
@@ -693,6 +757,7 @@ data class BrowsingLibrary(
             val hist = ArrayList<VisitedPage>(); val favs = ArrayList<Favorite>(); val prog = ArrayList<ReadProgress>(); val sfavs = ArrayList<SeriesFavorite>(); val fin = ArrayList<SeriesFinished>(); val tr = ArrayList<TranslationProgress>()
             val links = ArrayList<SeriesLink>()
             val works = ArrayList<WorkPage>()
+            val fixes = ArrayList<TitleFix>()
             for (line in data.lines()) {
                 val p = line.split('\t')
                 try {
@@ -705,10 +770,11 @@ data class BrowsingLibrary(
                         p.size >= 4 && p[0] == "T" -> tr.add(TranslationProgress(unesc(p[1]), p[2].toInt().coerceIn(0, 100), p[3].toLong()))
                         p.size >= 4 && p[0] == "G" -> links.add(SeriesLink(unesc(p[1]), unesc(p[2]), p[3].toLong()))
                         p.size >= 4 && p[0] == "W" -> works.add(WorkPage(unesc(p[1]), unesc(p[2]), p[3].toLong()))
+                        p.size >= 3 && p[0] == "N" -> fixes.add(TitleFix(unesc(p[1]), unesc(p[2])))
                     }
                 } catch (_: Exception) {}
             }
-            return BrowsingLibrary(hist, favs, prog, sfavs, fin, tr.filter { it.percent > 0 }, links, workPages = works)
+            return BrowsingLibrary(hist, favs, prog, sfavs, fin, tr.filter { it.percent > 0 }, links, workPages = works, titleFixes = fixes)
         }
     }
 }

@@ -39,11 +39,18 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
 
 ## Navigateur
 - Bloqueur (`FilterEngine`, `AdBlocker`, `NavigationPolicy`, `AdGuardScript`) : listes uBlock Origin / EasyList / HaGeZi réassemblées chaque semaine
-  (`tools/adblock/build_lists.py`, workflow `adblock-lists.yml`), pop-ups, redirections, superpositions ; réglable par site.
+  (`tools/adblock/build_lists.py`, workflow `adblock-lists.yml`), pop-ups, redirections, superpositions ; réglable par site. Le script de garde garde deux
+  protections même bloqueur éteint : les transitions animées des sites (View Transitions) sont neutralisées (interrompues par le redimensionnement de la vue, elles
+  laissaient une page figée et floue), et une page qui reste floue ou voilée sans rien dessus (mur vide, flou resté sur la page, fenêtre native vide) est remise nette
+  après trois contrôles de suite et notée au journal (`ecran-flou`). Une erreur HTTP de la page principale (503 d'un contrôle anti-robot…) ne montre sa bannière que
+  si la page reste vide (`Controller.judgeHttpError`). Banc d'essai du script de garde dans un vrai Chrome : `ci/guardjs/run.mjs`.
 - Bibliothèque (`Library`, `SeriesStore`, illustrations `CoverArt` / AniList), mode Ninja (`Ninja.kt` : rien d'enregistré), mises à jour (`Updater`, `Updates`).
   Une fiche réunit les œuvres de même titre (site et mentions « VF », « scan » ignorés) et celles regroupées à la main (`SeriesLink`) ; la langue de chaque page
   (`PageLanguage` : langue déclarée et mots du site, puis mots lus sur les images) range ses chapitres comme « VF » ; un chapitre VF n'est jamais traduit (garde
   dans `Controller.start`). Les listes de chapitres des sites (`ChapterCatalog`, navigateur caché `ChapterListFetcher`) sont gardées à part (`chapters.tsv`).
+  Le titre d'une œuvre se lit dans l'adresse ; quand le site y met un numéro d'identifiant (« 831-the-beginning-after-the-end ») que le titre de ses pages ne porte pas,
+  le numéro est retiré à l'affichage et au regroupement (`TitleFix`, `BrowsingLibrary.idFix` : la clé d'œuvre ne change pas ; un titre qui commence vraiment par un nombre,
+  comme « 86 Eighty-Six », n'est jamais touché).
 
 ## Mesures et journal
 - Journal (`Journal.kt`, exporté depuis les Réglages) : par page, texte lu, traductions, temps de chaque étape, état du téléphone (chauffe, fréquences),

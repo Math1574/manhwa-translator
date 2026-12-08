@@ -74,7 +74,7 @@ object Corrections {
      * Les corrections rangées par chapitre : le plus récent d'abord, les corrections d'origine inconnue à la fin. Dans un chapitre, les images corrigées en dernier viennent en tête,
      * et les corrections d'une image suivent l'ordre de la page.
      */
-    fun byChapter(images: List<EditedImage>, origins: Map<String, EditOrigin>): List<ChapterCorrections> {
+    fun byChapter(images: List<EditedImage>, origins: Map<String, EditOrigin>, titleOf: (String) -> String? = { SeriesHint.fromUrl(it) }): List<ChapterCorrections> {
         val groups = LinkedHashMap<String, MutableList<EditedImage>>()
         for (img in images.sortedByDescending { it.at }) {
             val o = origins[img.key]
@@ -89,7 +89,7 @@ object Corrections {
             if (parts.isEmpty()) continue
             val o = if (k.isEmpty()) null else origins[parts.first().first.key]
             val chapter = if (o == null) "" else (BrowsingLibrary.chapterLabel(o.url, o.title) ?: o.title.trim().ifEmpty { o.url.substringAfter("://", o.url).take(60) })
-            out.add(ChapterCorrections(o?.url, if (o == null) "" else (SeriesHint.fromUrl(o.url) ?: ""), chapter, parts.maxOf { it.first.at }, parts.flatMap { it.second }))
+            out.add(ChapterCorrections(o?.url, if (o == null) "" else (titleOf(o.url) ?: ""), chapter, parts.maxOf { it.first.at }, parts.flatMap { it.second }))
         }
         return out.sortedWith(compareBy<ChapterCorrections> { it.url == null }.thenByDescending { it.lastAt })
     }

@@ -209,7 +209,8 @@ class LibraryStore(private val file: File) {
     private val catalogFile = File(file.parentFile, "chapters.tsv")
     var library by mutableStateOf(
         BrowsingLibrary.parse(try { if (file.exists()) file.readText() else null } catch (e: Throwable) { null })
-            .withCatalog(BrowsingLibrary.parseCatalog(try { if (catalogFile.exists()) catalogFile.readText() else null } catch (e: Throwable) { null })),
+            .withCatalog(BrowsingLibrary.parseCatalog(try { if (catalogFile.exists()) catalogFile.readText() else null } catch (e: Throwable) { null }))
+            .withLearnedTitles(),
     )
         private set
     /** Liste écrite en dernier dans [catalogFile] : on ne la réécrit que si elle a changé. */
@@ -320,7 +321,7 @@ class LibraryStore(private val file: File) {
                 if (Ninja.on) { done?.invoke(0); return@post }
                 val before = library
                 // une clé que l'on n'a pas regardée (chapitre traduit entre-temps) est tenue pour présente
-                val next = app.manhwa.core.TranslationAudit.apply(before, byChapter) { present[it] ?: true }.prune()
+                val next = app.manhwa.core.TranslationAudit.apply(before, byChapter) { present[it] ?: true }.withLearnedTitles().prune()
                 val old = before.translations.associate { it.url to it.percent }
                 val changed = before.translations.size - next.translations.size + next.translations.count { t -> (old[t.url] ?: 0) > t.percent }
                 if (next != before) { library = next; write() }
@@ -385,7 +386,7 @@ class LibraryStore(private val file: File) {
 
     fun toggleHeart(url: String, title: String) {
         val key = BrowsingLibrary.seriesKey(url)
-        if (key != null) toggleSeriesFavorite(key, app.manhwa.core.SeriesHint.fromUrl(url) ?: title) else toggleFavorite(url, title)
+        if (key != null) toggleSeriesFavorite(key, library.titleOf(url) ?: title) else toggleFavorite(url, title)
     }
 }
 

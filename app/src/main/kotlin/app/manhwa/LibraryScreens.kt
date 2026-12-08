@@ -270,8 +270,8 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, listState: LazyListState
     val sort = SeriesSort.of(graph.settingsStore.settings.librarySort)
     val shown = remember(series, ui.query, ui.filter, sort) { LibraryView.series(series, ui.query, ui.filter, sort) }
     val counts = remember(series, ui.query) { LibraryView.counts(series, ui.query) }
-    val saved = remember(lib.favorites, ui.query) {
-        lib.favorites.map { it to PageTitles.simple(it.url, it.title) }.filter { (f, t) -> LibraryView.matches(ui.query, t.main, t.detail ?: "", PageTitles.site(f.url)) }
+    val saved = remember(lib.favorites, lib.titleFixes, ui.query) {
+        lib.favorites.map { it to PageTitles.simple(it.url, it.title, lib) }.filter { (f, t) -> LibraryView.matches(ui.query, t.main, t.detail ?: "", PageTitles.site(f.url)) }
     }
     val read = series.sumOf { it.doneChapters }
     val finished = series.count { it.finished }
@@ -969,7 +969,7 @@ private fun SplitSeriesDialog(graph: AppGraph, entry: SeriesEntry, onDone: () ->
         entry.members.forEach { m ->
             val own = chapters.filter { it.key == m && !it.shortcut }
             val host = own.firstOrNull()?.host ?: m.substringBefore('|')
-            val title = SeriesHint.fromUrl(own.firstOrNull()?.url ?: "") ?: m.substringAfter('|')
+            val title = own.firstOrNull()?.url?.let { lib.titleOf(it) } ?: m.substringAfter('|')
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -1008,7 +1008,7 @@ private fun HistoryPage(graph: AppGraph, onBack: () -> Unit, onOpen: (String) ->
     val cs = MaterialTheme.colorScheme
     val now = System.currentTimeMillis()
     var query by remember { mutableStateOf("") }
-    val titled = remember(lib.history) { lib.history.map { it to PageTitles.simple(it.url, it.title) } }
+    val titled = remember(lib.history, lib.titleFixes) { lib.history.map { it to PageTitles.simple(it.url, it.title, lib) } }
     val rows = remember(titled, query) {
         (if (query.isBlank()) titled else titled.filter { (h, t) -> LibraryView.matches(query, t.main, t.detail ?: "", PageTitles.site(h.url)) }).take(200)
     }

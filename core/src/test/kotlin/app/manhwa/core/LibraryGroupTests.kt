@@ -306,4 +306,48 @@ fun libraryGroupTests() {
         T.eq("Le retour du héros - Scan VF", t.history.first().title); T.eq(1, t.history.first().visits)
         T.ok(t.retitle("https://a.test/manga/le-retour-du-heros", " ") === t, "titre vide ignoré")
     }
+    T.test("numéro d'identifiant devant le titre dans l'adresse : retiré quand la page montre le titre sans lui, jamais sinon") {
+        val u = "https://mangas-origines.fr/oeuvre/831-the-beginning-after-the-end/chapitre-5"
+        val k = "mangas-origines.fr|831 the beginning after the end"
+        T.eq("831 The Beginning After The End", SeriesHint.fromUrl(u))
+        // titre de la page sans numéro : le numéro est l'identifiant du site
+        T.eq(TitleFix(k, "The Beginning After The End"), BrowsingLibrary.idFix(u, "The Beginning After The End - Chapitre 5 - Mangas Origines"))
+        // titre qui commence vraiment par un nombre : on n'y touche pas
+        T.eq(null, BrowsingLibrary.idFix("https://x.test/manga/86-eighty-six/chapter-3", "86 Eighty-Six - Chapter 3"))
+        T.eq(null, BrowsingLibrary.idFix(u, "831 The Beginning After The End - Chapitre 5"))
+        // page sans titre, ou titre qui ne parle pas de l'œuvre : rien ne prouve que le numéro soit un identifiant
+        T.eq(null, BrowsingLibrary.idFix(u, "")); T.eq(null, BrowsingLibrary.idFix(u, "Mangas Origines - Lire en ligne"))
+        T.eq(null, BrowsingLibrary.idFix("https://asuracomic.net/series/solo-leveling-ab12cd34/chapter/3", "Solo Leveling Chapter 3"))
+        // l'œuvre garde sa clé ; son titre (affiché, regroupé) perd le numéro
+        var l = BrowsingLibrary().visit(u, "", 10)
+        T.eq("831 The Beginning After The End", l.series().single().title)      // rien ne montre encore le titre
+        l = l.visit(u, "The Beginning After The End - Chapitre 5 - Mangas Origines", 11)
+        T.eq(k, l.series().single().key); T.eq("The Beginning After The End", l.series().single().title); T.eq("The Beginning After The End", l.titleOf(u))
+        T.eq(listOf(TitleFix(k, "The Beginning After The End")), l.titleFixes)
+        T.ok(l.visit(u, "The Beginning After The End - Chapitre 5 - Mangas Origines", 12).titleFixes == l.titleFixes, "retenu une seule fois")
+        T.eq(l, BrowsingLibrary.parse(l.serialize()))
+        T.ok(l.clearReading().titleFixes == l.titleFixes && l.removeSeries(k).titleFixes.isEmpty(), "gardé avec l'effacement de l'historique, perdu avec l'œuvre")
+        // le titre arrivé après l'adresse (site qui change de page sans la recharger), ou une page connue avant ce suivi, donnent le même résultat
+        val r = BrowsingLibrary().visit(u, "", 10).retitle(u, "The Beginning After The End | Mangas Origines")
+        T.eq("The Beginning After The End", r.series().single().title)
+        val old = BrowsingLibrary(history = listOf(VisitedPage(u, "The Beginning After The End - Mangas Origines", 5, 1, null)))
+        T.eq("831 The Beginning After The End", old.series().single().title); T.eq("The Beginning After The End", old.withLearnedTitles().series().single().title)
+        T.ok(old.withLearnedTitles().withLearnedTitles().let { it === it.withLearnedTitles() }, "rien de plus à retenir : la même bibliothèque")
+        // le lien de la page de l'œuvre (« The Beginning After The End ») le montre aussi
+        val w = BrowsingLibrary().visit(u, "", 10).setWorkPage(WorkPage("https://mangas-origines.fr/oeuvre/831-the-beginning-after-the-end/", "The Beginning After The End", 11))
+        T.eq("The Beginning After The End", w.series().single().title)
+    }
+    T.test("sans le numéro, la même œuvre sur deux sites est réunie d'elle-même ; les titres à nombre restent séparés") {
+        val a = "https://mangas-origines.fr/oeuvre/831-the-beginning-after-the-end/chapitre-5"
+        val b = "https://asuracomic.net/series/the-beginning-after-the-end-ab12cd34/chapter/5"
+        var l = BrowsingLibrary().visit(a, "", 1).visit(b, "The Beginning After The End Chapter 5", 2)
+        T.eq(2, l.series().size)                               // « 831 … » et « … » : deux titres différents tant que rien ne prouve le numéro
+        l = l.visit(a, "The Beginning After The End - Chapitre 5 - Mangas Origines", 3).setFrench(a, true)
+        val s = l.series()
+        T.eq(1, s.size); T.eq("The Beginning After The End", s.single().title); T.eq(2, s.single().members.size); T.eq(1, s.single().chapters)      // le chapitre 5, lu sur les deux sites, compte une fois
+        T.eq(2, l.chapters(l.groupKeyOf("mangas-origines.fr|831 the beginning after the end")).size)
+        val e = BrowsingLibrary().visit("https://x.test/manga/86-eighty-six/chapter-3", "86 Eighty-Six - Chapter 3", 1).visit("https://y.test/series/eighty-six-ab12cd34/chapter/3", "Eighty-Six Chapter 3", 2)
+        T.eq(2, e.series().size)                               // le nombre fait partie du titre : le titre de la page le dit
+        T.eq("86 Eighty Six", e.series().first { it.key.startsWith("x.test") }.title)
+    }
 }

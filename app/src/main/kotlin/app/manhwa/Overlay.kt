@@ -362,14 +362,27 @@ object PageScript {
   document.addEventListener('contextmenu', function(e){ if (e.target && e.target.tagName === 'IMG') e.preventDefault(); }, true);
 
   // sens du défilement (barre d'adresse qui se masque) et avancement de lecture
-  var sc = {y: window.scrollY, acc: 0, dir: 0, t: null, sent: -1};
+  var sc = {y: window.scrollY, acc: 0, dir: 0, t: null, sent: -1, touch: 0};
+  ['touchstart','touchmove','touchend'].forEach(function(n){ document.addEventListener(n, function(){ sc.touch = Date.now(); }, {passive:true, capture:true}); });
+  // défilement que la page a fait elle-même et non le doigt : saut d'un coup (ancre, retour en haut), défilement verrouillé par un menu ou une recherche qui s'ouvre, clavier qui pousse le champ
+  // en vue. Il ne doit pas montrer ni masquer la barre d'adresse : cela redimensionne la page au moment même où le site ouvre sa fenêtre
+  function pageMoved(dy){
+    if (Math.abs(dy) > 300 && Date.now() - sc.touch > 250) return true;
+    var a = document.activeElement;
+    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return true;
+    try {
+      var b = document.body, h = document.documentElement;
+      if (getComputedStyle(h).overflowY === 'hidden' || (b && (getComputedStyle(b).overflowY === 'hidden' || getComputedStyle(b).position === 'fixed'))) return true;
+    } catch(e) {}
+    return false;
+  }
   function onMove(){
     var y = window.scrollY, dy = y - sc.y; sc.y = y;
     if (S.sweeping) return;      // balayage automatique de la page (voir wake) : ni sens de défilement ni avancement de lecture
     if (dy !== 0) {
       if ((dy > 0) !== (sc.acc > 0)) sc.acc = 0;
       sc.acc += dy;
-      if (Math.abs(sc.acc) >= 28) { var d = sc.acc > 0 ? 1 : -1; if (d !== sc.dir) { sc.dir = d; try { AndroidMT.onScrollDir(d > 0); } catch(e) {} } sc.acc = 0; }
+      if (Math.abs(sc.acc) >= 28) { var d = sc.acc > 0 ? 1 : -1; if (d !== sc.dir && !pageMoved(dy)) { sc.dir = d; try { AndroidMT.onScrollDir(d > 0); } catch(e) {} } sc.acc = 0; }
     }
     if (!sc.t) sc.t = setTimeout(function(){
       sc.t = null;
