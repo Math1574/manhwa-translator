@@ -82,7 +82,7 @@ fun HomeScreen(graph: AppGraph, onLibrary: () -> Unit) {
     val others = remember(ongoing) { ongoing.drop(1).take(HomeView.MAX_ONGOING) }
     val sites = remember(lib, s.homeSites, s.homeHidden) { HomeView.sites(lib, HomeView.pinned(s), HomeView.hidden(s), series = series) }
     val hiddenCount = remember(s.homeHidden) { HomeView.hidden(s).size }
-    val saved = remember(lib.favorites) { lib.favorites.take(12).map { it to PageTitles.simple(it.url, it.title) } }
+    val saved = remember(lib.favorites, lib.titleFixes) { lib.favorites.take(12).map { it to PageTitles.simple(it.url, it.title, lib) } }
     val seen = homeSeen
     AppBackground(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { } }) {
         LazyColumn(

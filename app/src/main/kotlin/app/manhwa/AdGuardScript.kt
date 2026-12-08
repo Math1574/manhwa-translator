@@ -8,7 +8,9 @@ package app.manhwa
  *  - un vrai lien visible vers un autre site est signalé à l'application, qui l'autorise ;
  *  - les cadres publicitaires transparents plein écran ajoutés après coup sont retirés ;
  *  - masquage d'éléments propre au site (règles des listes), demandé à l'application de façon synchrone dès le début du document.
- * Le bloqueur peut être désactivé site par site : le script ne fait alors rien.
+ * Le bloqueur peut être désactivé site par site : le script ne fait alors rien de tout cela. Deux protections valent toujours, bloqueur ou non, car elles ne touchent pas aux publicités :
+ *  - les transitions animées entre deux états de la page (View Transitions) sont neutralisées : le site change d'état tout de suite, sans animation (voir la section 0) ;
+ *  - une page qui reste floue ou voilée sans rien dessus (fenêtre vide, flou resté après une transition interrompue) est signalée au journal et remise nette (voir la section 5).
  */
 object AdGuardScript {
     val JS: String = """
@@ -18,6 +20,137 @@ object AdGuardScript {
   var B = null;
   function bridge() { if (!B) { try { B = window.AndroidMT || null; } catch (e) {} } return B; }
   function note(kind, url) { try { var b = bridge(); if (b && b.adBlocked) b.adBlocked(kind, String(url || '')); } catch (e) {} }
+
+  // 0. transitions animées (View Transitions) : sans effet ici. Pendant leur capture, la page ne reçoit plus aucun appui ; un changement de taille de la vue (clavier qui s'ouvre, barre d'adresse
+  //    qui se masque ou revient) les interrompt (« Transition was aborted… Viewport size changed ») et peut laisser la page figée sur son image de départ, floue. Le site change d'état tout de suite,
+  //    sans animation ; les transitions entre deux pages (@view-transition) sont abandonnées à l'arrivée et au départ de la page.
+  var vt = { n: 0, t: 0 };
+  function quiet(p) { try { if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  function fakeTransition(cb) {
+    vt.n++; vt.t = Date.now();
+    var f = typeof cb === 'function' ? cb : (cb && typeof cb.update === 'function' ? cb.update : null), self = this;
+    var done = Promise.resolve().then(function () { return f ? f.call(self) : undefined; });
+    var ready = done.then(function () {}), fin = done.then(function () {});
+    quiet(done); quiet(ready); quiet(fin);
+    return { updateCallbackDone: done, ready: ready, finished: fin, skipTransition: function () {}, types: new Set() };
+  }
+  try { [Document.prototype, Element.prototype].forEach(function (pr) { if (typeof pr.startViewTransition === 'function') pr.startViewTransition = fakeTransition; }); } catch (e) {}
+  ['pageswap', 'pagereveal'].forEach(function (n) {
+    try {
+      window.addEventListener(n, function (ev) {
+        var t = ev && ev.viewTransition; if (!t) return;
+        try { quiet(t.ready); quiet(t.finished); quiet(t.updateCallbackDone); t.skipTransition(); } catch (e) {}
+      });
+    } catch (e) {}
+  });
+
+  // 5. page floue ou voilée que rien ne dépasse : un site dont la fenêtre n'a pas pu s'afficher (script retiré, transition interrompue) laisse un mur plein écran vide, ou un flou sur la page,
+  //    et plus rien ne répond. Après un appui, on regarde ce qui est au-dessus à cinq endroits de l'écran ; si c'est le même mur (ou le même flou) et qu'il n'y a ni texte, ni image, ni champ, ni
+  //    bouton dessus, trois fois de suite (près de 5 s), il est signalé au journal puis retiré ou remis net. Une vraie fenêtre (même floutée derrière) a toujours quelque chose au-dessus.
+  if (window.top === window) (function () {
+    function num(v) { v = parseFloat(v); return isNaN(v) ? 0 : v; }
+    function alpha(c) {
+      c = String(c || ''); if (!c || c === 'transparent') return 0;
+      var m = /\/\s*([\d.]+)(%?)\s*\)/.exec(c); if (m) return num(m[1]) / (m[2] ? 100 : 1);
+      m = /^rgba?\(([^)]*)\)/.exec(c); if (m) { var p = m[1].split(','); return p.length > 3 ? num(p[3]) : 1; }
+      return 0.5;
+    }
+    function blurPx(v) { var m = /blur\(\s*([\d.]+)/.exec(v || ''); return m ? num(m[1]) : 0; }     // « blur(0px) » est l'état sans flou de nombreuses animations
+    function kindOf(cs) {
+      if (blurPx(cs.backdropFilter || cs.webkitBackdropFilter) >= 1) return 'flou-fond';
+      if (blurPx(cs.filter) >= 1) return 'flou';
+      return '';
+    }
+    function nm(n) {
+      if (!n || !n.tagName) return ''; var s = n.tagName.toLowerCase(); if (n.id) s += '#' + n.id;
+      if (typeof n.className === 'string' && n.className.trim()) s += '.' + n.className.trim().split(/\s+/).slice(0, 3).join('.');
+      return s.slice(0, 90);
+    }
+    function hasContent(w) {
+      if ((w.innerText || '').replace(/\s+/g, '').length) return true;
+      var q = w.querySelectorAll('img,video,canvas,svg,picture,input,textarea,select,button,a[href],[role=button],[contenteditable],iframe,object,embed');
+      for (var i = 0; i < q.length && i < 60; i++) {
+        var e = q[i], r = e.getBoundingClientRect();
+        if (r.width < 24 || r.height < 24) continue;
+        if (e.tagName === 'IFRAME') { try { var b = bridge(); if (b && b.wasBlocked && b.wasBlocked(String(e.src || ''))) continue; } catch (x) {} }
+        return true;
+      }
+      return false;
+    }
+    function popover(n) { try { return n.matches(':popover-open'); } catch (e) { return false; } }
+    // ce qui est au-dessus à un endroit : { el, kind, how, dead } si c'est un mur, un flou ou une fenêtre de ce genre, sinon null
+    function wallOf(t, vw, vh) {
+      for (var i = 0, n = t; n && n.nodeType === 1 && i < 10; i++, n = n.parentElement) {
+        var cs = getComputedStyle(n);
+        if (n.tagName === 'DIALOG' || popover(n)) {
+          var bs = getComputedStyle(n, '::backdrop'), bk = kindOf(bs) || (alpha(bs.backgroundColor) >= 0.15 ? 'voile' : '');
+          if (bk) return { el: n, kind: bk, how: 'dialogue', dead: !hasContent(n), bs: bs };
+          continue;
+        }
+        var top = n === document.body || n === document.documentElement, k = kindOf(cs), pos = cs.position;
+        if (k === 'flou') { if (top || n.parentElement === document.body) return { el: n, kind: k, how: 'filtre', dead: true }; continue; }
+        var r = n.getBoundingClientRect(); if (r.width < vw * 0.9 || r.height < vh * 0.9) continue;
+        if (!top && (pos === 'fixed' || pos === 'absolute' || pos === 'sticky')) {
+          if (!k && alpha(cs.backgroundColor) >= 0.15) k = 'voile';
+          if (k) return { el: n, kind: k, how: 'mur', dead: !hasContent(n) };
+        }
+      }
+      return null;
+    }
+    function probe() {
+      if (document.hidden || !document.body) return null;
+      var vw = innerWidth, vh = innerHeight; if (!vw || !vh) return null;
+      var pts = [[0.5, 0.5], [0.5, 0.2], [0.5, 0.8], [0.2, 0.5], [0.8, 0.5]], found = null, n = 0;
+      for (var i = 0; i < pts.length; i++) {
+        var t = document.elementFromPoint(vw * pts[i][0], vh * pts[i][1]); if (!t) return null;
+        if (t === document.documentElement || (t === document.body && !kindOf(getComputedStyle(t)))) continue;       // fond de la page, sous un contenu qui s'arrête avant : rien à juger ici
+        var w = wallOf(t, vw, vh); if (!w || (found && w.el !== found.el)) return null;
+        found = w; n++;
+      }
+      return n >= 1 && found && found.dead ? found : null;
+    }
+    function describe(f) {
+      var cs = f.bs || getComputedStyle(f.el), bs = null, a = document.activeElement, v = window.visualViewport;
+      try { bs = getComputedStyle(document.body); } catch (e) {}
+      return {
+        cas: f.how, genre: f.kind, element: nm(f.el), parent: nm(f.el.parentElement), enfants: f.el.children.length, texte: (f.el.innerText || '').trim().length, role: f.el.getAttribute('role') || '',
+        style: { position: getComputedStyle(f.el).position, z: getComputedStyle(f.el).zIndex, fondFlou: cs.backdropFilter || '', filtre: cs.filter, fond: cs.backgroundColor, evenements: getComputedStyle(f.el).pointerEvents },
+        corps: bs ? { debordement: bs.overflowY, position: bs.position, evenements: bs.pointerEvents } : null,
+        actif: nm(a), dialogues: document.querySelectorAll('dialog[open]').length, fenetre: innerWidth + 'x' + innerHeight,
+        visuel: v ? Math.round(v.width) + 'x' + Math.round(v.height) + '@' + (Math.round(v.scale * 100) / 100) : '', transitions: vt.n, depuisTransition: vt.t ? Date.now() - vt.t : -1
+      };
+    }
+    function rescue(f) {
+      var info = {}; try { info = describe(f); } catch (e) {}
+      var how = 'rien';
+      try {
+        if (f.how === 'filtre') { f.el.style.setProperty('filter', 'none', 'important'); f.el.style.setProperty('backdrop-filter', 'none', 'important'); how = 'remis net'; }
+        else if (f.how === 'dialogue') { try { if (f.el.close) f.el.close(); } catch (e) {} try { f.el.hidePopover && f.el.hidePopover(); } catch (e) {} how = 'fermé'; }
+        else { f.el.style.setProperty('display', 'none', 'important'); f.el.style.setProperty('pointer-events', 'none', 'important'); how = 'caché'; }
+      } catch (e) {}
+      info.action = how;
+      try { var b = bridge(); if (b && b.wall) b.wall(JSON.stringify(info)); } catch (e) {}
+    }
+    var timers = [], hits = 0, last = null, seen = 0, busy = 0;
+    function schedule(ev) {
+      if (seen >= 3 || (ev === 'load' && Date.now() < busy)) return;       // l'arrivée de la page ne reprend pas à zéro un contrôle déjà lancé par un appui
+      busy = Date.now() + 4600;
+      for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]);
+      timers = []; hits = 0; last = null;
+      [800, 2400, 4500].forEach(function (ms, idx) {
+        timers.push(setTimeout(function () {
+          var f = null; try { f = probe(); } catch (e) {}
+          if (!f) { hits = 0; last = null; return; }
+          if (last && last !== f.el) hits = 0;
+          last = f.el; hits++;
+          if (idx === 2 && hits === 3) { seen++; rescue(f); }
+        }, ms));
+      });
+    }
+    ['touchend', 'click'].forEach(function (n) { try { document.addEventListener(n, function () { schedule(n); }, { passive: true, capture: true }); } catch (e) {} });
+    try { window.addEventListener('load', function () { setTimeout(function () { schedule('load'); }, 2000); }); } catch (e) {}
+  })();
+
   try { var b0 = bridge(); if (b0 && b0.adsOn && !b0.adsOn(String(location.hostname))) return; } catch (e) {}
 
   function siteOf(h) {

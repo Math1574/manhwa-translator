@@ -246,8 +246,9 @@ fun translationOrderTests() {
     }
     T.test("moteur : sans fonction d'attente ni priorité, comportement d'avant (ordre d'arrivée, groupes)") {
         val calls = Collections.synchronizedList(ArrayList<List<String>>())
-        val b = TranslationBatcher(recordingEngine(calls, 100), maxPages = 3)
-        val ths = (1..4).map { i -> Thread { b.translateWithGlossary(listOf("t$i"), "en", "fr", emptyList()) }.also { it.start(); Thread.sleep(20) } }
+        // (écarts de 60 ms et appel de 400 ms : sur une machine chargée, un fil lancé 20 ms trop tard passait devant le précédent et le test échouait de temps en temps)
+        val b = TranslationBatcher(recordingEngine(calls, 400), maxPages = 3)
+        val ths = (1..4).map { i -> Thread { b.translateWithGlossary(listOf("t$i"), "en", "fr", emptyList()) }.also { it.start(); Thread.sleep(60) } }
         ths.forEach { it.join(4000) }
         T.ok(calls.flatten().sorted() == listOf("t1", "t2", "t3", "t4"), "tout est traduit : $calls")
         T.ok(calls[0] == listOf("t1"), "la première part seule : $calls")

@@ -216,6 +216,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     var loading by mutableStateOf(false)
     var progress by mutableIntStateOf(0)
     var pageError by mutableStateOf<String?>(null)
+    /** Dernière erreur HTTP (400 et plus) de la page principale, en attente d'être jugée par [judgeHttpError] ; 0 : aucune. */
+    private var httpError = 0
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
     var active by mutableStateOf(false)
@@ -764,7 +766,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 loading = true
                 nearBottom = false
                 barsHidden = false; pageProgress = 0; showReaderBar(false); resumeOffer = 0; peekTarget = null; undoBanner = null
-                pageError = null
+                pageError = null; httpError = 0
                 if (testing) android.util.Log.i("MT", "page : début $url (translateOn=$translateOn active=$active total=$total)")
                 resetSession()
                 view.evaluateJavascript(PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion), null)
@@ -791,6 +793,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 // la langue de toute page est regardée (et notée dans la bibliothèque : ses chapitres s'y rangent comme « VF »)
                 if (url.startsWith("http")) checkLanguage(view, url, translateOn && (testing || BrowsingLibrary.looksLikeChapter(url)))
                 if (url.startsWith("http")) discoverWorkPage(view, url, 600L)
+                if (httpError != 0) judgeHttpError(view, 0)
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -807,7 +810,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             }
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-                if (request.isForMainFrame && errorResponse.statusCode >= 400) pageError = "Le site a répondu avec l'erreur HTTP ${errorResponse.statusCode}"
+                // pas de bannière tout de suite : un site derrière un contrôle anti-robot répond 403/503 avec une vraie page, une application répond 503 puis se remplit (voir judgeHttpError)
+                if (request.isForMainFrame && errorResponse.statusCode >= 400) httpError = errorResponse.statusCode
             }
 
             /** Le processus qui dessine la page a disparu : sans réponse de notre part, Android arrête toute l'application. */
@@ -851,11 +855,20 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     private var jsErrorsOnPage = 0
     private val jsErrorsTotal = java.util.concurrent.atomic.AtomicInteger(0)
 
-    /** Erreur de script de la page ouverte : au journal (trois par page, quarante par session), avec les dernières adresses retirées par le bloqueur sur cette page. */
+    /** Bruit sans rapport avec un écran bloqué : contrôle anti-robot de Cloudflare (Turnstile), polices refusées, en-têtes refusés aux scripts publicitaires. Il ne va pas au journal : il épuisait les places. */
+    private val jsNoise = listOf("challenges.cloudflare.com", "turnstile", "color:transparent", "unsafe header", "ERR_BLOCKED_BY_CLIENT", "fonts.googleapis.com", "fonts.gstatic.com")
+    private val jsErrorsSeen = HashSet<String>()
+    private var wallEpoch = -1
+    private var wallOnPage = 0
+    private val wallReports = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** Erreur de script de la page ouverte : au journal (six différentes par page, soixante par session), avec les dernières adresses retirées par le bloqueur sur cette page. */
     private fun noteJsError(message: String, source: String, line: Int) {
         if (ninja || !currentUrl.startsWith("http")) return
-        if (jsErrorsEpoch != pageEpoch) { jsErrorsEpoch = pageEpoch; jsErrorsOnPage = 0 }
-        if (jsErrorsOnPage >= 3 || jsErrorsTotal.get() >= 40) return
+        if (jsNoise.any { message.contains(it, true) || source.contains(it, true) }) return
+        if (jsErrorsEpoch != pageEpoch) { jsErrorsEpoch = pageEpoch; jsErrorsOnPage = 0; jsErrorsSeen.clear() }
+        if (jsErrorsOnPage >= 6 || jsErrorsTotal.get() >= 60) return
+        if (!jsErrorsSeen.add(message.take(120))) return
         jsErrorsOnPage++; jsErrorsTotal.incrementAndGet()
         val blocked = graph.adFilters.log.recent().filter { it.time >= pageStartedAt }.take(5).map { it.kind + " " + it.url.take(140) }
         graph.journal.add(
@@ -1456,7 +1469,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     }
     fun back() { webView?.goBack() }
     fun forward() { webView?.goForward() }
-    fun reload() { pageError = null; webView?.reload() }
+    fun reload() { pageError = null; httpError = 0; webView?.reload() }
     fun stopLoading() { webView?.stopLoading() }
 
     // ---------- traduction ----------
@@ -1632,6 +1645,30 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         }
     }
 
+    /**
+     * Le site a répondu par une erreur HTTP (503, 403, 404…) pour la page ouverte. La bannière « Le site a répondu avec l'erreur HTTP … » n'est montrée que si la page est vide : un contrôle
+     * anti-robot (« Un instant… ») répond 403 ou 503 puis laisse place à la vraie page, une application (Next.js…) répond 503 et se remplit, une page d'erreur habillée par le site dit déjà
+     * tout : la bannière, restée à l'écran sur une page qui s'affichait très bien, ne servait qu'à inquiéter. La page est regardée un instant après la fin du chargement, puis une seconde fois
+     * (le temps que son script la remplisse) ; une page de contrôle porte son propre message et n'a pas de bannière non plus.
+     */
+    private fun judgeHttpError(view: WebView, attempt: Int) {
+        val code = httpError
+        if (code == 0) return
+        val epoch = pageEpoch
+        main.postDelayed({
+            if (epoch != pageEpoch || httpError != code) return@postDelayed
+            view.evaluateJavascript(HTTP_PROBE_JS) { r ->
+                if (epoch != pageEpoch || httpError != code) return@evaluateJavascript
+                val filled = (r ?: "").trim().trim('"').toIntOrNull() ?: 0
+                when {
+                    filled > 0 -> httpError = 0                  // une vraie page (ou un contrôle) : rien à signaler
+                    attempt == 0 -> judgeHttpError(view, 1)
+                    else -> { pageError = "Le site a répondu avec l'erreur HTTP $code"; httpError = 0 }
+                }
+            }
+        }, if (attempt == 0) 700L else 2500L)
+    }
+
     /** Chemin d'une adresse (sans requête ni fragment) : ce qui distingue une page d'une autre pour le site. */
     private fun pagePath(url: String): String = url.substringBefore('#').substringBefore('?')
 
@@ -1641,6 +1678,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
      * un chargement, la traduction ne reprend que sur une page de chapitre).
      */
     private fun internalNavigation() {
+        pageError = null; httpError = 0       // l'erreur (HTTP) de la page d'avant ne vaut plus pour celle-ci
         trackTranslation(leaving = true)
         if (active) stopWork()
         baseDone = done; baseTotal = total; countersUrl = ""
@@ -2356,7 +2394,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
     fun editSession(t: EditTarget): EditSession? {
         val info = workInfo(t.imageId) ?: return null
-        val name = currentSeriesKey?.let { SeriesHint.fromUrl(currentUrl) ?: it }
+        val name = currentSeriesKey?.let { graph.library.library.titleOf(currentUrl) ?: it }
         if (t.bid == NEW_BLOCK_ID || t.bid == NEW_WIPE_ID) {
             // texte à ajouter (ou zone à effacer) : rectangle de départ autour du point touché (coordonnées de l'image, décalées du contexte de la fenêtre)
             val iw = info.result.imageWidth.toFloat(); val ih = info.result.imageHeight.toFloat()
@@ -2959,6 +2997,30 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             if (kind == "pop-up") main.post { notePopupBlocked(url) }
         }
         @JavascriptInterface fun genuineLink(href: String) { trustedHref = href; trustedAt = SystemClock.uptimeMillis() }
+        /**
+         * Page restée floue ou voilée sans rien dessus (voir AdGuardScript, section 5) : le script l'a remise nette ; ce qu'il a vu va au journal (`ecran-flou`) avec ce que le bloqueur a retiré
+         * sur la page, pour comprendre d'où vient le flou si cela se reproduit (deux entrées par page, douze par session).
+         */
+        @JavascriptInterface fun wall(info: String) {
+            try {
+                if (ninja || wallReports.get() >= 12) return
+                val epoch = pageEpoch
+                if (wallEpoch != epoch) { wallEpoch = epoch; wallOnPage = 0 }
+                if (wallOnPage >= 2) return
+                wallOnPage++; wallReports.incrementAndGet()
+                val now = System.currentTimeMillis()
+                val blocked = graph.adFilters.log.recent().filter { it.time >= pageStartedAt }.take(6).map { it.kind + " " + it.url.take(140) }
+                val o = JSONObject(info.take(4000))
+                o.put("t", now).put("type", "ecran-flou").put("url", pageUrl ?: "").put("bloqueur", graph.settingsStore.settings.blockAds).put("bloquesSurLaPage", adCountOnPage())
+                    .put("derniersBloques", JSONArray(blocked)).put("depuisDebutPage", now - pageStartedAt)
+                graph.journal.add(o)
+            } catch (_: Throwable) {}
+        }
+        /** Cette adresse (cadre publicitaire, par exemple) a-t-elle été retirée par le bloqueur sur la page en cours ? */
+        @JavascriptInterface fun wasBlocked(url: String): Boolean = try {
+            val u = url.substringBefore('#')
+            graph.adFilters.log.recent().any { it.time >= pageStartedAt && it.url.substringBefore('#') == u }
+        } catch (_: Throwable) { false }
         @JavascriptInterface fun cosmeticCss(host: String): String = try { graph.adFilters.cosmeticCss(host) } catch (_: Throwable) { "" }
     }
 
@@ -3108,5 +3170,14 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         /** Suivi de la traduction par chapitre : au plus un enregistrement dans la bibliothèque toutes les 2,5 s. */
         const val TRACK_EVERY_MS = 2500L
         const val COLLECT_TICK_MS = 2000L
+        /**
+         * Juge si la page affichée a quelque chose à lire malgré une erreur HTTP (voir [judgeHttpError]) : 1 si elle a du texte, des images ou des liens, ou si c'est une page de contrôle
+         * anti-robot ou d'erreur de Cloudflare (elle porte son propre message) ; 0 si elle est vide.
+         */
+        val HTTP_PROBE_JS = """(function(){try{var d=document,b=d.body;if(!b)return 0;var t=(b.innerText||'').replace(/\s+/g,' ').trim().length;
+if(t>=400||d.links.length>=15||(d.images.length>=3&&t>=80))return 1;
+if(/just a moment|un instant|attention required|checking your browser|security check/i.test(d.title||''))return 1;
+if(d.querySelector('#challenge-form,#cf-challenge-running,#challenge-running,.cf-browser-verification,#cf-wrapper,[id^=cf-chl]'))return 1;
+return 0}catch(e){return 0}})()"""
     }
 }

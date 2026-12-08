@@ -123,9 +123,9 @@ object PageTitles {
         return if (s.length > 80) s.take(79).trimEnd() + "…" else s
     }
 
-    fun simple(url: String, rawTitle: String): Simple {
+    fun simple(url: String, rawTitle: String, lib: BrowsingLibrary? = null): Simple {
         val host = Sites.hostOf(url) ?: ""
-        val series = SeriesHint.fromUrl(url)
+        val series = lib?.titleOf(url) ?: SeriesHint.fromUrl(url)
         val chapter = BrowsingLibrary.chapterLabel(url, rawTitle)
         if (series != null) return Simple(series, chapter ?: "Page de l'œuvre")
         val cleaned = clean(rawTitle, host)
