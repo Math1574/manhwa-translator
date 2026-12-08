@@ -1,0 +1,11 @@
+{
+ "candidats": [],
+ "titre": "Un instant…",
+ "scripts": [
+  "https://mangas-origines.fr/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1?ray=a66dae5e3e3b24db",
+  "https://challenges.cloudflare.com/turnstile/v0/b/bf2c3846b6c1/api.js?onload=_9f00ed1494f2de7386c0634c&render=explicit"
+ ],
+ "vt": false,
+ "generateur": "",
+ "next": false
+}
