@@ -18,7 +18,7 @@ jobs:
           mkdir -p apk
           RUN=$(cat ci/diagflou/apk_run.txt 2>/dev/null || true)
           if [ -n "$RUN" ]; then gh run download "$RUN" --repo "${{ github.repository }}" -n ManhwaTranslator-debug-apk --dir apk
-          else gh release download build-313 --repo "${{ github.repository }}" --dir apk --pattern '*.apk' --clobber; fi
+          else gh release download build-315 --repo "${{ github.repository }}" --dir apk --pattern '*.apk' --clobber; fi
           ls -la apk
       - name: Page de test
         run: |
