@@ -1,0 +1,205 @@
+Success
+Physical size: 1080x2400
+Physical density: 420
+  Current WebView package (name, version): (com.google.android.webview, 113.0.5672.136)
+    Valid package com.google.android.webview (versionName: 113.0.5672.136, versionCode: 567263637, targetSdkVersion: 34) is  installed/enabled for all users
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+[18:36:49] DevTools : webview_devtools_remote_5511
+[18:36:49] === état initial
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{341713e VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=3
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=DecorView@e80fcdb[MainActivity]
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+undefined
+[18:36:52] barre d'adresse : visible
+[18:36:52] === témoin : barre d'adresse de l'application
+[18:36:54] appui « kb.html » en 424 200
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... .F...... 0,0-1080,1389 aid=1073741824}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{341713e VFEDHVC.. ........ 0,0-1080,1240}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=5
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... .F...... 0,0-1080,1389 aid=1073741824}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=androidx.compose.ui.text.input.NullableInputConnectionWrapperApi34@b550e65 finished=false mParentInputMethodManager.isActive()=true mServedView=androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... .F...... 0,0-1080,1389 aid=1073741824}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 18:36:54.400  5511  5511 I ImeTracker: app.manhwa.translator:9d2145c3: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT_BY_INSETS_API
+    log: 12-08 18:36:54.401  5511  5511 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... .F....ID 0,0-1080,2209 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT_BY_INSETS_
+    log: 12-08 18:36:54.436  5511  5511 I ImeTracker: app.manhwa.translator:10635c84: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:36:54.436  5511  5511 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... .F...... 0,0-1080,2209 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:36:54.609   543  1086 I ImeTracker: app.manhwa.translator:9d2145c3: onFailed at PHASE_WM_SHOW_IME_RUNNER
+    log: 12-08 18:36:56.194  5511  5511 I ImeTracker: app.manhwa.translator:10635c84: onShown
+rechargée
+[18:37:05] === appui sur « Recherche A »
+[18:37:08] appui « Recherche A » en 540 388
+[18:37:11] barre d'adresse : rangée
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... ........ 0,0-1080,2209 aid=1073741824}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,0-1080,2209}
+    android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,2209 aid=1073741825}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=6
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,2209 aid=1073741825}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 18:37:07.967  5511  5511 I ImeTracker: app.manhwa.translator:be90532: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+    log: 12-08 18:37:07.967  5511  5511 I ImeTracker: app.manhwa.translator:be90532: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+undefined
+[18:37:15] barre d'adresse : rangée
+[18:37:15] VERDICT « Recherche A » : PAS de clavier
+[18:37:15] --- second appui, sur le champ de la fenêtre de recherche
+[18:37:17] appui « @EditText » en 540 795
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... ........ 0,0-1080,1389 aid=1073741824}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,0-1080,1389}
+    android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1389 aid=1073741825}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=7
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1389 aid=1073741825}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@9130908 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1389 aid=1073741825}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 18:37:17.568  5511  5511 I ImeTracker: app.manhwa.translator:3952493f: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:37:17.569  5511  5511 D InputMethodManager: showSoftInput() view=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,2209 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:37:17.641  5511  5511 I ImeTracker: app.manhwa.translator:27342a3a: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:37:17.641  5511  5511 D InputMethodManager: showSoftInput() view=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,2209 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:37:17.974  5511  5511 I ImeTracker: app.manhwa.translator:27342a3a: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 18:37:18.324  5511  5511 I ImeTracker: app.manhwa.translator:3952493f: onShown
+undefined
+rechargée
+[18:37:28] === appui sur « Recherche B »
+[18:37:30] appui « Recherche B » en 540 576
+[18:37:33] barre d'adresse : rangée
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... ........ 0,0-1080,2209 aid=1073741824}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,0-1080,2209}
+    android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,2209 aid=1073741825}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=8
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,2209 aid=1073741825}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+undefined
+[18:37:37] barre d'adresse : rangée
+[18:37:37] VERDICT « Recherche B » : PAS de clavier
+[18:37:37] --- second appui, sur le champ de la fenêtre de recherche
+[18:37:39] appui « @EditText » en 540 795
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... ........ 0,0-1080,1389 aid=1073741824}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,0-1080,1389}
+    android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1389 aid=1073741825}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=9
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1389 aid=1073741825}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@9130908 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1389 aid=1073741825}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 18:37:39.456  5511  5511 I ImeTracker: app.manhwa.translator:4b069801: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:37:39.456  5511  5511 D InputMethodManager: showSoftInput() view=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,2209 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:37:39.612  5511  5511 I ImeTracker: app.manhwa.translator:55e640ec: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:37:39.616  5511  5511 D InputMethodManager: showSoftInput() view=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,2209 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:37:39.673  5511  5511 I ImeTracker: app.manhwa.translator:55e640ec: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 18:37:39.859  5511  5511 I ImeTracker: app.manhwa.translator:4b069801: onShown
+undefined
+rechargée
+[18:37:49] === appui sur « Recherche C »
+[18:37:51] appui « Recherche C » en 540 763
+[18:37:54] barre d'adresse : visible
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... ........ 0,0-1080,2209 aid=1073741824}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741825}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=10
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741825}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+undefined
+[18:37:58] barre d'adresse : visible
+[18:37:59] VERDICT « Recherche C » : PAS de clavier
+[18:37:59] --- second appui, sur le champ de la fenêtre de recherche
+[18:38:01] appui « @EditText » en 540 944
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... ........ 0,0-1080,1389 aid=1073741824}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741825}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=11
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741825}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@9130908 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741825}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 18:38:01.156  5511  5511 I ImeTracker: app.manhwa.translator:ff8ad5db: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:38:01.157  5511  5511 D InputMethodManager: showSoftInput() view=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:38:01.232  5511  5511 I ImeTracker: app.manhwa.translator:c7eca305: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:38:01.232  5511  5511 D InputMethodManager: showSoftInput() view=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:38:01.297   543  1283 I ImeTracker: app.manhwa.translator:ff8ad5db: onFailed at PHASE_WM_SHOW_IME_RUNNER
+    log: 12-08 18:38:01.694  5511  5511 I ImeTracker: app.manhwa.translator:c7eca305: onShown
+undefined
+rechargée
+[18:38:11] === appui sur « @EditText »
+[18:38:13] appui « @EditText » en 540 944
+[18:38:16] barre d'adresse : visible
+    androidx.compose.ui.platform.AndroidComposeView{ede1a80 VFED..... ........ 0,0-1080,1389 aid=1073741824}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{41a5a8c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741825}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@82db329 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0} mCurSeq=13
+    mCurFocusedWindow=android.os.BinderProxy@80b80d3 softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{79d18f9 mUid=10192 mPid=5511 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@281b331 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741825}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@9130908 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741825}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{4585410 u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 18:38:13.034  5511  5511 I ImeTracker: app.manhwa.translator:8d25847: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:38:13.034  5511  5511 D InputMethodManager: showSoftInput() view=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:38:13.134  5511  5511 I ImeTracker: app.manhwa.translator:29936328: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 18:38:13.134  5511  5511 D InputMethodManager: showSoftInput() view=android.webkit.WebView{341713e VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 18:38:13.253  5511  5511 I ImeTracker: app.manhwa.translator:29936328: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 18:38:13.530  5511  5511 I ImeTracker: app.manhwa.translator:8d25847: onShown
+undefined
+[18:38:20] barre d'adresse : visible
+[18:38:20] VERDICT « @EditText » : clavier ouvert
+[18:38:21] fin
