@@ -34,7 +34,7 @@ class App : Application() {
         super.onCreate()
         ExitReasons.install(this)
         graph = AppGraph(this)
-        ExitReasons.record(this, graph.journal)
+        ExitReasons.record(this, graph.journal, graph.bugs)
         graph.updater.onStart()
     }
 }
@@ -68,13 +68,15 @@ object ExitReasons {
         } catch (_: Throwable) {}
     }
 
-    fun record(ctx: Context, journal: TranslationJournal) {
+    fun record(ctx: Context, journal: TranslationJournal, bugs: BugJournal? = null) {
         // plantage Java du lancement précédent : sa pile complète
         try {
             val f = File(ctx.filesDir, CRASH_FILE)
             if (f.exists()) {
                 val text = f.readText(); f.delete()
-                journal.add(org.json.JSONObject().put("t", text.substringBefore('\t').toLongOrNull() ?: System.currentTimeMillis()).put("type", "crash").put("thread", text.substringAfter('\t').substringBefore('\n')).put("stack", text.substringAfter('\n')))
+                val o = org.json.JSONObject().put("t", text.substringBefore('\t').toLongOrNull() ?: System.currentTimeMillis()).put("type", "crash").put("thread", text.substringAfter('\t').substringBefore('\n')).put("stack", text.substringAfter('\n'))
+                journal.add(o)
+                bugs?.add("plantage", org.json.JSONObject(o.toString()))
             }
         } catch (_: Throwable) {}
         if (android.os.Build.VERSION.SDK_INT < 30) return
@@ -91,6 +93,7 @@ object ExitReasons {
                     try { e.traceInputStream?.use { st -> o.put("trace", app.manhwa.core.CrashTrace.excerpt(st.bufferedReader().readText().take(600_000), listOf("main", "traduction-groupee"))) } } catch (_: Throwable) {}
                 }
                 journal.add(o)
+                bugs?.add("arret", org.json.JSONObject(o.toString()))
             }
             if (list.isNotEmpty()) prefs.edit().putLong("seen", list.last().timestamp).apply()
         } catch (_: Throwable) {}
@@ -119,6 +122,8 @@ class AppGraph(ctx: Context) {
     /** Synopsis des œuvres traduits en français, une fois par œuvre, en tâche de fond quand aucun chapitre ne se traduit (voir [SynopsisFrench]). */
     val synopsisFrench = SynopsisFrench(covers, { settingsStore.settings.synopsisFr }, { controller.translating || controller.thermalHot }, { text -> translateSynopsis(text) }, { journal.add(it) })
     val journal = TranslationJournal(File(ctx.filesDir, "journal.jsonl")).also { j -> j.limitBytes = { if (settingsStore.settings.collectOnly) 40L * 1024 * 1024 else 8L * 1024 * 1024 } }
+    /** Journal de bug (voir [BugJournal]) : ne se remplit que si le réglage est activé. */
+    val bugs = BugJournal(File(ctx.filesDir, "bugs.jsonl")) { settingsStore.settings.bugJournal }.also { b -> b.session(ctx, settingsStore.settings.serialize()) }
     /** Corrections manuelles des textes (zone, texte, position, taille, police), par image. */
     val edits = EditStore(File(ctx.filesDir, "edits.txt"), originsFile = File(ctx.filesDir, "edit_origins.txt"))
     /** Textes (dans une œuvre ou partout) et images (bandeaux de début ou de fin de chapitre) que l'utilisateur ne veut plus voir traduits. */

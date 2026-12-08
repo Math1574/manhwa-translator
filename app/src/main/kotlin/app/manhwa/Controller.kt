@@ -532,8 +532,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
     private val hideReaderBar = Runnable { readerBar = false }
 
-    fun enterFullscreen() { fullscreen = true; readerBar = false }
-    fun exitFullscreen() { fullscreen = false; readerBar = false; barsHidden = false; main.removeCallbacks(hideReaderBar) }
+    fun enterFullscreen() { fullscreen = true; readerBar = false; bugUi("plein-ecran", JSONObject().put("actif", true)) }
+    fun exitFullscreen() { fullscreen = false; readerBar = false; setBarsQuiet(false, "sortie du plein écran"); main.removeCallbacks(hideReaderBar); bugUi("plein-ecran", JSONObject().put("actif", false)) }
 
     /** Menu de lecture du plein écran : il se referme seul après quelques secondes sans toucher. */
     fun showReaderBar(show: Boolean) {
@@ -550,9 +550,11 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     }
 
     private var lastBarChange = 0L
-    private fun changeBars(hide: Boolean) {
-        if (barsHidden != hide) { barsHidden = hide; lastBarChange = android.os.SystemClock.uptimeMillis() }
+    private fun changeBars(hide: Boolean, why: String) {
+        if (barsHidden != hide) { barsHidden = hide; lastBarChange = android.os.SystemClock.uptimeMillis(); bugBars(hide, why) }
     }
+    /** Barres montrées ou rangées sans compter comme un geste (nouvelle page, sortie du plein écran) : le délai contre le clignotement ne repart pas. */
+    private fun setBarsQuiet(hide: Boolean, why: String) { if (barsHidden != hide) { barsHidden = hide; bugBars(hide, why) } }
 
     /** Deux appuis rapides sur la page : entre dans le plein écran ou en sort (sauf pendant la gomme ou les textes écartés, où chaque appui a son rôle). */
     private fun onPageDoubleTap() {
@@ -633,7 +635,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
     /** Appui simple sur la page : en plein écran il ouvre ou ferme le menu de lecture, sinon il montre ou masque la barre d'adresse. */
     private fun onPageTap() {
-        if (fullscreen) showReaderBar(!readerBar) else if (graph.settingsStore.settings.hideBarsWhileReading) changeBars(!barsHidden)
+        if (fullscreen) showReaderBar(!readerBar) else if (graph.settingsStore.settings.hideBarsWhileReading) changeBars(!barsHidden, "appui sur la page")
+        else bugUi("appui-sans-effet", JSONObject().put("pourquoi", "masquage des barres coupé dans les réglages"))
     }
 
     /**
@@ -644,7 +647,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         if (fullscreen) { if (down && readerBar) showReaderBar(false); return }
         if (!graph.settingsStore.settings.hideBarsWhileReading) return
         if (android.os.SystemClock.uptimeMillis() - lastBarChange < 500) return
-        changeBars(down)
+        changeBars(down, if (down) "défilement vers le bas" else "défilement vers le haut")
     }
 
     private fun onProgressReported(percent: Int) {
@@ -711,6 +714,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         })
         wv.setOnTouchListener { _, ev -> try { doubleTaps.onTouchEvent(ev) } catch (_: Throwable) {}; false }
         wv.addJavascriptInterface(Bridge(), "AndroidMT")
+        watchViewForBugs(wv)
         // script de garde (pop-ups, superpositions, masquage) : exécuté avant les scripts du site si la WebView le permet, sinon injecté au début de chaque page
         guardAtDocumentStart = try {
             WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT).also { ok -> if (ok) WebViewCompat.addDocumentStartJavaScript(wv, AdGuardScript.JS, setOf("*")) }
@@ -722,6 +726,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 val page = pageUrl
                 val trusted = trustedHref?.let { SystemClock.uptimeMillis() - trustedAt < 4000 && sameLink(it, target) } == true
                 val d = NavigationPolicy.decide(target, page, request.isForMainFrame, request.isRedirect, trusted, st.adAllowTargetSet, blockerOn(page), graph.adFilters.engine)
+                if (bugOn && bugAllow("lien", 40)) graph.bugs.add("lien", JSONObject().put("vers", target.take(300)).put("depuis", (page ?: "").take(200)).put("principal", request.isForMainFrame)
+                    .put("redirection", request.isRedirect).put("geste", request.hasGesture()).put("lienDuSite", trusted).put("decision", if (d is NavDecision.Block) "bloqué (${d.reason})" else "suivi"))
                 if (d is NavDecision.Block) {
                     graph.adFilters.log.add(if (d.rule != null) "redirection (liste)" else "redirection", target, d.rule, siteOf(page))
                     if (target.startsWith("http")) main.post { showNavBlocked(NavBlock(target, d.reason, false)) }
@@ -751,6 +757,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 val v = if (eng != null) eng.check(url, page, type) else legacyVerdict(url, type, page)
                 if (!v.blocked) return testProxy(request)
                 graph.adFilters.log.add(when (type) { ResType.IMAGE -> "image"; ResType.SUBDOCUMENT -> "cadre"; ResType.SCRIPT -> "script"; else -> "requête" }, url, v.rule, siteOf(page))
+                if (bugOn && bugAllow("bloque", 60)) graph.bugs.add("bloque", JSONObject().put("genre", resTypeName(type)).put("requete", url.take(300)).put("regle", v.rule ?: "").put("page", (page ?: "").take(200)))
                 return AdFilters.blockedResponse(type, h["Origin"])
             }
 
@@ -772,11 +779,12 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 graph.gemma.core.chapterKey = if (url.startsWith("http")) url.substringBefore('#') else ""
                 loading = true
                 nearBottom = false
-                barsHidden = false; pageProgress = 0; showReaderBar(false); resumeOffer = 0; peekTarget = null; undoBanner = null
+                setBarsQuiet(false, "nouvelle page"); pageProgress = 0; showReaderBar(false); resumeOffer = 0; peekTarget = null; undoBanner = null
                 pageError = null; httpError = 0; pageFieldAt = 0L
+                if (bugOn) graph.bugs.add("page-debut", bugState(false).put("url", url.take(400)))
                 if (testing) android.util.Log.i("MT", "page : début $url (translateOn=$translateOn active=$active total=$total)")
                 resetSession()
-                view.evaluateJavascript(PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion), null)
+                view.evaluateJavascript(pageScript(), null)
             }
 
             override fun onPageFinished(view: WebView, reported: String) {
@@ -786,8 +794,14 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 if (testing) android.util.Log.i("MT", "page : fin $reported (affichée : ${if (url != reported) url else "idem"}) (translateOn=$translateOn active=$active total=$total)")
                 loading = false
                 lastTitle = view.title ?: ""
+                if (bugOn) {
+                    graph.bugs.add("page-fin", JSONObject().put("url", url.take(400)).put("annoncee", reported.take(200)).put("titre", lastTitle.take(120))
+                        .put("duree", System.currentTimeMillis() - pageStartedAt).put("bloquesSurLaPage", adCountOnPage()))
+                    val epoch = pageEpoch
+                    main.postDelayed({ if (epoch == pageEpoch) bugSnapshot("fin de chargement") }, 1500L)
+                }
                 if (url.startsWith("http")) graph.library.visit(url, view.title ?: "")
-                view.evaluateJavascript(PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion), null)
+                view.evaluateJavascript(pageScript(), null)
                 if (url.startsWith("http")) {
                     if (resumeTarget > 0 && BrowsingLibrary.normalize(url) == resumeUrl) {
                         view.evaluateJavascript("window.__mt&&window.__mt.resumeTo($resumeTarget)", null); resumeTarget = 0; resumeOffer = 0
@@ -805,6 +819,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 canGoBack = view.canGoBack(); canGoForward = view.canGoForward()
+                if (bugOn) graph.bugs.add("navigation", JSONObject().put("url", url.take(400)).put("rechargement", isReload).put("chargement", loading).put("avant", currentUrl.take(200)))
                 if (url.startsWith("http")) {
                     val before = currentUrl
                     currentUrl = url
@@ -814,15 +829,21 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) pageError = "Chargement impossible : ${error.description} (code ${error.errorCode})"
+                if (bugOn && bugAllow("erreur-reseau", 40, request.url.toString().take(200))) graph.bugs.add("erreur-reseau", JSONObject().put("requete", request.url.toString().take(300))
+                    .put("principal", request.isForMainFrame).put("methode", request.method).put("code", error.errorCode).put("description", "${error.description}".take(200)).put("page", (pageUrl ?: "").take(200)))
             }
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
                 // pas de bannière tout de suite : un site derrière un contrôle anti-robot répond 403/503 avec une vraie page, une application répond 503 puis se remplit (voir judgeHttpError)
                 if (request.isForMainFrame && errorResponse.statusCode >= 400) httpError = errorResponse.statusCode
+                if (bugOn && bugAllow("erreur-http", 40, request.url.toString().take(200))) graph.bugs.add("erreur-http", JSONObject().put("requete", request.url.toString().take(300))
+                    .put("principal", request.isForMainFrame).put("code", errorResponse.statusCode).put("motif", errorResponse.reasonPhrase ?: "").put("type", errorResponse.mimeType ?: "")
+                    .put("serveur", errorResponse.responseHeaders?.entries?.firstOrNull { it.key.equals("server", true) }?.value ?: "").put("page", (pageUrl ?: "").take(200)))
             }
 
             /** Le processus qui dessine la page a disparu : sans réponse de notre part, Android arrête toute l'application. */
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                if (bugOn) graph.bugs.add("rendu-perdu", JSONObject().put("plantage", detail.didCrash()).put("priorite", detail.rendererPriorityAtExit()).put("url", currentUrl.take(300)).put("memoire", diag()))
                 rendererGone(view, detail.didCrash())
                 return true
             }
@@ -844,13 +865,14 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             }
             override fun onJsBeforeUnload(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean { result.confirm(); return true }
 
-            /** Erreurs du script d'une page (un site qui se bloque : écran figé, recherche qui ne s'ouvre pas) : les premières vont au journal, avec ce que le bloqueur a retiré. */
+            /** Messages de la console des pages (erreurs de script d'un site qui se bloque, avertissements…) : au journal de bug, avec ce que le bloqueur a retiré. */
             override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
-                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) try { noteJsError(m.message() ?: "", m.sourceId() ?: "", m.lineNumber()) } catch (_: Throwable) {}
+                try { noteConsole(m) } catch (_: Throwable) {}
                 return super.onConsoleMessage(m)
             }
         }
         webView = wv
+        bugWebView()
         val pending = pendingOpen
         if (pending != null) { pendingOpen = null; load(pending.first, pending.second) } else goHome()
         watchThermal()
@@ -858,27 +880,20 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     }
 
     @Volatile private var pageStartedAt = 0L
-    private var jsErrorsEpoch = -1
-    private var jsErrorsOnPage = 0
-    private val jsErrorsTotal = java.util.concurrent.atomic.AtomicInteger(0)
 
-    /** Bruit sans rapport avec un écran bloqué : contrôle anti-robot de Cloudflare (Turnstile), polices refusées, en-têtes refusés aux scripts publicitaires. Il ne va pas au journal : il épuisait les places. */
-    private val jsNoise = listOf("challenges.cloudflare.com", "turnstile", "color:transparent", "unsafe header", "ERR_BLOCKED_BY_CLIENT", "fonts.googleapis.com", "fonts.gstatic.com")
-    private val jsErrorsSeen = HashSet<String>()
-
-    /** Erreur de script de la page ouverte : au journal (six différentes par page, soixante par session), avec les dernières adresses retirées par le bloqueur sur cette page. */
-    private fun noteJsError(message: String, source: String, line: Int) {
-        if (ninja || !currentUrl.startsWith("http")) return
-        if (jsNoise.any { message.contains(it, true) || source.contains(it, true) }) return
-        if (jsErrorsEpoch != pageEpoch) { jsErrorsEpoch = pageEpoch; jsErrorsOnPage = 0; jsErrorsSeen.clear() }
-        if (jsErrorsOnPage >= 6 || jsErrorsTotal.get() >= 60) return
-        if (!jsErrorsSeen.add(message.take(120))) return
-        jsErrorsOnPage++; jsErrorsTotal.incrementAndGet()
-        val blocked = graph.adFilters.log.recent().filter { it.time >= pageStartedAt }.take(5).map { it.kind + " " + it.url.take(140) }
-        graph.journal.add(
-            JSONObject().put("t", System.currentTimeMillis()).put("type", "erreur-page").put("url", currentUrl).put("message", message.take(300))
-                .put("source", source.take(200)).put("ligne", line).put("bloquesSurLaPage", adCountOnPage()).put("derniersBloques", JSONArray(blocked)),
-        )
+    /**
+     * Message de la console de la page ouverte (erreur, avertissement, information) : au journal de bug, soixante différents par page au plus (les répétitions et ce qui
+     * dépasse sont comptés, voir [bugAllow]) ; une erreur emporte les dernières adresses retirées par le bloqueur sur la page.
+     */
+    private fun noteConsole(m: android.webkit.ConsoleMessage) {
+        if (!bugOn) return
+        val message = m.message() ?: ""
+        if (!bugAllow("console", 60, message.take(160))) return
+        val o = JSONObject().put("niveau", m.messageLevel().name).put("message", message.take(500)).put("source", (m.sourceId() ?: "").take(200)).put("ligne", m.lineNumber())
+            .put("url", currentUrl.take(300))
+        if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR)
+            o.put("derniersBloques", JSONArray(graph.adFilters.log.recent().filter { it.time >= pageStartedAt }.take(5).map { it.kind + " " + it.url.take(140) }))
+        graph.bugs.add("console", o)
     }
 
     /** Protection contre la chauffe (Android 10 et plus) : on suit l'état thermique du téléphone et on suspend la préparation en avance quand il chauffe. */
@@ -1494,7 +1509,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         active = true
         if (graph.settingsStore.settings.collectOnly) { collectActive = true; collectNote = null; main.removeCallbacks(collectRun); main.postDelayed(collectRun, COLLECT_TICK_MS) }
         warmUp()
-        wv.evaluateJavascript(PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion), null)
+        wv.evaluateJavascript(pageScript(), null)
         // page de chapitre : seules les images de la colonne du chapitre sont données (pas les commentaires, vignettes et bandeaux du site sous le dernier chapitre) ;
         // page où la traduction a été demandée à la main : toutes les images assez grandes
         val strict = BrowsingLibrary.looksLikeChapter(currentUrl)
@@ -3010,13 +3025,25 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
          * avec l'état du clavier et des barres, pour voir ce qui s'affiche si elle ne se comporte pas comme dans Chrome (huit relevés par session au plus).
          */
         @JavascriptInterface fun siteWindow(info: String) {
-            if (ninja || siteWindowReports.incrementAndGet() > 8) return
+            if (!bugOn || siteWindowReports.incrementAndGet() > 60) return
             main.post {
                 try {
-                    val o = JSONObject(info.take(8000))
-                    o.put("t", System.currentTimeMillis()).put("type", "fenetre-site").put("url", pageUrl ?: "").put("clavierOuvert", imeShown())
-                        .put("focusVue", webView?.hasFocus() == true).put("barresRangees", barsHidden).put("champ", pageFieldAt != 0L)
-                    graph.journal.add(o)
+                    val o = JSONObject(info.take(20000))
+                    o.put("url", pageUrl ?: "").put("vueApp", bugState(false))
+                    graph.bugs.add("fenetre-site", o)
+                } catch (_: Throwable) {}
+            }
+        }
+        /** Journal de bug : décisions et relevés du script de page (appuis et ce qu'ils ont fait, état de la page). */
+        @JavascriptInterface fun bug(info: String) {
+            if (!bugOn) return
+            main.post {
+                try {
+                    val o = JSONObject(info.take(20000))
+                    val type = o.optString("type").ifEmpty { "page" }; o.remove("type")
+                    if (!bugAllow(type, 120)) return@post
+                    o.put("url", (pageUrl ?: "").take(300)).put("barresRangees", barsHidden).put("pleinEcran", fullscreen).put("clavier", imeShown())
+                    graph.bugs.add(type, o)
                 } catch (_: Throwable) {}
             }
         }
@@ -3042,16 +3069,14 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             if (!wv.hasFocus()) wv.requestFocus()
             val ok = try { imm()?.showSoftInput(wv, 0) == true } catch (_: Throwable) { false }
             tries.put(JSONObject().put("focusVue", wv.hasFocus()).put("fenetreActive", wv.hasWindowFocus()).put("accepte", ok))
+            bugUi("clavier-demande", JSONObject().put("accepte", ok).put("focusVue", wv.hasFocus()).put("fenetreActive", wv.hasWindowFocus()))
             return true
         }
         main.postDelayed({ attempt() }, 80L)
         main.postDelayed({ attempt() }, 600L)
         main.postDelayed({
-            if (pageFieldAt != at || webView !== wv || imeShown() || ninja || pageKeyboardReports.incrementAndGet() > 6) return@postDelayed
-            graph.journal.add(
-                JSONObject().put("t", System.currentTimeMillis()).put("type", "clavier-page").put("url", pageUrl ?: "").put("essais", tries)
-                    .put("focusVue", wv.hasFocus()).put("fenetreActive", wv.hasWindowFocus()).put("barresRangees", barsHidden).put("pleinEcran", fullscreen),
-            )
+            if (pageFieldAt != at || webView !== wv || imeShown() || !bugOn || pageKeyboardReports.incrementAndGet() > 30) return@postDelayed
+            graph.bugs.add("clavier-page", bugState(false).put("url", (pageUrl ?: "").take(300)).put("essais", tries))
         }, 1400L)
     }
     /** Moment (horloge depuis le démarrage) où la page a mis le curseur dans un champ juste après un appui ; 0 : aucun champ de la page n'attend le clavier. */
@@ -3059,6 +3084,151 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     private val pageKeyboardReports = java.util.concurrent.atomic.AtomicInteger(0)
     private val siteWindowReports = java.util.concurrent.atomic.AtomicInteger(0)
     private fun imm() = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+
+    // ---------- journal de bug ----------
+
+    /** Le journal de bug collecte-t-il ? (réglage activé, hors mode Ninja ; voir [BugJournal]) */
+    private val bugOn: Boolean get() = graph.bugs.on
+
+    /** Script de page à injecter, avec l'interrupteur du journal de bug (le script n'envoie ses décisions que s'il est activé). */
+    private fun pageScript(): String = PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion) + PageScript.debug(bugOn)
+
+    /** Nature d'une requête (masque de [ResType]) en clair. */
+    private fun resTypeName(t: Int): String = listOf(ResType.SCRIPT to "script", ResType.IMAGE to "image", ResType.STYLESHEET to "style", ResType.SUBDOCUMENT to "cadre",
+        ResType.XHR to "xhr", ResType.MEDIA to "média", ResType.FONT to "police", ResType.WEBSOCKET to "websocket", ResType.PING to "ping", ResType.OBJECT to "objet",
+        ResType.OTHER to "autre", ResType.DOCUMENT to "page", ResType.POPUP to "fenêtre").filter { (bit, _) -> t and bit != 0 }.joinToString("|") { it.second }.ifEmpty { "$t" }
+
+    /** Évènement de l'interface au journal de bug, avec l'adresse de la page. */
+    private fun bugUi(type: String, o: JSONObject) { if (bugOn) graph.bugs.add(type, o.put("url", (pageUrl ?: currentUrl).take(300))) }
+
+    private fun bugBars(hidden: Boolean, why: String) {
+        if (!bugOn) return
+        graph.bugs.add("barres", JSONObject().put("rangees", hidden).put("pourquoi", why).put("url", (pageUrl ?: "").take(300))
+            .put("vue", webView?.let { "${it.width}x${it.height}" } ?: "").put("clavier", imeShown()).put("pleinEcran", fullscreen))
+    }
+
+    /**
+     * Plafonds par page des évènements nombreux (console, erreurs réseau, requêtes bloquées, liens, appuis) : au-delà, et pour un message déjà noté sur la page ([key]),
+     * l'évènement est seulement compté ; les totaux de la page vont au journal à la page suivante (« totaux-page »).
+     */
+    private val bugCaps = HashMap<String, Int>()
+    private val bugSeen = HashSet<String>()
+    private var bugCapsEpoch = -1
+    private var bugCapsUrl = ""
+    private fun bugAllow(kind: String, max: Int, key: String? = null): Boolean = synchronized(bugCaps) {
+        if (bugCapsEpoch != pageEpoch) {
+            if (bugCaps.isNotEmpty()) graph.bugs.add("totaux-page", JSONObject().put("url", bugCapsUrl).also { o -> bugCaps.forEach { (k, v) -> o.put(k, v) } })
+            bugCaps.clear(); bugSeen.clear(); bugCapsEpoch = pageEpoch; bugCapsUrl = (pageUrl ?: currentUrl).take(300)
+        }
+        bugCaps["$kind (total)"] = (bugCaps["$kind (total)"] ?: 0) + 1
+        if (key != null && (bugSeen.size >= 3000 || !bugSeen.add("$kind:$key"))) return@synchronized false     // déjà noté sur cette page
+        val n = (bugCaps[kind] ?: 0) + 1; bugCaps[kind] = n
+        n <= max
+    }
+
+    /**
+     * État de la vue web et de l'interface pour le journal de bug : tailles (vue, parent, fenêtre, paramètres de mise en page : « contenu » en hauteur rendait nulles
+     * les hauteurs d'écran des sites), position, focus, clavier, barres du système et de l'application ; [memory] : mémoire et état du téléphone en plus.
+     */
+    private fun bugState(memory: Boolean = true): JSONObject {
+        val o = JSONObject()
+        try {
+            val wv = webView
+            if (wv != null) {
+                fun dim(v: Int) = when (v) { ViewGroup.LayoutParams.MATCH_PARENT -> "remplir"; ViewGroup.LayoutParams.WRAP_CONTENT -> "contenu"; else -> "$v" }
+                val lp = wv.layoutParams
+                val loc = IntArray(2); wv.getLocationOnScreen(loc)
+                val parent = wv.parent as? android.view.View
+                o.put("vue", "${wv.width}x${wv.height}").put("parametres", if (lp == null) "aucun" else "${dim(lp.width)} x ${dim(lp.height)}")
+                    .put("parent", if (parent != null) "${parent.javaClass.simpleName} ${parent.width}x${parent.height}" else "aucun").put("ecranXY", "${loc[0]},${loc[1]}")
+                    .put("fenetre", "${wv.rootView.width}x${wv.rootView.height}").put("focusVue", wv.hasFocus()).put("fenetreActive", wv.hasWindowFocus())
+                    .put("affichee", wv.isShown).put("progression", wv.progress)
+                val ins = androidx.core.view.ViewCompat.getRootWindowInsets(wv)
+                if (ins != null) {
+                    val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
+                    val bars = ins.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    o.put("clavier", if (ins.isVisible(ime)) "ouvert (${ins.getInsets(ime).bottom} px)" else "fermé").put("barresSysteme", "haut ${bars.top}, bas ${bars.bottom}")
+                }
+            }
+            o.put("barresRangees", barsHidden).put("pleinEcran", fullscreen).put("menuLecture", readerBar).put("chargement", loading)
+                .put("traduireLecture", translateOn).put("traductionActive", active).put("champPage", pageFieldAt != 0L)
+            if (memory) o.put("memoire", diag())
+        } catch (_: Throwable) {}
+        return o
+    }
+
+    /**
+     * Relevé complet au journal de bug (« etat-page ») : l'état de la vue web ([bugState]) et celui de la page vu par son script (hauteur d'écran des sites — 50vh mesurés
+     * contre la hauteur de la fenêtre —, défilement, calques fixes, champ actif, cadres, éléments au centre…). Si la page ne répond pas en 3 secondes, l'état de la vue part seul.
+     */
+    fun bugSnapshot(reason: String) {
+        if (!bugOn) return
+        val wv = webView ?: return
+        val o = bugState().put("raison", reason).put("url", (pageUrl ?: currentUrl).take(300))
+        val sent = java.util.concurrent.atomic.AtomicBoolean(false)
+        main.postDelayed({ if (sent.compareAndSet(false, true)) graph.bugs.add("etat-page", o.put("page", "sans réponse du script de page")) }, 3000L)
+        try {
+            wv.evaluateJavascript("(function(){try{return window.__mt&&window.__mt.state?window.__mt.state(true):'script de page absent'}catch(e){return 'erreur '+e}})()") { r ->
+                if (!sent.compareAndSet(false, true)) return@evaluateJavascript
+                val v = try { org.json.JSONTokener(r ?: "null").nextValue() } catch (_: Throwable) { r }
+                val page: Any = if (v is String && v.startsWith("{")) (try { JSONObject(v) } catch (_: Throwable) { v }) else (v ?: "null")
+                graph.bugs.add("etat-page", o.put("page", page))
+            }
+        } catch (_: Throwable) {}
+    }
+
+    /** Réglage du journal de bug changé : à l'activation, le téléphone, la vue web et la page ouverte sont relevés tout de suite ; le script de page suit le réglage. */
+    fun bugJournalChanged(on: Boolean) {
+        try { webView?.evaluateJavascript(PageScript.debug(on && bugOn), null) } catch (_: Throwable) {}
+        if (!on || !bugOn) return
+        graph.bugs.session(ctx, graph.settingsStore.settings.serialize())
+        bugWebView()
+        bugSnapshot("journal activé")
+    }
+
+    /** Ce que la vue web sait faire et comment elle est réglée. */
+    private fun bugWebView() {
+        if (!bugOn) return
+        val wv = webView ?: return
+        try {
+            val st = wv.settings
+            graph.bugs.add("vue-web", JSONObject().put("agent", (st.userAgentString ?: "").take(300)).put("scriptAuDebut", guardAtDocumentStart)
+                .put("fenetresMultiples", st.supportMultipleWindows()).put("zoomTexte", st.textZoom).put("vueLarge", st.useWideViewPort).put("vueEnsemble", st.loadWithOverviewMode)
+                .put("bloqueurParDefaut", graph.settingsStore.settings.blockAds).put("filtres", graph.adFilters.summary.take(200)))
+        } catch (_: Throwable) {}
+    }
+
+    /**
+     * Écouteurs passifs de la vue web pour le journal de bug (ils ne changent rien) : taille de la vue (avant → après), clavier ouvert ou fermé, focus gagné ou perdu,
+     * vue attachée à la fenêtre ou retirée. Réinstallés à chaque attachement (la fenêtre peut changer).
+     */
+    private fun watchViewForBugs(wv: WebView) {
+        var lastIme: Boolean? = null
+        val layout = android.view.ViewTreeObserver.OnGlobalLayoutListener {
+            if (!bugOn || webView !== wv) return@OnGlobalLayoutListener
+            val ime = imeShown()
+            if (lastIme != null && ime != lastIme) graph.bugs.add("clavier", bugState(false).put("ouvert", ime).put("url", (pageUrl ?: "").take(300)))
+            lastIme = ime
+        }
+        val focus = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { old, new ->
+            if (!bugOn || (old !== wv && new !== wv)) return@OnGlobalFocusChangeListener
+            graph.bugs.add("focus", JSONObject().put("vueWeb", if (new === wv) "gagné" else "perdu").put("avant", old?.javaClass?.simpleName ?: "aucun")
+                .put("apres", new?.javaClass?.simpleName ?: "aucun").put("url", (pageUrl ?: "").take(300)))
+        }
+        fun listen(v: android.view.View) { try { v.viewTreeObserver.addOnGlobalLayoutListener(layout); v.viewTreeObserver.addOnGlobalFocusChangeListener(focus) } catch (_: Throwable) {} }
+        wv.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) { listen(v); if (bugOn) graph.bugs.add("vue-attachee", bugState(false)) }
+            override fun onViewDetachedFromWindow(v: android.view.View) {
+                try { v.viewTreeObserver.removeOnGlobalLayoutListener(layout); v.viewTreeObserver.removeOnGlobalFocusChangeListener(focus) } catch (_: Throwable) {}
+                if (bugOn) graph.bugs.add("vue-retiree", JSONObject().put("vue", "${v.width}x${v.height}"))
+            }
+        })
+        if (wv.isAttachedToWindow) listen(wv)
+        wv.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (bugOn && webView === wv && (r - l != or - ol || b - t != ob - ot))
+                graph.bugs.add("taille-vue", bugState(false).put("avant", "${or - ol}x${ob - ot}").put("url", (pageUrl ?: "").take(300)))
+        }
+    }
     /** Le clavier est-il affiché ? (marges de la fenêtre) */
     private fun imeShown(): Boolean = try {
         webView?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) } == true

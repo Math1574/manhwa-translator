@@ -73,6 +73,11 @@ data class AppSettings(
      */
     val vfSites: String = "",
     val notVfSites: String = "",
+    /**
+     * Journal de bug : collecte très détaillée, à part du journal de traduction (pages, erreurs des sites, bloqueur, appuis et barres, clavier, fenêtres des sites,
+     * taille de la vue…), pour comprendre un problème du navigateur ou de l'application. Désactivé par défaut : il ne se remplit que le temps de reproduire un problème.
+     */
+    val bugJournal: Boolean = false,
 ) {
     val vfSiteSet: Set<String> get() = siteSet(vfSites)
     val notVfSiteSet: Set<String> get() = siteSet(notVfSites)
@@ -108,7 +113,7 @@ data class AppSettings(
         it["schema"] = "2"; it["engine"] = engine.name; it["useGpu"] = useGpu.toString(); it["diagnostic"] = diagnostic.toString(); it["enhancedOcr"] = enhancedOcr.toString(); it["refinePass"] = refinePass.toString(); it["blockAds"] = blockAds.toString(); it["autoReread"] = autoReread.toString(); it["translateSfx"] = translateSfx.toString()
         it["themeAccent"] = themeAccent; it["themeBackground"] = themeBackground; it["motion"] = motion; it["reducedMotion"] = reducedMotion.toString(); it["showMascot"] = showMascot.toString(); it["themeMascot"] = themeMascot; it["adAllowSites"] = adAllowSites; it["adAllowTargets"] = adAllowTargets
         it["readTranslate"] = readTranslate.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString(); it["mascotBounce"] = mascotBounce.toString()
-        it["vfSites"] = vfSites; it["notVfSites"] = notVfSites
+        it["vfSites"] = vfSites; it["notVfSites"] = notVfSites; it["bugJournal"] = bugJournal.toString()
     }.let { p -> java.io.StringWriter().also { w -> p.store(w, null) }.toString() }
 
     /**
@@ -124,7 +129,7 @@ data class AppSettings(
         private val UI_ONLY = setOf(
             "autoTranslate", "maxPrefetchPages", "blockAds", "themeAccent", "themeBackground", "motion", "reducedMotion", "showMascot", "themeMascot",
             "adAllowSites", "adAllowTargets", "readTranslate", "hideBarsWhileReading", "librarySort", "homeSites", "homeHidden", "coversOnline", "synopsisFr",
-            "collectOnly", "mascotBounce", "vfSites", "notVfSites",
+            "collectOnly", "mascotBounce", "vfSites", "notVfSites", "bugJournal",
         )
 
         /** Tolérant : une valeur absente ou invalide retombe sur la valeur par défaut. */
@@ -167,6 +172,7 @@ data class AppSettings(
                 p.getProperty("mascotBounce")?.toFloatOrNull()?.takeIf { !it.isNaN() } ?: d.mascotBounce,
                 p.getProperty("vfSites") ?: d.vfSites,
                 p.getProperty("notVfSites") ?: d.notVfSites,
+                p.getProperty("bugJournal")?.toBooleanStrictOrNull() ?: d.bugJournal,
             ).sanitized()
         }
     }

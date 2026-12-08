@@ -4,6 +4,8 @@
 //   - script de page (Overlay.kt, PageScript) : un appui simple sur la page montre ou masque les barres de l'application, mais pas un appui auquel le site répond
 //     (sa recherche ou sa liste des chapitres qui s'ouvre, sa fenêtre qui se ferme, ses commandes fixes, ses icônes, un champ qui a le focus) ; le clavier est
 //     demandé quand le site met le curseur dans un champ juste après un appui (comme Chrome), jamais sans appui ;
+//   - journal de bug (même script) : rien n'est envoyé tant qu'il est coupé ; activé, chaque appui est noté avec sa décision et sa raison, la fenêtre du site est
+//     relevée, et le relevé de la page donne les hauteurs d'écran du site (50vh = moitié de la fenêtre : nulles, elles écrasaient ses fenêtres) ;
 //   - la sonde qui juge si une page en erreur HTTP (503, 403…) a quelque chose à lire (`HTTP_PROBE_JS` de Controller.kt : la bannière d'erreur n'est montrée que si
 //     la page est vide).
 // Usage : node ci/guardjs/run.mjs   (variable CHROME : chemin du navigateur, `google-chrome` par défaut ; Node 22 ou plus). Pas branché sur la CI : à lancer à la main après une
@@ -88,6 +90,7 @@ await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints
 const mock = `window.__calls=[];window.__errs=[];addEventListener('error',function(e){window.__errs.push(String(e.message))});
 window.AndroidMT={adsOn:function(){return true},cosmeticCss:function(){return ''},adBlocked:function(){},genuineLink:function(){},
   onTap:function(){window.__calls.push('tap')},wantKeyboard:function(){window.__calls.push('clavier')},leftField:function(){},siteWindow:function(s){(window.__sw=window.__sw||[]).push(JSON.parse(s))},
+  bug:function(s){(window.__bug=window.__bug||[]).push(JSON.parse(s))},
   onScrollDir:function(){},onProgress:function(){},onBottom:function(){},
   onViewport:function(){},onPeek:function(){},onPeekEmpty:function(){},onPeekGone:function(){},onErase:function(){},onDiscard:function(){},onImagesChanged:function(){},onB64:function(){}};`;
 let scriptIds = [];
@@ -131,12 +134,21 @@ try {
   await site('site.html');
   await tapEl('#txt'); await sleep(600);
   check('appui sur le texte de la page : les barres bougent', JSON.stringify(await calls()) === '["tap"]', null);
+  check('journal de bug coupé : le script de page n\'envoie rien', JSON.parse(await ev('JSON.stringify([(window.__bug || []).length, (window.__sw || []).length])')).join() === '0,0', null);
+  await ev('window.__mt.debug(true)');
+  const st = JSON.parse(await ev('window.__mt.state(true)'));
+  check('journal de bug : relevé de la page (50vh = moitié de la hauteur, calques, points)', st.vh50 === Math.round(640 / 2) && st.dvh50 === st.vh50 && st.fenetre === '360x640' && Array.isArray(st.calques) && st.points.length === 5 && /^body|^div|^p|^main|^html/.test(st.actif), st);
+  await tapEl('#txt'); await sleep(600); await calls();
+  let bugs = JSON.parse(await ev('JSON.stringify(window.__bug.splice(0))'));
+  check('journal de bug : appui sur le texte noté avec sa décision (barres)', bugs.length === 1 && bugs[0].type === 'appui' && bugs[0].decision === 'barres' && /« /.test(bugs[0].cible), bugs);
   await tapEl('#trig'); await sleep(600);
   let c = await calls();
   check('appui sur « Rechercher » (div) qui ouvre la fenêtre du site : les barres ne bougent pas, le clavier est demandé', !c.includes('tap') && c.includes('clavier'), c);
+  bugs = JSON.parse(await ev('JSON.stringify(window.__bug.splice(0))'));
+  check('journal de bug : l\'appui qui ouvre la fenêtre du site est noté « pour le site » avec sa raison', bugs.length === 1 && /^(pour le site|le site a répondu) \(.+\)$/.test(bugs[0].decision), bugs);
   await sleep(900);
   const sw = JSON.parse(await ev('JSON.stringify(window.__sw || [])'));
-  check('fenêtre du site relevée pour le journal (voile, champ actif, défilement bloqué)', sw.length === 1 && sw[0].fenetre && sw[0].fenetre.p === 'fixed' && sw[0].actif && sw[0].actif.t === 'input' && sw[0].corps === 'hidden', sw);
+  check('fenêtre du site relevée pour le journal (voile, champ actif, défilement bloqué, état de la page)', sw.length === 1 && sw[0].fenetre && sw[0].fenetre.p === 'fixed' && sw[0].actif && sw[0].actif.t === 'input' && sw[0].corps === 'hidden' && sw[0].etat && sw[0].etat.vh50 === 320, sw);
   await tapAt(180, 500); await sleep(600);
   c = await calls(); const closed = !(await ev('!!document.getElementById("ov")'));
   check('appui sur le voile (la fenêtre du site se ferme) : les barres ne bougent pas', closed && !c.includes('tap'), { c, closed });

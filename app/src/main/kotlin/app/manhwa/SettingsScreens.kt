@@ -140,6 +140,7 @@ private val searchIndex: List<Pair<SearchEntry, Target>> = listOf(
     SearchEntry("gpu", "Accélération GPU (expérimental)", "Avancé › Performance", "processeur cpu tester gemma vitesse") to Target(SettingsPage.ADVANCED, "performance"),
     SearchEntry("diag", "Diagnostic de la détection", "Avancé › Diagnostic", "cadres vert rouge ocr rejeté signaler problème") to Target(SettingsPage.ADVANCED, "diagnostic"),
     SearchEntry("journal", "Journal de traduction", "Avancé › Diagnostic", "exporter effacer erreurs signaler partager") to Target(SettingsPage.ADVANCED, "diagnostic"),
+    SearchEntry("bugjournal", "Journal de bug", "Avancé › Diagnostic", "bug problème navigateur site bloqué page figée flou clavier barres signaler exporter collecte erreurs console") to Target(SettingsPage.ADVANCED, "diagnostic"),
     SearchEntry("filters", "Listes de filtres", "Avancé › Bloqueur de publicités", "ublock easylist hagezi mise à jour règles") to Target(SettingsPage.ADVANCED, "bloqueur"),
     SearchEntry("blocklog", "Journal du bloqueur", "Avancé › Bloqueur de publicités", "règles bloquées image n'apparaît pas pop-up") to Target(SettingsPage.ADVANCED, "bloqueur"),
     SearchEntry("models", "Modèles de traduction", "Traduction › Modèles", "télécharger supprimer gemma ml kit langues japonais vertical manga-ocr module") to Target(SettingsPage.MODELS, null),
@@ -1097,6 +1098,27 @@ private fun AdvancedSettings(graph: AppGraph, focus: String?) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton("Exporter", { graph.journal.share(ctx) }, enabled = entries > 0, compact = true)
                 SoftButton("Effacer", { graph.journal.clear(); journalTick++ }, enabled = entries > 0, compact = true)
+            }
+            SoftDivider()
+            var bugTick by remember { mutableIntStateOf(0) }
+            val bugEntries = remember(bugTick, s.bugJournal) { graph.bugs.entries() }
+            val bugKb = remember(bugTick, s.bugJournal) { graph.bugs.sizeBytes() / 1024 }
+            Text("Journal de bug", style = MaterialTheme.typography.titleMedium)
+            SwitchRow(
+                "Collecter les informations de bug",
+                "Note en détail ce qui se passe dans le navigateur : pages et erreurs des sites, éléments bloqués, appuis et ce qu'ils ont fait, barres, clavier, fenêtres des sites, " +
+                    "taille de la page, mémoire. À activer le temps de reproduire un problème, puis à exporter et à couper : il ne se remplit que pendant ce temps.",
+                s.bugJournal,
+            ) { v ->
+                if (!v) graph.bugs.add("collecte", org.json.JSONObject().put("etat", "coupée"))
+                store.update { it.copy(bugJournal = v) }
+                graph.controller.bugJournalChanged(v)
+                bugTick++
+            }
+            Hint("$bugEntries entrée(s), $bugKb Ko. Il reste sur le téléphone ; rien n'est envoyé sans vous. Pendant la collecte, « Marquer ce moment » (menu de la page) note l'état exact de la page au moment du problème.")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PrimaryButton("Exporter", { graph.bugs.share(ctx) }, enabled = bugEntries > 0, compact = true)
+                SoftButton("Effacer", { graph.bugs.clear(); bugTick++ }, enabled = bugEntries > 0, compact = true)
             }
         }
         SettingsGroup("Bloqueur de publicités", "bloqueur") {

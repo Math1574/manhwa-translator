@@ -218,6 +218,10 @@ object TestHooks {
         if (debuggable) intent.getStringExtra("mt_spin")?.let { OrtTuning.spin = it == "true" }   // mesures comparées : attente active d'ONNX Runtime (comportement d'avant)
         if (debuggable) intent.getStringExtra("mt_prio")?.let { WorkPriority.legacy = it == "legacy" }   // mesures comparées : priorités des fils d'avant
         if (debuggable) intent.getStringExtra("mt_gpuprio")?.let { GpuPriority.wantLow = it != "normal" }   // mesures comparées : priorité du modèle sur le GPU laissée telle quelle
+        // journal de bug activé (« on ») ou coupé : diagnostic sur émulateur (ci/diagflou)
+        if (debuggable) intent.getStringExtra("mt_bugjournal")?.let { v ->
+            Handler(Looper.getMainLooper()).post { graph.settingsStore.update { it.copy(bugJournal = v == "on") }; graph.controller.bugJournalChanged(v == "on") }
+        }
         if (debuggable && intent.getStringExtra("mt_lab") != null && !running) { runLab(ctx, graph, intent); return }
         if (debuggable && intent.getStringExtra("mt_adtest") != null && !running) { runAdTest(ctx, graph, intent); return }
         val url = intent.getStringExtra("mt_url")

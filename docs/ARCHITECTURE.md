@@ -38,6 +38,10 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
   tout avant de le garder (sinon il est retiré et rien ne change). Compilation par `ci/build_native.sh` (NDK), avec un essai sur ordinateur (`hosttest/`).
 
 ## Navigateur
+- Vue web (`Controller.obtainWebView`) : déclarée « remplir le parent » (`MATCH_PARENT`) avant d'être posée dans l'interface. Ajoutée sans paramètres, elle aurait
+  la hauteur par défaut « s'adapter au contenu », et la vue web de Chromium calcule alors la page avec une hauteur nulle (`ForceZeroLayoutHeight`) : toutes les
+  hauteurs d'écran des sites (`vh`, `dvh`, `svh`, `lvh`) valaient 0, et leurs fenêtres limitées en hauteur (recherche, liste des chapitres, menus) étaient
+  écrasées à 2 px derrière leur voile flou. Vérifié sur émulateur avec `ci/diagflou` (page `kb.html`, unités et fenêtre façon rimu).
 - Bloqueur (`FilterEngine`, `AdBlocker`, `NavigationPolicy`, `AdGuardScript`) : listes uBlock Origin / EasyList / HaGeZi réassemblées chaque semaine
   (`tools/adblock/build_lists.py`, workflow `adblock-lists.yml`), pop-ups, redirections, superpositions ; réglable par site. Le script de garde neutralise, même
   bloqueur éteint, les transitions animées des sites (View Transitions), qu'un redimensionnement de la vue interrompait. Une erreur HTTP de la page principale (503 d'un
@@ -45,8 +49,8 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
 - Fenêtres des sites (recherche, liste des chapitres) : quand le site met le curseur dans un de ses champs juste après un appui, le script de page demande le clavier
   (`AndroidMT.wantKeyboard` → `Controller.showPageKeyboard`) : la vue web ne l'ouvre d'elle-même que pour un appui posé sur le champ (Chrome, lui, l'ouvre). Un appui
   auquel le site répond (fenêtre qui s'ouvre ou se ferme, défilement bloqué, champ qui a le focus, commande fixe ou icône du site) ne range ni ne ressort les barres :
-  elles changeaient la taille de la page au moment même où le site posait sa fenêtre. Journal : `fenetre-site` (structure de la fenêtre d'un site ouverte par un appui,
-  champ actif, clavier, barres) et `clavier-page` (le clavier demandé ne s'est pas ouvert). Le script de garde laisse `window.open` modifiable : une page qui déclare
+  elles changeaient la taille de la page au moment même où le site posait sa fenêtre. Journal de bug : `fenetre-site` (structure de la fenêtre d'un site ouverte par un
+  appui, champ actif, état de la page, clavier, barres) et `clavier-page` (le clavier demandé ne s'est pas ouvert). Le script de garde laisse `window.open` modifiable : une page qui déclare
   sa propre fonction `open` garde un script qui s'exécute. Banc d'essai des scripts injectés dans un vrai Chrome : `ci/guardjs/run.mjs` ; diagnostic sur émulateur
   (le clavier s'ouvre-t-il ? les barres bougent-elles ?) : `ci/diagflou/emu.sh`.
 - Bibliothèque (`Library`, `SeriesStore`, illustrations `CoverArt` / AniList), mode Ninja (`Ninja.kt` : rien d'enregistré), mises à jour (`Updater`, `Updates`).
@@ -58,9 +62,17 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
   comme « 86 Eighty-Six », n'est jamais touché).
 
 ## Mesures et journal
-- Journal (`Journal.kt`, exporté depuis les Réglages) : par page, texte lu, traductions, temps de chaque étape, état du téléphone (chauffe, fréquences),
+- Journal de traduction (`Journal.kt`, exporté depuis les Réglages) : par page, texte lu, traductions, temps de chaque étape, état du téléphone (chauffe, fréquences),
   moteur utilisé et priorité GPU ; pages bloquées (piles des fils) ; fluidité de l'écran pendant le travail (`Smoothness.kt` : images en retard avec et sans
   le modèle, blocages du fil principal avec leur pile).
+- Journal de bug (`BugJournal`, `bugs.jsonl`, réglage `bugJournal`, coupé par défaut, jamais en mode Ninja ; Réglages › Avancé › Diagnostic, export
+  `journal-bug-*.txt`) : à part, pour les problèmes du navigateur et de l'interface. `session` (application, Android, appareil, vue web, écran, clavier, réglages),
+  `vue-web`, `page-debut` / `page-fin` / `navigation`, `etat-page` (vue web : tailles, paramètres de mise en page, focus, clavier, barres, mémoire ; page : 50vh
+  mesurés contre la hauteur de la fenêtre, défilement, calques fixes, champ actif, cadres, éléments au centre), `console` (tous niveaux), `erreur-reseau`,
+  `erreur-http`, `bloque` (règle du bloqueur), `lien` (décision de navigation), `appui` (décision du script de page et sa raison), `barres` (et pourquoi),
+  `plein-ecran`, `clavier`, `clavier-demande`, `focus`, `taille-vue`, `vue-attachee` / `vue-retiree`, `fenetre-site`, `rendu-perdu`, `onglet`, `application`,
+  `plantage`, `arret`. Les évènements nombreux sont plafonnés par page (`Controller.bugAllow`, totaux dans `totaux-page`) ; « Journal de bug : marquer ce
+  moment » (menu de la page) prend un relevé `etat-page` à la demande.
 
 ## Tests
 - `core/src/test` : tests du cœur (`gradle :core:test`).
