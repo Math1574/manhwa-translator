@@ -135,6 +135,7 @@ private val searchIndex: List<Pair<SearchEntry, Target>> = listOf(
     SearchEntry("sites", "Sites sans bloqueur", "Navigation › Sites sans bloqueur", "exceptions rétablir autorisés destination") to Target(SettingsPage.BROWSING, "sites"),
     SearchEntry("covers", "Illustrations des œuvres", "Données › Illustrations", "images couvertures bibliothèque anilist annuaire pastille chercher manquantes titre en ligne synopsis résumé") to Target(SettingsPage.DATA, "illustrations"),
     SearchEntry("cache", "Cache de traductions", "Données › Stockage", "vider effacer espace disque taille modèles gemma stockés") to Target(SettingsPage.DATA, "stockage"),
+    SearchEntry("readinghistory", "Effacer l'historique de lecture", "Données › Bibliothèque", "bibliothèque remettre à zéro œuvres chapitres avancement pourcentage lus traduits oublier") to Target(SettingsPage.DATA, "bibliotheque"),
     SearchEntry("gpu", "Accélération GPU (expérimental)", "Avancé › Performance", "processeur cpu tester gemma vitesse") to Target(SettingsPage.ADVANCED, "performance"),
     SearchEntry("diag", "Diagnostic de la détection", "Avancé › Diagnostic", "cadres vert rouge ocr rejeté signaler problème") to Target(SettingsPage.ADVANCED, "diagnostic"),
     SearchEntry("journal", "Journal de traduction", "Avancé › Diagnostic", "exporter effacer erreurs signaler partager") to Target(SettingsPage.ADVANCED, "diagnostic"),
@@ -906,10 +907,41 @@ private fun DataSettings(graph: AppGraph, focus: String?) {
                         graph.cache.clear(); graph.renderCache.clear()
                         graph.journal.add(org.json.JSONObject().put("t", System.currentTimeMillis()).put("type", "cache").put("action", "vidé").put("octets", pages))
                     }
+                    // plus rien n'est traduit : la bibliothèque n'affiche plus de « Traduit à N % »
+                    graph.library.clearTranslations()
                     measure++
                     Toast.makeText(ctx, "Cache vidé", Toast.LENGTH_SHORT).show()
                 }
             }, compact = true)
+            Hint("Les traductions déjà faites sont effacées : les chapitres de la bibliothèque ne sont plus marqués « Traduit », et seront retraduits à la prochaine lecture.")
+        }
+        SettingsGroup("Bibliothèque", "bibliotheque") {
+            var confirm by remember { mutableStateOf(false) }
+            val lib = graph.library.library
+            val works = remember(lib) { lib.series().size }
+            Text(
+                if (lib.history.isEmpty()) "Aucune lecture enregistrée."
+                else "$works œuvre${if (works > 1) "s" else ""} · ${lib.history.size} page${if (lib.history.size > 1) "s" else ""} dans l'historique",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            SoftButton("Effacer l'historique de lecture", { confirm = true }, compact = true, enabled = lib.history.isNotEmpty() || lib.progress.isNotEmpty())
+            Hint("Remet la bibliothèque à zéro : œuvres, chapitres, avancement de lecture et de traduction, favoris et œuvres terminées. Les pages enregistrées, le glossaire, la mémoire des œuvres et les traductions en cache sont gardés.")
+            if (confirm) {
+                MochiDialog(
+                    onDismissRequest = { confirm = false }, title = "Effacer l'historique de lecture ?",
+                    buttons = { d ->
+                        TextAction("Annuler", { d.close { confirm = false } })
+                        PrimaryButton("Effacer", {
+                            d.close {
+                                confirm = false
+                                graph.library.clearReading()
+                                graph.journal.add(org.json.JSONObject().put("t", System.currentTimeMillis()).put("type", "bibliotheque").put("action", "lecture effacée"))
+                                Toast.makeText(ctx, "Historique de lecture effacé", Toast.LENGTH_SHORT).show()
+                            }
+                        }, compact = true)
+                    },
+                ) { Text("Toutes les œuvres et leurs chapitres disparaissent de la bibliothèque, avec l'avancement de lecture et de traduction. Cela ne peut pas être annulé.", style = MaterialTheme.typography.bodyMedium) }
+            }
         }
     }
 }

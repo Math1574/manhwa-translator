@@ -29,7 +29,10 @@ Une fois les modèles téléchargés, tout fonctionne sans connexion (hors charg
   rien n'est enregistré), **blocage des publicités** (moteur de filtres uBlock Origin / EasyList / HaGeZi, pop-ups, redirections et superpositions),
   réglable par site.
 - **Bibliothèque** : œuvres avec leur illustration, avancement par chapitre, reprise de la lecture, fiche d'œuvre avec synopsis en français ; accueil avec
-  « reprendre » en un geste, œuvres en cours et tuiles de vos sites.
+  « reprendre » en un geste, œuvres en cours et tuiles de vos sites. Une œuvre lue **en VF sur un site de scans français** et **traduite** ailleurs n'a qu'une fiche :
+  ses chapitres des deux sites y sont rangés dans l'ordre, chacun marqué de sa provenance (même titre : réunies d'elles-mêmes ; sinon « Regrouper avec… »).
+  Les pages en français ne sont pas traduites d'office. Sélection de plusieurs œuvres ou chapitres pour les retirer d'un coup ; vider le cache des traductions
+  efface aussi les « Traduit à N % », et la bibliothèque se vérifie contre le cache à chaque visite.
 - **Lecture du texte** (OCR), plusieurs moteurs fusionnés : ML Kit, **PaddleOCR** (PP-OCRv5 pour l'anglais, le coréen et le japonais horizontal,
   PP-OCRv4 pour le chinois), un **détecteur de bulles et de texte** (RT-DETR) qui repère aussi le texte hors bulle, et **manga-ocr** pour le japonais vertical.
   Un filtre écarte filigranes, crédits et débris ; un dictionnaire anglais répare mots collés et lettres mal lues avant traduction.

@@ -67,7 +67,13 @@ data class AppSettings(
     val collectOnly: Boolean = false,
     /** Mascotte de la barre d'onglets : énergie gardée à chaque rebond contre les bords de l'écran quand on la lance (0,2 souple … 0,9 élastique). */
     val mascotBounce: Float = 0.62f,
+    /**
+     * Sites en français (domaines enregistrables, séparés par des virgules) traduits quand même : une page en français (site de scans VF, voir [PageLanguage]) n'est pas
+     * traduite d'office, sauf sur ces sites (ajoutés quand on traduit une telle page à la main).
+     */
+    val translateFrenchSites: String = "",
 ) {
+    val translateFrenchSiteSet: Set<String> get() = translateFrenchSites.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     val adAllowSiteSet: Set<String> get() = adAllowSites.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     val adAllowTargetSet: Set<String> get() = adAllowTargets.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     /** Animations réduites (mouvement sobre ou aucun) : la mascotte se tient calme, la page n'a ni fondus ni glissements. */
@@ -86,6 +92,7 @@ data class AppSettings(
         it["schema"] = "2"; it["engine"] = engine.name; it["useGpu"] = useGpu.toString(); it["diagnostic"] = diagnostic.toString(); it["enhancedOcr"] = enhancedOcr.toString(); it["refinePass"] = refinePass.toString(); it["blockAds"] = blockAds.toString(); it["autoReread"] = autoReread.toString(); it["translateSfx"] = translateSfx.toString()
         it["themeAccent"] = themeAccent; it["themeBackground"] = themeBackground; it["motion"] = motion; it["reducedMotion"] = reducedMotion.toString(); it["showMascot"] = showMascot.toString(); it["themeMascot"] = themeMascot; it["adAllowSites"] = adAllowSites; it["adAllowTargets"] = adAllowTargets
         it["readTranslate"] = readTranslate.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString(); it["mascotBounce"] = mascotBounce.toString()
+        it["translateFrenchSites"] = translateFrenchSites
     }.let { p -> java.io.StringWriter().also { w -> p.store(w, null) }.toString() }
 
     /**
@@ -101,7 +108,7 @@ data class AppSettings(
         private val UI_ONLY = setOf(
             "autoTranslate", "maxPrefetchPages", "blockAds", "themeAccent", "themeBackground", "motion", "reducedMotion", "showMascot", "themeMascot",
             "adAllowSites", "adAllowTargets", "readTranslate", "hideBarsWhileReading", "librarySort", "homeSites", "homeHidden", "coversOnline", "synopsisFr",
-            "collectOnly", "mascotBounce",
+            "collectOnly", "mascotBounce", "translateFrenchSites",
         )
 
         /** Tolérant : une valeur absente ou invalide retombe sur la valeur par défaut. */
@@ -142,6 +149,7 @@ data class AppSettings(
                 p.getProperty("aiErase")?.toBooleanStrictOrNull() ?: d.aiErase,
                 p.getProperty("collectOnly")?.toBooleanStrictOrNull() ?: d.collectOnly,
                 p.getProperty("mascotBounce")?.toFloatOrNull()?.takeIf { !it.isNaN() } ?: d.mascotBounce,
+                p.getProperty("translateFrenchSites") ?: d.translateFrenchSites,
             ).sanitized()
         }
     }

@@ -1,6 +1,19 @@
 package app.manhwa
 
 import androidx.activity.compose.BackHandler
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import app.manhwa.core.SeriesHint
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -76,6 +89,9 @@ import app.manhwa.core.SeriesEntry
 import app.manhwa.core.SeriesFilter
 import app.manhwa.core.SeriesSort
 
+/** Fiche où l'œuvre [key] est rangée (elle a pu rejoindre une autre œuvre, ou changer de clé de fiche) ; nulle si elle n'est plus dans la bibliothèque. */
+private fun BrowsingLibrary.entryOf(key: String): SeriesEntry? = groupKeyOf(key).let { g -> series().firstOrNull { it.key == g } }
+
 /** Part de la page à partir de laquelle on propose de reprendre là où l'on s'était arrêté (en dessous, on repart du début). */
 private fun resumeAt(percent: Int, done: Boolean) = if (!done && percent in 4..93) percent else 0
 
@@ -84,6 +100,10 @@ private class LibraryUi {
     var query by mutableStateOf("")
     var filter by mutableStateOf(SeriesFilter.ALL)
     val seen = librarySeen
+    /** Sélection de plusieurs œuvres (pour les oublier d'un coup) : clés des fiches choisies. */
+    var selecting by mutableStateOf(false)
+    var selected by mutableStateOf(setOf<String>())
+    fun endSelection() { selecting = false; selected = emptySet() }
 }
 
 /** Lignes, chapitres et jauges déjà apparus (pendant la session) : revenir à la bibliothèque ne rejoue pas leur arrivée. */
@@ -183,17 +203,19 @@ fun LibraryScreen(graph: AppGraph, onOpen: (url: String, resumeAt: Int) -> Unit)
         if (motion.lively && from != null) { flight.keepRow(k, from); flight.launch(k, title, from, null) }
         seriesKey = k
     }
+    // à chaque visite, la traduction notée est vérifiée contre le cache des traductions (cache vidé, place libérée) : rien n'est attendu, la liste se corrige si besoin
+    LaunchedEffect(Unit) { graph.library.refresh(graph.seen, graph.cache::hasFile) }
     val closeSeries: () -> Unit = {
         val k = seriesKey
         val from = flight.rectOf(flight.header)
         val back = k?.let { flight.rowOf(it) }
-        val title = k?.let { kk -> lib.series().firstOrNull { it.key == kk }?.title }
+        val title = k?.let { kk -> lib.entryOf(kk)?.title }
         if (motion.lively && k != null && from != null && back != null && title != null) flight.launch(k, title, from, back)
         seriesKey = null
     }
     BackHandler(enabled = seriesKey != null || history) { if (history) history = false else if (glossary) glossary = false else if (memory) memory = false else closeSeries() }
     val key = seriesKey
-    val entry = if (key == null) null else lib.series().firstOrNull { it.key == key }
+    val entry = if (key == null) null else lib.entryOf(key)
     val exists = key == null || entry != null
     if (key != null && !exists) LaunchedEffect(key) { seriesKey = null; glossary = false; memory = false }
     val route = when {
@@ -221,7 +243,7 @@ fun LibraryScreen(graph: AppGraph, onOpen: (url: String, resumeAt: Int) -> Unit)
                     }
                 },
             ) { r ->
-                val e = r.key?.let { k -> lib.series().firstOrNull { it.key == k } }
+                val e = r.key?.let { k -> lib.entryOf(k) }
                 when (r.kind) {
                     Route.HISTORY -> HistoryPage(graph, onBack = { history = false }, onOpen = { u -> onOpen(u, 0) })
                     Route.GLOSSARY -> if (e != null) SubPageBody("Glossaire · ${e.title}", onBack = { glossary = false }) { GlossaryScreen(graph, e.key to e.title) }
@@ -239,6 +261,8 @@ fun LibraryScreen(graph: AppGraph, onOpen: (url: String, resumeAt: Int) -> Unit)
 private fun LibraryHome(graph: AppGraph, ui: LibraryUi, listState: LazyListState, onOpenSeries: (String, String, Rect?) -> Unit, onHistory: () -> Unit, onOpen: (String, Int) -> Unit) {
     val lib = graph.library.library
     val cs = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    val haptics = rememberHaptics()
     val now = System.currentTimeMillis()
     val series = remember(lib) { lib.series() }
     val sort = SeriesSort.of(graph.settingsStore.settings.librarySort)
@@ -249,85 +273,182 @@ private fun LibraryHome(graph: AppGraph, ui: LibraryUi, listState: LazyListState
     }
     val read = series.sumOf { it.doneChapters }
     val finished = series.count { it.finished }
+    var confirm by remember { mutableStateOf(false) }
+    // une œuvre choisie a pu disparaître (oubliée ailleurs) ou changer de clé de fiche (regroupée) : la sélection ne garde que ce qui est encore là
+    val selected = remember(ui.selected, series) { ui.selected.filterTo(LinkedHashSet()) { k -> series.any { it.key == k } } }
+    if (ui.selecting && series.isEmpty()) LaunchedEffect(Unit) { ui.endSelection() }
+    BackHandler(enabled = ui.selecting) { ui.endSelection() }
     // les illustrations qui manquent sont cherchées en arrière-plan, celles de l'écran d'abord ; elles apparaissent une à une
     LaunchedEffect(shown, series) { graph.coverFetcher.request(shown); graph.coverFetcher.request(series) }
-    LazyColumn(Modifier.fillMaxSize().probeDrawn(UiProbe.LIBRARY).padding(horizontal = 18.dp), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item {
-            ScreenHeader(
-                "Bibliothèque",
-                if (series.isEmpty()) "Vos lectures apparaîtront ici"
-                else "${series.size} œuvre${if (series.size > 1) "s" else ""} · $read chapitre${if (read > 1) "s" else ""} lu${if (read > 1) "s" else ""}" +
-                    (if (finished > 0) " · $finished terminée${if (finished > 1) "s" else ""}" else ""),
+    if (confirm) {
+        val chosen = series.filter { it.key in selected }
+        val n = chosen.size
+        MochiDialog(
+            onDismissRequest = { confirm = false }, title = if (n > 1) "Oublier ces $n œuvres ?" else "Oublier cette œuvre ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirm = false } })
+                PrimaryButton("Oublier", {
+                    d.close {
+                        confirm = false
+                        graph.library.removeSeries(chosen.map { it.key })
+                        chosen.flatMap { it.members }.forEach { graph.covers.forget(it) }
+                        ui.endSelection()
+                        Toast.makeText(ctx, if (n > 1) "$n œuvres oubliées" else "Œuvre oubliée", Toast.LENGTH_SHORT).show()
+                    }
+                }, compact = true)
+            },
+        ) {
+            Text(
+                (if (n > 1) "Leurs chapitres, leur avancement et leurs favoris seront retirés de la bibliothèque" else "Ses chapitres, leur avancement et son favori seront retirés de la bibliothèque") +
+                    " (sur tous les sites où vous l'avez lue). Les traductions déjà calculées restent en cache.",
+                style = MaterialTheme.typography.bodyMedium,
             )
+            chosen.take(6).forEach { Text("· ${it.title}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (n > 6) Text("… et ${n - 6} autre${if (n - 6 > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
-        if (series.isEmpty()) {
-            item {
-                MochiCard(Modifier.fillMaxWidth(), contentPadding = 22.dp, shape = Forms.hero) {
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MascotPortrait(132.dp, always = true) }
-                    Spacer(Modifier.height(8.dp))
-                    Text("Rien à reprendre pour l'instant", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Ouvrez un chapitre dans l'onglet Lecture : l'œuvre, ses chapitres et l'endroit où vous vous êtes arrêté s'ajouteront ici tout seuls.",
-                        color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+    }
+    Column(Modifier.fillMaxSize()) {
+        PopIn(ui.selecting, origin = TransformOrigin(0.5f, 0f)) {
+            val all = shown.map { it.key }.toSet()
+            SelectionBar(
+                if (selected.isEmpty()) "Touchez les œuvres à oublier" else "${selected.size} œuvre${if (selected.size > 1) "s" else ""} sélectionnée${if (selected.size > 1) "s" else ""}",
+                allSelected = all.isNotEmpty() && selected.containsAll(all),
+                onAll = { ui.selected = if (selected.containsAll(all)) selected - all else selected + all },
+                onClose = { ui.endSelection() },
+            ) {
+                MochiIconButton(Icons.Filled.Delete, "Oublier les œuvres sélectionnées", { confirm = true }, enabled = selected.isNotEmpty(), tint = cs.error)
             }
-        } else {
+        }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().probeDrawn(UiProbe.LIBRARY).padding(horizontal = 18.dp), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                // recherche, tri (menu) et historique sur une seule ligne : la liste des œuvres reste en vue
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { SearchField(ui.query, { ui.query = it }, "Rechercher une œuvre") }
-                    var menu by remember { mutableStateOf(false) }
-                    Box {
-                        MochiIconButton(AppIcons.Sort, "Trier", { menu = true }, tint = if (sort != SeriesSort.RECENT) cs.primary else cs.onSurfaceVariant)
-                        MochiMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            SeriesSort.values().forEach { option ->
-                                MochiMenuItem(option.label, { menu = false; graph.settingsStore.update { it.copy(librarySort = option.id) } }, checked = option == sort)
+                ScreenHeader(
+                    "Bibliothèque",
+                    if (series.isEmpty()) "Vos lectures apparaîtront ici"
+                    else "${series.size} œuvre${if (series.size > 1) "s" else ""} · $read chapitre${if (read > 1) "s" else ""} lu${if (read > 1) "s" else ""}" +
+                        (if (finished > 0) " · $finished terminée${if (finished > 1) "s" else ""}" else ""),
+                )
+            }
+            if (series.isEmpty()) {
+                item {
+                    MochiCard(Modifier.fillMaxWidth(), contentPadding = 22.dp, shape = Forms.hero) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MascotPortrait(132.dp, always = true) }
+                        Spacer(Modifier.height(8.dp))
+                        Text("Rien à reprendre pour l'instant", style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Ouvrez un chapitre dans l'onglet Lecture : l'œuvre, ses chapitres et l'endroit où vous vous êtes arrêté s'ajouteront ici tout seuls. Les chapitres lus en français sur un site de scans VF et ceux traduits par l'application se rangent ensemble.",
+                            color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            } else {
+                item {
+                    // recherche, tri (menu), historique et autres actions sur une seule ligne : la liste des œuvres reste en vue
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SearchField(ui.query, { ui.query = it }, "Rechercher une œuvre") }
+                        var menu by remember { mutableStateOf(false) }
+                        Box {
+                            MochiIconButton(AppIcons.Sort, "Trier", { menu = true }, tint = if (sort != SeriesSort.RECENT) cs.primary else cs.onSurfaceVariant)
+                            MochiMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                SeriesSort.values().forEach { option ->
+                                    MochiMenuItem(option.label, { menu = false; graph.settingsStore.update { it.copy(librarySort = option.id) } }, checked = option == sort)
+                                }
+                            }
+                        }
+                        MochiIconButton(AppIcons.Clock, "Historique", onHistory, tint = cs.onSurfaceVariant)
+                        var more by remember { mutableStateOf(false) }
+                        Box {
+                            MochiIconButton(Icons.Filled.MoreVert, "Plus d'actions", { more = true }, tint = cs.onSurfaceVariant)
+                            MochiMenu(expanded = more, onDismissRequest = { more = false }) {
+                                MochiMenuItem("Sélectionner des œuvres", { more = false; ui.selecting = true }, leading = Icons.Filled.CheckCircle)
+                                MochiMenuItem("Actualiser la bibliothèque", {
+                                    more = false
+                                    graph.library.refresh(graph.seen, graph.cache::hasFile) { n ->
+                                        Toast.makeText(ctx, if (n == 0) "Bibliothèque à jour" else "Bibliothèque actualisée : $n chapitre${if (n > 1) "s" else ""} ne ${if (n > 1) "sont" else "est"} plus traduit${if (n > 1) "s" else ""} (traduction effacée du cache)", Toast.LENGTH_LONG).show()
+                                    }
+                                }, leading = Icons.Filled.Refresh)
                             }
                         }
                     }
-                    MochiIconButton(AppIcons.Clock, "Historique", onHistory, tint = cs.onSurfaceVariant)
                 }
-            }
-            item {
-                val filters = SeriesFilter.values().toList()
-                ChipRow(
-                    filters.map { f -> "${f.label} (${counts[f] ?: 0})" }, filters.indexOf(ui.filter), { i -> ui.filter = filters[i] },
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
-                )
-            }
-            if (shown.isEmpty()) {
                 item {
-                    Text(
-                        when {
-                            ui.query.isNotBlank() -> "Aucune œuvre ne correspond à « ${ui.query.trim()} »."
-                            ui.filter == SeriesFilter.FAVORITES -> "Aucun favori : touchez le cœur dans la barre de lecture ou dans la fiche d'une œuvre."
-                            ui.filter == SeriesFilter.FINISHED -> "Aucune œuvre terminée : ouvrez une œuvre et choisissez « Terminée »."
-                            else -> "Aucune œuvre en cours."
-                        },
-                        color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+                    val filters = SeriesFilter.values().toList()
+                    ChipRow(
+                        filters.map { f -> "${f.label} (${counts[f] ?: 0})" }, filters.indexOf(ui.filter), { i -> ui.filter = filters[i] },
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 2.dp),
                     )
                 }
-            }
-            items(shown.withIndex().toList(), key = { it.value.key }) { (i, e) -> Entrance(e.key, i + 1, ui.seen) { SeriesRow(graph, e, now, ui.seen) { from -> onOpenSeries(e.key, e.title, from) } } }
-        }
-        if (saved.isNotEmpty()) {
-            item { SectionLabel("Pages enregistrées") }
-            items(saved, key = { "f" + it.first.url }) { (f, t) ->
-                MochiCard(Modifier.fillMaxWidth(), onClick = { onOpen(f.url, 0) }, contentPadding = 0.dp, style = PressStyle.ROW) {
-                    Row(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(t.main, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOfNotNull(t.detail, PageTitles.site(f.url)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+                if (shown.isEmpty()) {
+                    item {
+                        Text(
+                            when {
+                                ui.query.isNotBlank() -> "Aucune œuvre ne correspond à « ${ui.query.trim()} »."
+                                ui.filter == SeriesFilter.FAVORITES -> "Aucun favori : touchez le cœur dans la barre de lecture ou dans la fiche d'une œuvre."
+                                ui.filter == SeriesFilter.FINISHED -> "Aucune œuvre terminée : ouvrez une œuvre et choisissez « Terminée »."
+                                else -> "Aucune œuvre en cours."
+                            },
+                            color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
+                }
+                items(shown.withIndex().toList(), key = { it.value.key }) { (i, e) ->
+                    Entrance(e.key, i + 1, ui.seen) {
+                        SeriesRow(
+                            graph, e, now, ui.seen, selecting = ui.selecting, selected = e.key in selected,
+                            onLongClick = { if (!ui.selecting) { haptics.long(); ui.selecting = true; ui.selected = setOf(e.key) } },
+                        ) { from ->
+                            if (ui.selecting) { haptics.tick(); ui.selected = if (e.key in selected) selected - e.key else selected + e.key }
+                            else onOpenSeries(e.key, e.title, from)
                         }
-                        MochiIconButton(Icons.Filled.Delete, "Retirer", { graph.library.removeFavorite(f.url) }, tint = cs.onSurfaceVariant)
                     }
                 }
             }
+            if (saved.isNotEmpty() && !ui.selecting) {
+                item { SectionLabel("Pages enregistrées") }
+                items(saved, key = { "f" + it.first.url }) { (f, t) ->
+                    MochiCard(Modifier.fillMaxWidth(), onClick = { onOpen(f.url, 0) }, contentPadding = 0.dp, style = PressStyle.ROW) {
+                        Row(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(t.main, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(listOfNotNull(t.detail, PageTitles.site(f.url)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
+                            }
+                            MochiIconButton(Icons.Filled.Delete, "Retirer", { graph.library.removeFavorite(f.url) }, tint = cs.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
-        item { Spacer(Modifier.height(24.dp)) }
     }
+}
+
+/**
+ * Barre de sélection (plusieurs œuvres, plusieurs chapitres) : fermer, combien sont choisis, tout choisir ou ne rien choisir, puis les actions. Elle reste en haut pendant
+ * que la liste défile.
+ */
+@Composable
+private fun SelectionBar(label: String, allSelected: Boolean, onAll: () -> Unit, onClose: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    MochiCard(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 4.dp), contentPadding = 0.dp, level = Pate.RAISED, tint = cs.primary) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            MochiIconButton(Icons.Filled.Close, "Terminer la sélection", onClose)
+            Text(label, Modifier.weight(1f).padding(horizontal = 4.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TextAction(if (allSelected) "Aucun" else "Tout", onAll)
+            actions()
+        }
+    }
+}
+
+/** Rond de sélection d'une ligne : vide, ou plein avec une coche. */
+@Composable
+private fun SelectMark(selected: Boolean, modifier: Modifier = Modifier) {
+    val cs = MaterialTheme.colorScheme
+    Box(
+        modifier.size(26.dp).clip(CircleShape)
+            .background(if (selected) cs.primary else Color.Transparent)
+            .border(2.dp, if (selected) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.6f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { if (selected) Icon(Icons.Filled.Check, null, Modifier.size(17.dp), tint = cs.onPrimary) }
 }
 
 /**
@@ -372,12 +493,18 @@ private fun SynopsisCard(original: String, french: String?, translating: Boolean
 
 /** Une œuvre de la liste : couverture (qui volera vers la fiche), titre, statut, avancement en chapitres (jauge) et cœur. */
 @Composable
-private fun SeriesRow(graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableSet<Any>, onClick: (coverAt: Rect?) -> Unit) {
+private fun SeriesRow(
+    graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableSet<Any>, selecting: Boolean = false, selected: Boolean = false, onLongClick: (() -> Unit)? = null,
+    onClick: (coverAt: Rect?) -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     val flight = LocalCoverFlight.current
     // la couverture se souvient seulement d'où elle est placée (aucun calcul à chaque défilement) ; son rectangle n'est calculé qu'à l'appui
     val coverAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    MochiCard(Modifier.fillMaxWidth(), onClick = { UiProbe.tap(UiProbe.SERIES); onClick(flight?.rectOf(coverAt[0])) }, contentPadding = 0.dp) {
+    MochiCard(
+        Modifier.fillMaxWidth(), onClick = { if (!selecting) UiProbe.tap(UiProbe.SERIES); onClick(flight?.rectOf(coverAt[0])) }, onLongClick = onLongClick, contentPadding = 0.dp,
+        tint = if (selected) cs.primary else Color.Unspecified,
+    ) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp)) {
                 CoverTile(
@@ -394,19 +521,24 @@ private fun SeriesRow(graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableS
                     Text(e.title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (e.finished) StatusPill("Terminée", cs.primary)
                 }
-                Text(
-                    listOfNotNull(
-                        if (e.chapters > 0) "${e.chapters} chapitre${if (e.chapters > 1) "s" else ""}" else null,
-                        if (e.doneChapters > 0) "${e.doneChapters} lu${if (e.doneChapters > 1) "s" else ""}" else null,
-                        RelativeTime.fr(now, e.lastVisited),
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // lue en VF sur un site de scans français, traduite par l'application, ou les deux
+                    sourceLabel(e)?.let { StatusPill(it, if (e.frenchChapters > 0) cs.primary else cs.secondary) }
+                    Text(
+                        listOfNotNull(
+                            if (e.chapters > 0) "${e.chapters} chapitre${if (e.chapters > 1) "s" else ""}" else null,
+                            if (e.doneChapters > 0) "${e.doneChapters} lu${if (e.doneChapters > 1) "s" else ""}" else null,
+                            RelativeTime.fr(now, e.lastVisited),
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (e.chapters > 0 && e.doneChapters > 0) {
                     MochiProgress((e.doneChapters.toFloat() / e.chapters).coerceIn(0f, 1f), Modifier.fillMaxWidth(0.72f).padding(top = 4.dp), height = 5.dp, key = "row:" + e.key + e.doneChapters, seen = seen)
                 }
             }
-            PopToggle(
+            if (selecting) SelectMark(selected, Modifier.padding(end = 14.dp))
+            else PopToggle(
                 e.favorite, Icons.Filled.Favorite, Icons.Filled.FavoriteBorder, if (e.favorite) "Retirer des favoris" else "Ajouter aux favoris",
                 { graph.library.toggleSeriesFavorite(e.key, e.title) }, Modifier.padding(end = 4.dp),
             )
@@ -414,144 +546,309 @@ private fun SeriesRow(graph: AppGraph, e: SeriesEntry, now: Long, seen: MutableS
     }
 }
 
-/** Fiche d'une œuvre : en-tête à sa couleur (couverture, titre, statut), continuer, chapitre suivant, page de l'œuvre et liste des chapitres avec leur avancement. */
+/** D'où viennent les chapitres d'une œuvre : « VF » (lus en français sur un site de scans), « VF + traduit » (une partie traduite par l'application), rien sinon. */
+private fun sourceLabel(e: SeriesEntry): String? = when {
+    e.frenchChapters > 0 && e.translatedChapters > 0 -> "VF + traduit"
+    e.frenchChapters > 0 -> "VF"
+    else -> null
+}
+
+/**
+ * Fiche d'une œuvre : en-tête à sa couleur (couverture, titre, sites, statut), continuer, chapitre suivant, page de l'œuvre et liste des chapitres avec leur avancement.
+ * Les chapitres lus en VF sur un site de scans français et ceux traduits par l'application sont ensemble, dans l'ordre, chacun marqué de sa provenance. Un appui long (ou le menu)
+ * permet d'en choisir plusieurs pour les retirer ou les marquer lus d'un coup.
+ */
 @Composable
 private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGlossary: () -> Unit, onMemory: () -> Unit, onOpen: (String, Int) -> Unit) {
     val lib = graph.library.library
     val cs = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    val haptics = rememberHaptics()
     val now = System.currentTimeMillis()
-    val entry = remember(lib, key) { lib.series().firstOrNull { it.key == key } }
+    // [key] : l'œuvre ouverte depuis la liste ; sa fiche peut avoir pris la clé d'une autre œuvre (regroupement) : tout ce qui est propre à la fiche suit [entry]
+    val entry = remember(lib, key) { lib.entryOf(key) }
     val chapters = remember(lib, key) { lib.chapters(key) }
     var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
+    var linkDialog by remember { mutableStateOf(false) }
+    var splitDialog by remember { mutableStateOf(false) }
     var chapterQuery by remember { mutableStateOf("") }
+    var selecting by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<String>()) }
+    var confirmChapters by remember { mutableStateOf(false) }
     val shownChapters = remember(chapters, chapterQuery) { LibraryView.chapters(chapters, chapterQuery) }
     val seen = librarySeen
+    BackHandler(enabled = selecting) { selecting = false; picked = emptySet() }
     if (entry == null) return
-    LaunchedEffect(key) { graph.coverFetcher.request(listOf(entry)) }
+    val gk = entry.key
+    val multi = entry.hosts.size > 1
+    LaunchedEffect(gk) { graph.coverFetcher.request(listOf(entry)) }
     if (confirm) {
         MochiDialog(
             onDismissRequest = { confirm = false }, title = "Oublier cette œuvre ?",
             buttons = { d ->
                 TextAction("Annuler", { d.close { confirm = false } })
-                PrimaryButton("Oublier", { d.close { confirm = false; graph.library.removeSeries(key); graph.covers.forget(key); onBack() } }, compact = true)
+                PrimaryButton("Oublier", { d.close { confirm = false; graph.library.removeSeries(gk); entry.members.forEach { graph.covers.forget(it) }; onBack() } }, compact = true)
             },
-        ) { Text("Ses chapitres, leur avancement et son favori seront retirés de la bibliothèque. Les traductions déjà calculées restent en cache.", style = MaterialTheme.typography.bodyMedium) }
+        ) {
+            Text(
+                "Ses chapitres, leur avancement et son favori seront retirés de la bibliothèque" + (if (multi) ", sur ${entry.hosts.joinToString(" et ")}" else "") +
+                    ". Les traductions déjà calculées restent en cache.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
     }
-    val synopsis = graph.covers.synopsis.textOf(key)
-    val synopsisFr = graph.covers.synopsis.frenchOf(key)
+    // chapitres choisis encore présents (un chapitre a pu être retiré entre-temps)
+    val chosen = remember(picked, chapters) { chapters.filter { it.url in picked } }
+    if (confirmChapters) {
+        val n = chosen.size
+        MochiDialog(
+            onDismissRequest = { confirmChapters = false }, title = if (n > 1) "Retirer ces $n chapitres ?" else "Retirer ce chapitre ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirmChapters = false } })
+                PrimaryButton("Retirer", {
+                    d.close {
+                        confirmChapters = false
+                        graph.library.removeChapters(chosen.flatMap { it.urls })
+                        selecting = false; picked = emptySet()
+                        Toast.makeText(ctx, if (n > 1) "$n chapitres retirés" else "Chapitre retiré", Toast.LENGTH_SHORT).show()
+                    }
+                }, compact = true)
+            },
+        ) {
+            Text(
+                (if (n > 1) "Ils disparaissent" else "Il disparaît") + " de la fiche avec leur avancement de lecture et de traduction. Les traductions restent en cache : rouvrir un chapitre le remet ici.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            if (n == chapters.size) Text("Ce sont tous les chapitres : l'œuvre quittera la bibliothèque.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        }
+    }
+    if (linkDialog) LinkSeriesDialog(graph, entry) { linkDialog = false }
+    if (splitDialog) SplitSeriesDialog(graph, entry) { splitDialog = false }
+    val synopsis = entry.members.firstNotNullOfOrNull { graph.covers.synopsis.textOf(it) }
+    val synopsisKey = entry.members.firstOrNull { graph.covers.synopsis.textOf(it) != null } ?: gk
+    val synopsisFr = graph.covers.synopsis.frenchOf(synopsisKey)
     // la traduction française du synopsis se prépare dès que la fiche est ouverte (et que le synopsis est connu) ; elle attend un moment où aucun chapitre ne se traduit
-    LaunchedEffect(key, synopsis) { if (synopsis != null) graph.synopsisFrench.request(key) }
+    LaunchedEffect(synopsisKey, synopsis) { if (synopsis != null) graph.synopsisFrench.request(synopsisKey) }
     val lastDone = lib.progressOf(entry.lastUrl)?.done == true
     val resume = resumeAt(entry.percent, lastDone)
     val nextUrl = if (lastDone) ChapterNav.next(entry.lastUrl) else null
     val seriesUrl = BrowsingLibrary.seriesUrlOf(entry.lastUrl)
-    LazyColumn(Modifier.fillMaxSize().probeDrawn(UiProbe.SERIES).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                MochiIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onBack)
-                Spacer(Modifier.weight(1f))
-                PopToggle(entry.favorite, Icons.Filled.Favorite, Icons.Filled.FavoriteBorder, if (entry.favorite) "Retirer des favoris" else "Ajouter aux favoris", { graph.library.toggleSeriesFavorite(key, entry.title) })
-                Box {
-                    MochiIconButton(Icons.Filled.MoreVert, "Plus d'actions", { menu = true })
-                    MochiMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        MochiMenuItem("Chercher l'illustration", { menu = false; graph.coverFetcher.retry(listOf(entry)) })
-                        MochiMenuItem("Oublier cette œuvre", { menu = false; confirm = true }, destructive = true)
-                    }
-                }
+    Column(Modifier.fillMaxSize()) {
+        PopIn(selecting, origin = TransformOrigin(0.5f, 0f)) {
+            val all = shownChapters.map { it.url }.toSet()
+            val allDone = chosen.isNotEmpty() && chosen.all { it.done }
+            SelectionBar(
+                if (chosen.isEmpty()) "Touchez des chapitres" else "${chosen.size} chapitre${if (chosen.size > 1) "s" else ""}",
+                allSelected = all.isNotEmpty() && picked.containsAll(all),
+                onAll = { picked = if (picked.containsAll(all)) picked - all else picked + all },
+                onClose = { selecting = false; picked = emptySet() },
+            ) {
+                MochiIconButton(
+                    AppIcons.DoneAll, if (allDone) "Marquer comme non lus" else "Marquer comme lus",
+                    { graph.library.markDone(chosen.flatMap { it.urls }, !allDone); haptics.confirm() }, enabled = chosen.isNotEmpty(), tint = if (allDone) cs.primary else cs.onSurfaceVariant,
+                )
+                MochiIconButton(Icons.Filled.Delete, "Retirer les chapitres sélectionnés", { confirmChapters = true }, enabled = chosen.isNotEmpty(), tint = cs.error)
             }
         }
-        item {
-            // en-tête : une pâte éclairée de la couleur de l'œuvre
-            MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp, shape = Forms.hero, tint = seriesColor(key)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    val flight = LocalCoverFlight.current
-                    CoverTile(
-                        graph, key, entry.title,
-                        Modifier.width(108.dp).height(156.dp)
-                            .onPlaced { c ->
-                                flight?.header = c
-                                // aller : l'arrivée du vol, relevée une fois la fiche placée
-                                if (flight != null && flight.key == key && flight.to == null) flight.to = flight.rectOf(c)
-                            }
-                            .graphicsLayer { alpha = if (flight?.key == key) 0f else 1f },
-                        raised = true,
-                    )
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(entry.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(entry.host, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        Spacer(Modifier.height(4.dp))
-                        Segmented(listOf("En cours", "Terminée"), if (entry.finished) 1 else 0, { i -> graph.library.setFinished(key, i == 1) }, compact = true)
-                    }
-                }
-                PopIn(entry.finished) {
-                    Text("Elle repasse en cours dès que vous ouvrez un nouveau chapitre.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
-                }
-            }
-        }
-        if (synopsis != null) item { SynopsisCard(synopsis, synopsisFr, key in graph.synopsisFrench.pending) }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                if (nextUrl != null) {
-                    PrimaryButton("Lire le chapitre suivant", { onOpen(nextUrl, 0) }, Modifier.fillMaxWidth())
-                    SoftButton("Relire · ${entry.chapter ?: "dernière page"}", { onOpen(entry.lastUrl, 0) }, Modifier.fillMaxWidth())
-                } else {
-                    PrimaryButton(
-                        if (resume > 0) "Reprendre · ${entry.chapter ?: "dernière page"} ($resume %)" else "Continuer · ${entry.chapter ?: "dernière page"}",
-                        { onOpen(entry.lastUrl, resume) }, Modifier.fillMaxWidth(),
-                    )
-                }
-                if (seriesUrl != null) SoftButton("Page de l'œuvre sur le site", { onOpen(seriesUrl, 0) }, Modifier.fillMaxWidth())
-            }
-        }
-        item {
-            val n = graph.glossary.seriesTerms.count { it.series == key }
-            LinkCard(
-                AppIcons.Bookmark, "Glossaire de cette œuvre",
-                if (n == 0) "Aucun terme : noms et mots à traduire comme vous le voulez" else "$n terme${if (n > 1) "s" else ""} propre${if (n > 1) "s" else ""} à cette œuvre",
-                onGlossary,
-            )
-        }
-        item {
-            // ce que la traduction a retenu de l'œuvre (personnages, narrateur, termes, lettres mal lues) : à voir et à corriger
-            // lue en tâche de fond : la première lecture passe par le disque, et une traduction en cours peut tenir la mémoire de l'œuvre un instant ; la fiche
-            // s'ouvre sans attendre, le résumé arrive aussitôt prêt
-            val summary by produceState<String?>(null, key) {
-                value = withContext(Dispatchers.IO) { memorySummary(try { graph.seriesMemory.stored(key).let { m -> synchronized(m) { m.view(null, Lexicon.peek()) } } } catch (_: Throwable) { null }) }
-            }
-            LinkCard(AppIcons.Book, "Mémoire de cette œuvre", summary ?: "Ce que la traduction a retenu de cette œuvre", onMemory)
-        }
-        item { SectionLabel(if (chapterQuery.isBlank()) "Chapitres (${chapters.size})" else "Chapitres (${shownChapters.size} sur ${chapters.size})") }
-        if (chapters.size > 8) item { SearchField(chapterQuery, { chapterQuery = it }, "Chercher un chapitre (numéro ou mot)") }
-        if (shownChapters.isEmpty() && chapterQuery.isNotBlank()) item { Text("Aucun chapitre ne correspond.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
-        items(shownChapters.withIndex().toList(), key = { it.value.url }) { (i, ch) ->
-            Entrance(ch.url, i, seen) {
-                // un chapitre s'ouvre en haut : l'endroit où l'on s'était arrêté est proposé par le bouton « Reprendre à N % » (et par « Reprendre » plus haut), pas imposé
-                MochiCard(Modifier.fillMaxWidth(), onClick = { onOpen(ch.url, 0) }, contentPadding = 0.dp) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                            Text(ch.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val chipColor = if (ch.done) cs.primary else if (ch.percent > 0) cs.tertiary else cs.onSurfaceVariant
-                                StatusPill(if (ch.done) "Lu" else if (ch.percent > 0) "En cours · ${ch.percent} %" else "Ouvert", chipColor)
-                                Text(RelativeTime.fr(now, ch.lastVisited), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                            }
-                            // part du chapitre déjà traduite (notée pendant la lecture) ; rien n'est affiché pour un chapitre lu avant que ce suivi existe
-                            if (ch.translated > 0) StatusPill("Traduit à ${ch.translated} %", cs.secondary, Modifier.padding(top = 5.dp))
-                            if (!ch.done && ch.percent > 0) {
-                                MochiProgress(ch.percent / 100f, Modifier.fillMaxWidth().padding(top = 7.dp, end = 14.dp), color = cs.tertiary, height = 5.dp, key = ch.url + ch.percent, seen = seen)
-                            }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().probeDrawn(UiProbe.SERIES).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MochiIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Retour", onBack)
+                    Spacer(Modifier.weight(1f))
+                    PopToggle(entry.favorite, Icons.Filled.Favorite, Icons.Filled.FavoriteBorder, if (entry.favorite) "Retirer des favoris" else "Ajouter aux favoris", { graph.library.toggleSeriesFavorite(gk, entry.title) })
+                    Box {
+                        MochiIconButton(Icons.Filled.MoreVert, "Plus d'actions", { menu = true })
+                        MochiMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            MochiMenuItem("Sélectionner des chapitres", { menu = false; selecting = true }, enabled = chapters.isNotEmpty(), leading = Icons.Filled.CheckCircle)
+                            MochiMenuItem("Regrouper avec une autre œuvre…", { menu = false; linkDialog = true })
+                            if (multi) MochiMenuItem("Séparer les sites…", { menu = false; splitDialog = true })
+                            MochiMenuItem("Chercher l'illustration", { menu = false; graph.coverFetcher.retry(listOf(entry)) })
+                            MochiMenuItem("Oublier cette œuvre", { menu = false; confirm = true }, destructive = true)
                         }
-                        PopToggle(
-                            ch.done, AppIcons.DoneAll, AppIcons.DoneAll, if (ch.done) "Marquer comme non lu" else "Marquer comme lu",
-                            { graph.library.markDone(ch.url, !ch.done) }, colorOn = cs.primary, colorOff = cs.onSurfaceVariant.copy(alpha = 0.45f),
+                    }
+                }
+            }
+            item {
+                // en-tête : une pâte éclairée de la couleur de l'œuvre
+                MochiCard(Modifier.fillMaxWidth(), contentPadding = 14.dp, shape = Forms.hero, tint = seriesColor(gk)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val flight = LocalCoverFlight.current
+                        CoverTile(
+                            graph, gk, entry.title,
+                            Modifier.width(108.dp).height(156.dp)
+                                .onPlaced { c ->
+                                    flight?.header = c
+                                    // aller : l'arrivée du vol, relevée une fois la fiche placée
+                                    if (flight != null && flight.key == key && flight.to == null) flight.to = flight.rectOf(c)
+                                }
+                                .graphicsLayer { alpha = if (flight?.key == key) 0f else 1f },
+                            raised = true,
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(entry.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(entry.hosts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (entry.frenchChapters > 0) {
+                                Text(
+                                    "${entry.frenchChapters} en VF" + (if (entry.translatedChapters > 0) " · ${entry.translatedChapters} traduit${if (entry.translatedChapters > 1) "s" else ""}" else ""),
+                                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Segmented(listOf("En cours", "Terminée"), if (entry.finished) 1 else 0, { i -> graph.library.setFinished(gk, i == 1) }, compact = true)
+                        }
+                    }
+                    PopIn(entry.finished) {
+                        Text("Elle repasse en cours dès que vous ouvrez un nouveau chapitre.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+                    }
+                }
+            }
+            if (synopsis != null) item { SynopsisCard(synopsis, synopsisFr, synopsisKey in graph.synopsisFrench.pending) }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    if (nextUrl != null) {
+                        PrimaryButton("Lire le chapitre suivant", { onOpen(nextUrl, 0) }, Modifier.fillMaxWidth())
+                        SoftButton("Relire · ${entry.chapter ?: "dernière page"}", { onOpen(entry.lastUrl, 0) }, Modifier.fillMaxWidth())
+                    } else {
+                        PrimaryButton(
+                            if (resume > 0) "Reprendre · ${entry.chapter ?: "dernière page"} ($resume %)" else "Continuer · ${entry.chapter ?: "dernière page"}",
+                            { onOpen(entry.lastUrl, resume) }, Modifier.fillMaxWidth(),
                         )
                     }
+                    if (seriesUrl != null) SoftButton("Page de l'œuvre sur le site" + (if (multi) " (${BrowsingLibrary.hostOf(seriesUrl)})" else ""), { onOpen(seriesUrl, 0) }, Modifier.fillMaxWidth())
                 }
             }
+            item {
+                val n = graph.glossary.seriesTerms.count { it.series == gk }
+                LinkCard(
+                    AppIcons.Bookmark, "Glossaire de cette œuvre",
+                    if (n == 0) "Aucun terme : noms et mots à traduire comme vous le voulez" else "$n terme${if (n > 1) "s" else ""} propre${if (n > 1) "s" else ""} à cette œuvre",
+                    onGlossary,
+                )
+            }
+            item {
+                // ce que la traduction a retenu de l'œuvre (personnages, narrateur, termes, lettres mal lues) : à voir et à corriger
+                // lue en tâche de fond : la première lecture passe par le disque, et une traduction en cours peut tenir la mémoire de l'œuvre un instant ; la fiche
+                // s'ouvre sans attendre, le résumé arrive aussitôt prêt
+                val summary by produceState<String?>(null, gk) {
+                    value = withContext(Dispatchers.IO) { memorySummary(try { graph.seriesMemory.stored(gk).let { m -> synchronized(m) { m.view(null, Lexicon.peek()) } } } catch (_: Throwable) { null }) }
+                }
+                LinkCard(AppIcons.Book, "Mémoire de cette œuvre", summary ?: "Ce que la traduction a retenu de cette œuvre", onMemory)
+            }
+            item { SectionLabel(if (chapterQuery.isBlank()) "Chapitres (${chapters.size})" else "Chapitres (${shownChapters.size} sur ${chapters.size})") }
+            if (chapters.size > 8) item { SearchField(chapterQuery, { chapterQuery = it }, "Chercher un chapitre (numéro ou mot)") }
+            if (shownChapters.isEmpty() && chapterQuery.isNotBlank()) item { Text("Aucun chapitre ne correspond.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }
+            items(shownChapters.withIndex().toList(), key = { it.value.url }) { (i, ch) ->
+                Entrance(ch.url, i, seen) {
+                    val on = ch.url in picked
+                    // un chapitre s'ouvre en haut : l'endroit où l'on s'était arrêté est proposé par le bouton « Reprendre à N % » (et par « Reprendre » plus haut), pas imposé
+                    MochiCard(
+                        Modifier.fillMaxWidth(),
+                        onClick = { if (selecting) { haptics.tick(); picked = if (on) picked - ch.url else picked + ch.url } else onOpen(ch.url, 0) },
+                        onLongClick = { if (!selecting) { haptics.long(); selecting = true; picked = setOf(ch.url) } },
+                        contentPadding = 0.dp, tint = if (on) cs.primary else Color.Unspecified,
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(ch.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    // provenance : lu en français sur un site de scans (VF), ou traduit par l'application (pastille « Traduit » plus bas)
+                                    if (ch.french) StatusPill("VF", cs.primary)
+                                }
+                                Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val chipColor = if (ch.done) cs.primary else if (ch.percent > 0) cs.tertiary else cs.onSurfaceVariant
+                                    StatusPill(if (ch.done) "Lu" else if (ch.percent > 0) "En cours · ${ch.percent} %" else "Ouvert", chipColor)
+                                    Text(
+                                        RelativeTime.fr(now, ch.lastVisited) + (if (multi) " · ${ch.host}" else ""),
+                                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                // part du chapitre déjà traduite (notée pendant la lecture) ; rien n'est affiché pour un chapitre lu avant que ce suivi existe
+                                if (ch.translated > 0) StatusPill("Traduit à ${ch.translated} %", cs.secondary, Modifier.padding(top = 5.dp))
+                                if (!ch.done && ch.percent > 0) {
+                                    MochiProgress(ch.percent / 100f, Modifier.fillMaxWidth().padding(top = 7.dp, end = 14.dp), color = cs.tertiary, height = 5.dp, key = ch.url + ch.percent, seen = seen)
+                                }
+                            }
+                            if (selecting) SelectMark(on, Modifier.padding(horizontal = 9.dp))
+                            else PopToggle(
+                                ch.done, AppIcons.DoneAll, AppIcons.DoneAll, if (ch.done) "Marquer comme non lu" else "Marquer comme lu",
+                                { graph.library.markDone(ch.urls, !ch.done) }, colorOn = cs.primary, colorOff = cs.onSurfaceVariant.copy(alpha = 0.45f),
+                            )
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
-        item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+/**
+ * « Regrouper avec une autre œuvre » : la même œuvre lue sur un autre site sous un autre titre (« Le retour de la secte du mont Hua » en VF, « Return of the Mount Hua Sect »
+ * traduite). L'œuvre choisie et celle-ci n'ont plus qu'une fiche ; leurs chapitres se rangent ensemble.
+ */
+@Composable
+private fun LinkSeriesDialog(graph: AppGraph, entry: SeriesEntry, onDone: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    val lib = graph.library.library
+    var query by remember { mutableStateOf("") }
+    val others = remember(lib, entry.key) { lib.series().filter { it.key != entry.key } }
+    val shown = remember(others, query) { LibraryView.series(others, query, SeriesFilter.ALL, SeriesSort.RECENT).take(40) }
+    MochiDialog(onDismissRequest = onDone, title = "Regrouper avec…", buttons = { d -> TextAction("Annuler", { d.close(onDone) }) }) { d ->
+        Text("Choisissez la même œuvre lue sur un autre site (en VF, ou sous un autre titre) : ses chapitres rejoindront cette fiche, dans l'ordre.", style = MaterialTheme.typography.bodyMedium)
+        if (others.isEmpty()) {
+            Text("Aucune autre œuvre dans la bibliothèque.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            return@MochiDialog
+        }
+        if (others.size > 6) SearchField(query, { query = it }, "Chercher une œuvre")
+        shown.forEach { o ->
+            MochiCard(
+                Modifier.fillMaxWidth(),
+                onClick = {
+                    d.close {
+                        graph.library.link(o.key, entry.key)
+                        onDone()
+                        Toast.makeText(ctx, "« ${o.title} » regroupée avec « ${entry.title} »", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                contentPadding = 12.dp, style = PressStyle.ROW,
+            ) {
+                Text(o.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(o.hosts.joinToString(" · "), sourceLabel(o), "${o.chapters} chapitre${if (o.chapters > 1) "s" else ""}").joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (shown.isEmpty()) Text("Aucune œuvre ne correspond.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    }
+}
+
+/** « Séparer les sites » : une œuvre réunie à tort (même titre, autre œuvre) reprend sa propre fiche ; elle ne sera plus réunie d'elle-même. */
+@Composable
+private fun SplitSeriesDialog(graph: AppGraph, entry: SeriesEntry, onDone: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val lib = graph.library.library
+    val chapters = remember(lib, entry.key) { lib.chapters(entry.key) }
+    MochiDialog(onDismissRequest = onDone, title = "Sites de cette œuvre", buttons = { d -> TextAction("Fermer", { d.close(onDone) }) }) { d ->
+        Text("Une œuvre réunie ici par erreur peut reprendre sa propre fiche.", style = MaterialTheme.typography.bodyMedium)
+        entry.members.forEach { m ->
+            val own = chapters.filter { it.key == m }
+            val host = own.firstOrNull()?.host ?: m.substringBefore('|')
+            val title = SeriesHint.fromUrl(own.firstOrNull()?.url ?: "") ?: m.substringAfter('|')
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "$host · ${own.size} chapitre${if (own.size > 1) "s" else ""}" + (if (own.isNotEmpty() && own.all { it.french }) " · VF" else ""),
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                TextAction("Séparer", { d.close { graph.library.separate(m); onDone() } })
+            }
+        }
     }
 }
 

@@ -25,7 +25,7 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
    ils suivent défilement et zoom, sans permission de superposition.
 8. **Caches** : résultat de lecture et de traduction (`ResultCache`) et dessin final (`RenderCache`, 200 Mo, clé : page, corrections, réglages qui touchent
    le rendu, version) : une page déjà traduite se réaffiche sans recalcul. Un index des images déjà traduites (`TranslationSeen`) dit au journal
-   pourquoi une image est traduite une seconde fois.
+   pourquoi une image est traduite une seconde fois, et sert à vérifier la traduction notée dans la bibliothèque (`TranslationAudit`).
 
 ## Moteur de traduction sur le GPU
 - Ordre d'essai : GPU en 32 bits avec décodage spéculatif adaptatif, GPU 32 bits, GPU 16 bits, CPU. Gardes contre les plantages natifs (`GpuGuard`) :
@@ -41,6 +41,8 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
 - Bloqueur (`FilterEngine`, `AdBlocker`, `NavigationPolicy`, `AdGuardScript`) : listes uBlock Origin / EasyList / HaGeZi réassemblées chaque semaine
   (`tools/adblock/build_lists.py`, workflow `adblock-lists.yml`), pop-ups, redirections, superpositions ; réglable par site.
 - Bibliothèque (`Library`, `SeriesStore`, illustrations `CoverArt` / AniList), mode Ninja (`Ninja.kt` : rien d'enregistré), mises à jour (`Updater`, `Updates`).
+  Une fiche réunit les œuvres de même titre (site et mentions « VF », « scan » ignorés) et celles regroupées à la main (`SeriesLink`) ; la langue de chaque page
+  (`PageLanguage` : langue déclarée et mots du site) range ses chapitres comme « VF » et évite de traduire un site de scans français.
 
 ## Mesures et journal
 - Journal (`Journal.kt`, exporté depuis les Réglages) : par page, texte lu, traductions, temps de chaque étape, état du téléphone (chauffe, fréquences),
