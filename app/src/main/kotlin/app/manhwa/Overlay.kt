@@ -401,6 +401,12 @@ object PageScript {
     while (el && el !== document.body && el !== document.documentElement) {
       var tn = el.tagName;
       if (tn === 'A' || tn === 'BUTTON' || tn === 'INPUT' || tn === 'TEXTAREA' || tn === 'SELECT' || tn === 'VIDEO' || tn === 'LABEL' || el.onclick) return;
+      // contrôles des sites « application » (React, Vue…) sans balise de bouton : rôle, focus clavier, menu déroulant, zone modifiable, curseur de lien.
+      // Un appui dessus est pour le site (ouvrir sa recherche, son menu) : les barres de l'application ne bougent pas en même temps
+      var role = el.getAttribute ? el.getAttribute('role') : null;
+      if (role && /^(button|link|menuitem|tab|option|switch|checkbox|radio|combobox|searchbox|textbox|search|dialog)$/.test(role)) return;
+      if (el.isContentEditable || (el.hasAttribute && (el.hasAttribute('tabindex') || el.hasAttribute('aria-haspopup') || el.hasAttribute('aria-expanded') || el.hasAttribute('aria-controls')))) return;
+      try { if (getComputedStyle(el).cursor === 'pointer') return; } catch(err) {}
       el = el.parentElement;
     }
     var now = Date.now();

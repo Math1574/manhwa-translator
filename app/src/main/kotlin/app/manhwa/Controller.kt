@@ -751,7 +751,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 pageEpoch++
                 pageUrl = if (url.startsWith("http")) url else null
                 graph.adFilters.log.newPage()
-                frenchPage = false; pageFrench = null
+                frenchPage = false; pageFrench = null; pageStartedAt = System.currentTimeMillis()
                 // les modèles se chargent pendant que la page arrive (pas sur un site VF : on n'y traduira pas)
                 if (translateOn && url.startsWith("http") && (testing || BrowsingLibrary.looksLikeChapter(url)) && !(siteVf(url) == true && targetsFrench())) warmUp()
                 try { view.settings.setSupportMultipleWindows(blockerOn(url)) } catch (_: Throwable) {}   // bloqueur éteint : comportement normal du navigateur
@@ -790,6 +790,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 // traduction pendant la lecture (bouton Original | Traduit) : seulement les pages de chapitre, pas les accueils ni les listes d'œuvres, et pas les pages en français ;
                 // la langue de toute page est regardée (et notée dans la bibliothèque : ses chapitres s'y rangent comme « VF »)
                 if (url.startsWith("http")) checkLanguage(view, url, translateOn && (testing || BrowsingLibrary.looksLikeChapter(url)))
+                if (url.startsWith("http")) discoverWorkPage(view, url, 600L)
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -831,12 +832,36 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 return false
             }
             override fun onJsBeforeUnload(view: WebView, url: String, message: String, result: android.webkit.JsResult): Boolean { result.confirm(); return true }
+
+            /** Erreurs du script d'une page (un site qui se bloque : écran figé, recherche qui ne s'ouvre pas) : les premières vont au journal, avec ce que le bloqueur a retiré. */
+            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                if (m.messageLevel() == android.webkit.ConsoleMessage.MessageLevel.ERROR) try { noteJsError(m.message() ?: "", m.sourceId() ?: "", m.lineNumber()) } catch (_: Throwable) {}
+                return super.onConsoleMessage(m)
+            }
         }
         webView = wv
         val pending = pendingOpen
         if (pending != null) { pendingOpen = null; load(pending.first, pending.second) } else goHome()
         watchThermal()
         return wv
+    }
+
+    @Volatile private var pageStartedAt = 0L
+    private var jsErrorsEpoch = -1
+    private var jsErrorsOnPage = 0
+    private val jsErrorsTotal = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** Erreur de script de la page ouverte : au journal (trois par page, quarante par session), avec les dernières adresses retirées par le bloqueur sur cette page. */
+    private fun noteJsError(message: String, source: String, line: Int) {
+        if (ninja || !currentUrl.startsWith("http")) return
+        if (jsErrorsEpoch != pageEpoch) { jsErrorsEpoch = pageEpoch; jsErrorsOnPage = 0 }
+        if (jsErrorsOnPage >= 3 || jsErrorsTotal.get() >= 40) return
+        jsErrorsOnPage++; jsErrorsTotal.incrementAndGet()
+        val blocked = graph.adFilters.log.recent().filter { it.time >= pageStartedAt }.take(5).map { it.kind + " " + it.url.take(140) }
+        graph.journal.add(
+            JSONObject().put("t", System.currentTimeMillis()).put("type", "erreur-page").put("url", currentUrl).put("message", message.take(300))
+                .put("source", source.take(200)).put("ligne", line).put("bloquesSurLaPage", adCountOnPage()).put("derniersBloques", JSONArray(blocked)),
+        )
     }
 
     /** Protection contre la chauffe (Android 10 et plus) : on suit l'état thermique du téléphone et on suspend la préparation en avance quand il chauffe. */
@@ -1621,10 +1646,45 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         baseDone = done; baseTotal = total; countersUrl = ""
         pageEpoch++
         releaseLatch()
-        if (!active) return
-        val wv = webView
-        if (translateOn && BrowsingLibrary.looksLikeChapter(currentUrl) && wv != null) { active = false; checkLanguage(wv, currentUrl, true) } else active = false
+        active = false
+        val url = currentUrl
+        val wv = webView ?: return
+        if (!url.startsWith("http")) return
+        // site « application » (Next.js…) qui change de page sans la recharger : la page compte comme ouverte (historique, bibliothèque) dès maintenant ; son titre,
+        // que le site pose un peu après, suit ; sa langue est regardée, et la traduction repart sur une page de chapitre comme après un chargement complet
+        graph.library.visit(url, "")
+        val epoch = pageEpoch
+        main.postDelayed({ if (epoch == pageEpoch) webView?.title?.let { t -> if (t.isNotBlank()) { lastTitle = t; graph.library.retitle(url, t) } } }, 1500L)
+        checkLanguage(wv, url, translateOn && BrowsingLibrary.looksLikeChapter(url))
+        discoverWorkPage(wv, url, 1800L)
     }
+
+    /**
+     * Page de chapitre d'une œuvre dont on ne connaît pas encore la page sur ce site : on cherche, parmi les liens de la page, celui qui mène à la page de l'œuvre (titre de
+     * l'œuvre, « Tous les chapitres ») ; la fiche en fait un raccourci vers la liste de ses chapitres. Rien en mode Ninja.
+     */
+    private fun discoverWorkPage(view: WebView, url: String, delayMs: Long) {
+        if (ninja || !BrowsingLibrary.looksLikeChapter(url)) return
+        val key = BrowsingLibrary.seriesKey(url) ?: return
+        if (graph.library.library.hasWorkPage(key)) return
+        val epoch = pageEpoch
+        main.postDelayed({
+            if (epoch != pageEpoch) return@postDelayed
+            view.evaluateJavascript(app.manhwa.core.ChapterCatalog.COLLECT_JS) { r ->
+                if (epoch != pageEpoch) return@evaluateJavascript
+                val w = parseLinks(r, url)?.let { (page, links) -> app.manhwa.core.ChapterCatalog.workPage(page, links, System.currentTimeMillis()) }
+                if (w != null) graph.library.setWorkPage(w)
+            }
+        }, delayMs)
+    }
+
+    /** Réponse du relevé des liens d'une page ([app.manhwa.core.ChapterCatalog.COLLECT_JS]) : adresse de la page et liens (adresse, texte) ; null si illisible. */
+    private fun parseLinks(r: String?, fallback: String): Pair<String, List<Pair<String, String>>>? = try {
+        val o = org.json.JSONObject(org.json.JSONArray("[${r ?: "null"}]").optString(0, ""))
+        val a = o.optJSONArray("links")
+        val links = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { it.optString(0) to it.optString(1) } }
+        o.optString("url").ifEmpty { fallback } to links
+    } catch (_: Throwable) { null }
 
     /**
      * Regarde la langue de la page (voir [PageLanguage]) et la note dans la bibliothèque ; puis, si [thenStart], lance la traduction, sauf sur un chapitre en VF quand on
@@ -1744,14 +1804,13 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         val wv = webView ?: return done(0, -1)
         val url = currentUrl
         wv.evaluateJavascript(app.manhwa.core.ChapterCatalog.COLLECT_JS) { r ->
-            val found = try {
-                val raw = org.json.JSONArray("[${r ?: "null"}]").optString(0, "")
-                val o = org.json.JSONObject(raw)
-                val a = o.optJSONArray("links")
-                val links = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { it.optString(0) to it.optString(1) } }
-                app.manhwa.core.ChapterCatalog.pick(o.optString("url").ifEmpty { url }, links, System.currentTimeMillis())
-            } catch (_: Throwable) { null }
-            if (found == null) { done(0, -1); return@evaluateJavascript }
+            val parsed = parseLinks(r, url)
+            if (parsed == null) { done(0, -1); return@evaluateJavascript }
+            val found = app.manhwa.core.ChapterCatalog.pick(parsed.first, parsed.second, System.currentTimeMillis())
+            // la page de l'œuvre, si elle n'est pas connue, est retenue au passage (raccourci de la fiche)
+            if (!ninja) app.manhwa.core.ChapterCatalog.workPage(parsed.first, parsed.second, System.currentTimeMillis())?.let { w ->
+                BrowsingLibrary.seriesKey(w.url)?.let { k -> if (!graph.library.library.hasWorkPage(k)) graph.library.setWorkPage(w) }
+            }
             done(graph.library.addCatalog(found), found.size)
         }
     }

@@ -38,6 +38,94 @@ object ChapterCatalog {
             val prev = byLabel[label]
             if (prev == null || u.length < prev.url.length) byLabel[label] = KnownChapter(u, text.trim().take(120), now)
         }
-        return byLabel.entries.sortedBy { (l, _) -> l.removePrefix("Chapitre ").toDoubleOrNull() ?: Double.MAX_VALUE }.map { it.value }
+        return complete(byLabel.values.toList(), now)
+    }
+
+    /** Numéro d'un chapitre de la liste (celui de son adresse). */
+    private fun numberOf(c: KnownChapter): Double? = BrowsingLibrary.chapterLabel(c.url, "")?.removePrefix("Chapitre ")?.toDoubleOrNull()
+
+    /** Plus grand numéro de chapitre que la liste complète ([complete]) accepte de bâtir. */
+    const val MAX_FILLED = 3000
+
+    /** Modèle d'adresse des chapitres d'un site : ce qui précède et suit le numéro, et sa largeur quand il est complété de zéros (« chapter-007 »). */
+    data class Template(val prefix: String, val suffix: String, val width: Int, val trailing: Boolean) {
+        fun url(n: Int): String = prefix + (if (width > 0) n.toString().padStart(width, '0') else n.toString()) + suffix
+    }
+
+    private val wordNumber = Regex("(?i)((?:chapter|chapitre|chap|ch|episode|épisode|ep)[-_ /.]*)(0*)([0-9]+)(?![0-9.])")
+    private val firstNumber = Regex("[0-9]+(?:[.][0-9]+)?")
+
+    /** Modèle d'adresse et numéro (entier) d'un chapitre ; null pour un chapitre décimal (« 12.5 ») ou une adresse sans numéro reconnu. */
+    fun templateOf(url: String): Pair<Template, Int>? {
+        val q = url.indexOf('?')
+        val path = if (q >= 0) url.substring(0, q) else url
+        val query = if (q >= 0) url.substring(q) else ""
+        val scheme = path.indexOf("://"); if (scheme < 0) return null
+        val hostEnd = path.indexOf('/', scheme + 3); if (hostEnd < 0) return null
+        val m = wordNumber.findAll(path.substring(hostEnd)).lastOrNull()
+        if (m != null) {
+            val zeros = m.groupValues[2]; val digits = m.groupValues[3]
+            val n = digits.toIntOrNull() ?: return null
+            val start = hostEnd + m.groups[3]!!.range.first - zeros.length
+            val end = hostEnd + m.groups[3]!!.range.last + 1
+            return Template(path.substring(0, start), path.substring(end) + query, if (zeros.isNotEmpty()) zeros.length + digits.length else 0, false) to n
+        }
+        val n = BrowsingLibrary.trailingChapter(url)?.toIntOrNull() ?: return null
+        val trimmed = path.trimEnd('/')
+        val last = trimmed.substringAfterLast('/')
+        if (last.contains('.')) return null
+        return Template(trimmed.substring(0, trimmed.length - last.length), path.substring(trimmed.length) + query, if (last.length > 1 && last.startsWith("0")) last.length else 0, true) to n
+    }
+
+    /**
+     * Complète une liste partielle : un site ne montre souvent qu'une partie de ses chapitres (les plus récents, une page de la liste, ou « précédent / suivant » sur une page
+     * de chapitre). Quand leurs adresses suivent toutes le même modèle (seul le numéro change), les chapitres entiers manquants entre 1 et le plus grand numéro trouvé sont
+     * ajoutés selon ce modèle. Pour une adresse qui ne dit pas « chapitre » (« …/titre/12 »), il faut que le texte des liens confirme que ce nombre est bien le numéro du
+     * chapitre (et pas un identifiant). Les chapitres décimaux (« 12.5 ») ne viennent que de la liste du site.
+     */
+    fun complete(found: List<KnownChapter>, now: Long): List<KnownChapter> {
+        val sorted = found.sortedBy { numberOf(it) ?: Double.MAX_VALUE }
+        val ints = found.mapNotNull { c -> templateOf(c.url)?.let { (t, n) -> Triple(c, t, n) } }
+        if (ints.isEmpty()) return sorted
+        val best = ints.groupBy { it.second }.maxByOrNull { it.value.size }!!
+        // un modèle net : quatre chapitres sur cinq au moins le suivent
+        if (best.value.size * 5 < ints.size * 4) return sorted
+        val tpl = best.key
+        if (tpl.trailing) {
+            var agree = 0; var disagree = 0
+            for ((c, _, n) in best.value) {
+                val tn = firstNumber.find(c.title)?.value?.toDoubleOrNull() ?: continue
+                if (tn == n.toDouble()) agree++ else disagree++
+            }
+            if (agree == 0 || disagree * 4 > agree) return sorted
+        }
+        val nums = best.value.map { it.third }
+        val max = nums.max()
+        if (max > MAX_FILLED) return sorted
+        val have = found.mapNotNull { numberOf(it) }.toHashSet()
+        val out = ArrayList(found)
+        for (n in (if (nums.min() == 0) 0 else 1)..max) if (n.toDouble() !in have) out.add(KnownChapter(tpl.url(n), "", now))
+        return out.sortedBy { numberOf(it) ?: Double.MAX_VALUE }
+    }
+
+    /**
+     * Page de l'œuvre parmi les liens d'une page de chapitre (fil d'Ariane, « Tous les chapitres », titre de l'œuvre) : même site, pas une page de chapitre, même œuvre, et
+     * dont le dernier segment d'adresse porte le titre (pas « …/titre/commentaires »). La plus courte gagne.
+     */
+    fun workPage(pageUrl: String, links: List<Pair<String, String>>, now: Long): WorkPage? {
+        val key = BrowsingLibrary.seriesKey(pageUrl) ?: return null
+        val title = BrowsingLibrary.autoTitle(key)
+        val host = Sites.hostOf(pageUrl)
+        var best: Pair<String, String>? = null
+        for ((href, text) in links) {
+            val u = BrowsingLibrary.normalize(href) ?: continue
+            if (u.contains('?') || !Sites.sameSite(Sites.hostOf(u), host) || BrowsingLibrary.looksLikeChapter(u)) continue
+            val k = BrowsingLibrary.seriesKey(u) ?: continue
+            if (k != key && BrowsingLibrary.autoTitle(k) != title) continue
+            val last = LibraryView.fold(u.trimEnd('/').substringAfterLast('/').replace('-', ' ').replace('_', ' '))
+            if (!last.startsWith(title)) continue
+            if (best == null || u.length < best.first.length) best = u to text
+        }
+        return best?.let { WorkPage(it.first, it.second.trim().take(120), now) }
     }
 }
