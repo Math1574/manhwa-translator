@@ -1,0 +1,181 @@
+Success
+Physical size: 1080x2400
+Physical density: 420
+  Current WebView package (name, version): (com.google.android.webview, 113.0.5672.136)
+    Valid package com.google.android.webview (versionName: 113.0.5672.136, versionCode: 567263637, targetSdkVersion: 34) is  installed/enabled for all users
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+[18:30:33] DevTools : webview_devtools_remote_4422
+[18:30:33] === état initial
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=DecorView@d4f15f7[NexusLauncherActivity]
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+undefined
+[18:30:41] barre d'adresse : rangée
+[18:30:42] === témoin : barre d'adresse de l'application
+[18:30:46] « kb.html » introuvable
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=DecorView@d4f15f7[NexusLauncherActivity]
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+rechargée
+[18:30:57] === appui sur « Recherche A »
+[18:30:59] « Recherche A » introuvable
+[18:31:02] barre d'adresse : rangée
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mServedView=null
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    log: 12-08 18:31:03.224  1185  1232 I ImeTracker: com.google.android.apps.nexuslauncher:e11df83b: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+    log: 12-08 18:31:03.224  1185  1232 I ImeTracker: com.google.android.apps.nexuslauncher:e11df83b: onFailed at PHASE_CLIENT_VIEW_SERVED
+    log: 12-08 18:31:03.349  1856  1856 I ImeTracker: com.google.android.googlequicksearchbox:search:f43ea4c5: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT
+    log: 12-08 18:31:03.349  1856  1856 I ImeTracker: com.google.android.googlequicksearchbox:search:f43ea4c5: onFailed at PHASE_CLIENT_VIEW_SERVED
+undefined
+[18:31:08] barre d'adresse : rangée
+[18:31:10] VERDICT « Recherche A » : PAS de clavier
+[18:31:10] --- second appui, sur le champ de la fenêtre de recherche
+[18:31:13] « @EditText » introuvable
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mServedView=null
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+undefined
+rechargée
+[18:31:23] === appui sur « Recherche B »
+[18:31:27] « Recherche B » introuvable
+[18:31:31] barre d'adresse : rangée
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mServedView=null
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+undefined
+[18:31:37] barre d'adresse : rangée
+[18:31:39] VERDICT « Recherche B » : PAS de clavier
+[18:31:39] --- second appui, sur le champ de la fenêtre de recherche
+[18:31:42] « @EditText » introuvable
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mServedView=null
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+undefined
+rechargée
+[18:31:56] === appui sur « Recherche C »
+[18:31:59] « Recherche C » introuvable
+[18:32:03] barre d'adresse : rangée
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mServedView=null
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+undefined
+[18:32:09] barre d'adresse : rangée
+[18:32:12] VERDICT « Recherche C » : PAS de clavier
+[18:32:12] --- second appui, sur le champ de la fenêtre de recherche
+[18:32:15] « @EditText » introuvable
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mServedView=null
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+undefined
+rechargée
+[18:32:27] === appui sur « @EditText »
+[18:32:31] « @EditText » introuvable
+[18:32:35] barre d'adresse : rangée
+    androidx.compose.ui.platform.AndroidComposeView{6b8937b VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{6129651 V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{5d955b7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@a260a09 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0} mCurSeq=2
+    mCurFocusedWindow=android.os.BinderProxy@acd36b9 softInputMode=STATE_UNSPECIFIED|ADJUST_NOTHING client=ClientState{50ad7f2 mUid=10169 mPid=1185 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@527a595 finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mServedView=null
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=null
+    mCurrentFocus=Window{dc82218 u0 Application Not Responding: com.google.android.apps.nexuslauncher}
+    imeInputTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+    imeControlTarget in display# 0 Window{c22dafe u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+undefined
+[18:32:41] barre d'adresse : rangée
+[18:32:43] VERDICT « @EditText » : PAS de clavier
+[18:32:44] fin
