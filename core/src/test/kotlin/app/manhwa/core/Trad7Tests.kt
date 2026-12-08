@@ -36,6 +36,31 @@ fun trad7Tests() {
         T.eq("It's red.", TextNormalizer.fixCase("It's red.", capsPage = true))
     }
 
+    T.test("journal du 08/12 : page en capitales décidée par les bulles (narration en casse normale à côté), « !! » rendus, vouvoiement après « monsieur »") {
+        val texts = listOf("OW!!", "What's this in the middle of the road...", "HEY~! ARE YOU WALKING WITH YOUR EYES CLOSED~?!", "Oh... I APOLOGIZE, SIR...", "THAT WAS MY MISTAKE.", "BUT SOMETIMES...", "YEAH? THEN I GUESS SOMEONE MIGHT NEED TO TEACH YOU A LESSON,")
+        val kinds = listOf("IN_BUBBLE", "FREE", "IN_BUBBLE", "IN_BUBBLE", "IN_BUBBLE", "IN_BUBBLE", "IN_BUBBLE")
+        T.ok(!TextNormalizer.isCapsPage(texts), "sans les natures : 4 sur 6, pas assez")
+        T.ok(TextNormalizer.isCapsPage(texts, kinds), "les bulles sont en capitales")
+        T.eq("AÏE !!", TextNormalizer.matchCase("OW!!", "Aïe !!", capsPage = TextNormalizer.isCapsPage(texts, kinds)))
+        T.ok(!TextNormalizer.isCapsPage(listOf("What are you doing here?", "STOP IT!!", "I don't know what you mean.", "Please leave now."), listOf("IN_BUBBLE", "IN_BUBBLE", "IN_BUBBLE", "IN_BUBBLE")), "bulles en casse normale, un seul cri")
+        T.eq("ARRÊTE !!", TranslationPost.marks("STOP!!", "ARRÊTE !"))
+        T.eq("AHHH !! MERDE !!! COMMENT PUIS-JE ÊTRE UN MENDIANT ?!!", TranslationPost.marks("AHHH!! DAMN IT!!! HOW COULD I BE A BEGGAR?!!", "AHHH ! MERDE ! COMMENT PUIS-JE ÊTRE UN MENDIANT ?!"))
+        T.eq("IL Y A CENT ANS ?!!", TranslationPost.marks("HUNDRED YEARS AGO?!!", "IL Y A CENT ANS ?!"))
+        T.eq("QU'EST-CE QUE VOUS FAITES ?!! ATTRAPEZ-LES !", TranslationPost.marks("WHAT ARE YOU ALL DOING?!! SEIZE THEM NOW!", "QU'EST-CE QUE VOUS FAITES ?! ATTRAPEZ-LES !"))
+        T.eq("QUOI ?! NON !!", TranslationPost.marks("WHAT?! NO!!", "QUOI ? NON !"), "« ? » seul ⊂ « ?! »")
+        T.eq("ARRÊTE ! LÂCHE-MOI !", TranslationPost.marks("STOP!!", "ARRÊTE ! LÂCHE-MOI !"), "pas autant de groupes : inchangé")
+        T.eq("POURQUOI ?", TranslationPost.marks("WHY!!", "POURQUOI ?"), "autre signe : inchangé")
+        T.eq("C'EST FINI MAINTENANT !", TranslationPost.marks("JUST NOW?!", "C'EST FINI MAINTENANT !"), "une exclamation ne devient pas une question")
+        T.eq("ARRÊTE !!", TranslationPost.finishLine("STOP!!", "ARRÊTE !"))
+        fun acc(t: String) = TranslationChecks.problems("Are you taking your medicine, mister?", t, "fr", emptyList(), null, lex).any { it.code == "accord" && it.detail.contains("monsieur") }
+        T.ok(acc("Tu prends tes médicaments, monsieur ?"), "tu + monsieur")
+        T.ok(TranslationChecks.problems("HURRY, MY LORD.", "DÉPÊCHE-TOI, MON SEIGNEUR.", "fr", emptyList(), null, lex).any { it.code == "accord" }, "-toi + mon seigneur")
+        T.ok(!acc("Vous prenez vos médicaments, monsieur ?"), "vouvoiement")
+        T.ok(TranslationChecks.problems("YOUR MAJESTY, YOU...", "VOTRE MAJESTÉ, TU...", "fr", emptyList(), null, lex).any { it.code == "accord" }, "« votre majesté » ne compte pas pour un vouvoiement")
+        T.ok(TranslationChecks.problems("YOU WANT TO GO TO THE LORD'S CASTLE?", "TU VEUX ALLER AU CHÂTEAU DU SEIGNEUR ?", "fr", emptyList(), null, lex).none { it.code == "accord" }, "« du seigneur » n'est pas une apostrophe")
+        T.ok(TranslationChecks.problems("Mister, are you ok?", "Monsieur, tu vas bien ?", "fr", emptyList(), null).none { it.code == "accord" && it.detail.contains("monsieur") }, "sans dictionnaire (prompt antérieur) : rien")
+    }
+
     T.test("prompt 7 : typographie — espace insécable avant ? ! ; : quand elle manque, rien entre « ... » ou « ~ » et ? !, « .. » → « ... »") {
         val n = ' '
         T.eq("QUOI${n}?!", Typography.french("QUOI?!"))

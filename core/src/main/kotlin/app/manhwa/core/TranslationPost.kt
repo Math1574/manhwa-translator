@@ -289,7 +289,30 @@ object TranslationPost {
     fun grammar(src: String, tr: String): String = frenchFixes(punctuation(consonantElision(causative(subjunctive(elision(src, tr))))))
 
     /** Dernières retouches d'une ligne finie (après les lignes refaites, qui ne passaient pas par [grammar]) : grammaire sûre, « HEY », note du traducteur. Sans effet si rien ne s'applique. */
-    fun finishLine(src: String, tr: String): String = translatorNote(src, hey(src, grammar(src, tr)))
+    fun finishLine(src: String, tr: String): String = translatorNote(src, hey(src, marks(src, grammar(src, tr))))
+
+    private val markRun = Regex("[!?]+")
+
+    /**
+     * Groupes de « ! » et « ? » raccourcis par le modèle (« STOP!! » → « ARRÊTE ! », « S-SPARE ME!!!! » → « ÉPARGNE-MOI ! » : une réplique sur neuf
+     * parmi celles à « !! » des journaux) : rendus comme dans l'original, quand la traduction a autant de groupes et que chacun ne garde que des signes
+     * de l'original. Rien d'autre n'est touché.
+     */
+    fun marks(src: String, tr: String): String {
+        val rs = markRun.findAll(src).map { it.value }.toList()
+        if (rs.none { it.length >= 2 }) return tr
+        val rt = markRun.findAll(tr).toList()
+        if (rt.size != rs.size) return tr
+        val sb = StringBuilder(); var last = 0
+        for ((k, m) in rt.withIndex()) {
+            val want = rs[k]
+            sb.append(tr, last, m.range.first)
+            // même premier signe : « ! » ne devient jamais « ?! » (une exclamation ne devient pas une question)
+            sb.append(if (m.value.length < want.length && m.value[0] == want[0] && m.value.all { it in want }) want else m.value)
+            last = m.range.last + 1
+        }
+        return sb.append(tr.substring(last)).toString()
+    }
 
     // ---------- défauts de génération : chiffres et mots doublés ----------
 
