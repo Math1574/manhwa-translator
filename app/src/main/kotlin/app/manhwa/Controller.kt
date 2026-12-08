@@ -858,9 +858,6 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     /** Bruit sans rapport avec un écran bloqué : contrôle anti-robot de Cloudflare (Turnstile), polices refusées, en-têtes refusés aux scripts publicitaires. Il ne va pas au journal : il épuisait les places. */
     private val jsNoise = listOf("challenges.cloudflare.com", "turnstile", "color:transparent", "unsafe header", "ERR_BLOCKED_BY_CLIENT", "fonts.googleapis.com", "fonts.gstatic.com")
     private val jsErrorsSeen = HashSet<String>()
-    private var wallEpoch = -1
-    private var wallOnPage = 0
-    private val wallReports = java.util.concurrent.atomic.AtomicInteger(0)
 
     /** Erreur de script de la page ouverte : au journal (six différentes par page, soixante par session), avec les dernières adresses retirées par le bloqueur sur cette page. */
     private fun noteJsError(message: String, source: String, line: Int) {
@@ -2997,31 +2994,26 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             if (kind == "pop-up") main.post { notePopupBlocked(url) }
         }
         @JavascriptInterface fun genuineLink(href: String) { trustedHref = href; trustedAt = SystemClock.uptimeMillis() }
-        /**
-         * Page restée floue ou voilée sans rien dessus (voir AdGuardScript, section 5) : le script l'a remise nette ; ce qu'il a vu va au journal (`ecran-flou`) avec ce que le bloqueur a retiré
-         * sur la page, pour comprendre d'où vient le flou si cela se reproduit (deux entrées par page, douze par session).
-         */
-        @JavascriptInterface fun wall(info: String) {
-            try {
-                if (ninja || wallReports.get() >= 12) return
-                val epoch = pageEpoch
-                if (wallEpoch != epoch) { wallEpoch = epoch; wallOnPage = 0 }
-                if (wallOnPage >= 2) return
-                wallOnPage++; wallReports.incrementAndGet()
-                val now = System.currentTimeMillis()
-                val blocked = graph.adFilters.log.recent().filter { it.time >= pageStartedAt }.take(6).map { it.kind + " " + it.url.take(140) }
-                val o = JSONObject(info.take(4000))
-                o.put("t", now).put("type", "ecran-flou").put("url", pageUrl ?: "").put("bloqueur", graph.settingsStore.settings.blockAds).put("bloquesSurLaPage", adCountOnPage())
-                    .put("derniersBloques", JSONArray(blocked)).put("depuisDebutPage", now - pageStartedAt)
-                graph.journal.add(o)
-            } catch (_: Throwable) {}
-        }
-        /** Cette adresse (cadre publicitaire, par exemple) a-t-elle été retirée par le bloqueur sur la page en cours ? */
-        @JavascriptInterface fun wasBlocked(url: String): Boolean = try {
-            val u = url.substringBefore('#')
-            graph.adFilters.log.recent().any { it.time >= pageStartedAt && it.url.substringBefore('#') == u }
-        } catch (_: Throwable) { false }
+        /** La page vient de mettre le curseur dans un de ses champs, juste après un appui (voir PageScript) : le clavier s'ouvre, comme dans Chrome. */
+        @JavascriptInterface fun wantKeyboard() { main.post { showPageKeyboard() } }
         @JavascriptInterface fun cosmeticCss(host: String): String = try { graph.adFilters.cosmeticCss(host) } catch (_: Throwable) { "" }
+    }
+
+    /**
+     * Ouvre le clavier pour le champ de la page qui vient de prendre le focus juste après un appui (voir [Bridge.wantKeyboard]). La vue web ne l'ouvre d'elle-même que
+     * pour un appui posé sur le champ : la recherche ou la liste des chapitres d'un site, qui s'ouvre par-dessus la page et met le curseur dans son champ, restait
+     * sans clavier (on ne voyait que son voile flou). La vue web reçoit le focus d'Android au besoin ; la demande part un instant après, quand elle sait quel
+     * champ a le focus (l'ouverture du clavier est sans effet si plus aucun champ ne l'a).
+     */
+    private fun showPageKeyboard() {
+        val wv = webView ?: return
+        if (!wv.isAttachedToWindow) return
+        if (!wv.hasFocus()) wv.requestFocus()
+        main.postDelayed({
+            val v = webView
+            if (v !== wv || !v.isAttachedToWindow || !v.hasFocus()) return@postDelayed
+            try { (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)?.showSoftInput(v, 0) } catch (_: Throwable) {}
+        }, 80L)
     }
 
     private fun notePopupBlocked(url: String) {
