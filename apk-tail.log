@@ -1,11 +1,10 @@
-  accel=0 installé=1 priorité=0x40cb file=4 appels=2 mesures=[1 0 1 0 16587 1 1 0]
 ok : accel=0 installé=1 priorité=0x40cb file=4 appels=2 mesures=\[1 0 1 0 16587
 — pilote déjà chargé sous son nom : calque retiré, rien ne change
   sonde : le pilote est déjà chargé sous son nom
   accel=0 installé=0 priorité=0x40cb file=2 appels=1 mesures=[]
 ok : accel=0 installé=0 priorité=0x40cb
 — calque introuvable : rien ne change
-  sonde : chargement : /tmp/tmp.0UZFJoDoQo/absent.so: cannot open shared object file: No such file or directory
+  sonde : chargement : /tmp/tmp.abQwk3Gx18/absent.so: cannot open shared object file: No such file or directory
   accel=0 installé=0 priorité=0x40cb file=2 appels=1 mesures=[]
 ok : accel=0 installé=0 priorité=0x40cb
 calque : tout est bon
@@ -19,10 +18,10 @@ tout est bon
 arm64-v8a calque : clCreateCommandQueueWithProperties clCreateContext clCreateContextFromType mtcl_get_stats mtcl_init mtcl_set_low 
 arm64-v8a sonde : Java_app_manhwa_GpuPriorityKt_mtclInstall Java_app_manhwa_GpuPriorityKt_mtclStats 
 total 36
-drwxr-xr-x 2 runner runner  4096 Dec  8 18:25 .
-drwxr-xr-x 3 runner runner  4096 Dec  8 18:25 ..
--rwxr-xr-x 1 runner runner 10072 Dec  8 18:25 libmtcl.so
--rwxr-xr-x 1 runner runner 13480 Dec  8 18:25 libmtclprobe.so
+drwxr-xr-x 2 runner runner  4096 Dec  8 19:00 .
+drwxr-xr-x 3 runner runner  4096 Dec  8 19:00 ..
+-rwxr-xr-x 1 runner runner 10072 Dec  8 19:00 libmtcl.so
+-rwxr-xr-x 1 runner runner 13480 Dec  8 19:00 libmtclprobe.so
   0x0000000000000001 (NEEDED)       Shared library: [/vendor/lib64/libOpenCL.so]
   0x0000000000000001 (NEEDED)       Shared library: [libdl.so]
   0x0000000000000001 (NEEDED)       Shared library: [liblog.so]
@@ -31,10 +30,10 @@ drwxr-xr-x 3 runner runner  4096 Dec  8 18:25 ..
 x86_64 calque : clCreateCommandQueueWithProperties clCreateContext clCreateContextFromType mtcl_get_stats mtcl_init mtcl_set_low 
 x86_64 sonde : Java_app_manhwa_GpuPriorityKt_mtclInstall Java_app_manhwa_GpuPriorityKt_mtclStats 
 total 32
-drwxr-xr-x 2 runner runner  4096 Dec  8 18:25 .
-drwxr-xr-x 4 runner runner  4096 Dec  8 18:25 ..
--rwxr-xr-x 1 runner runner  8120 Dec  8 18:25 libmtcl.so
--rwxr-xr-x 1 runner runner 13408 Dec  8 18:25 libmtclprobe.so
+drwxr-xr-x 2 runner runner  4096 Dec  8 19:00 .
+drwxr-xr-x 4 runner runner  4096 Dec  8 19:00 ..
+-rwxr-xr-x 1 runner runner  8120 Dec  8 19:00 libmtcl.so
+-rwxr-xr-x 1 runner runner 13408 Dec  8 19:00 libmtclprobe.so
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 
@@ -61,9 +60,9 @@ Solution: Please update the Gradle version to at least Gradle 8.14.4.
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
 > Task :app:createDebugCompatibleScreenManifests
+> Task :app:mergeDebugResources
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
-> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
@@ -74,10 +73,10 @@ Solution: Please update the Gradle version to at least Gradle 8.14.4.
 > Task :app:processDebugResources
 > Task :app:mergeDebugAssets
 > Task :app:desugarDebugFileDependencies
-> Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugJniLibFolders
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
+> Task :app:checkDebugDuplicateClasses
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:compressDebugAssets
 > Task :app:mergeExtDexDebug
@@ -101,6 +100,7 @@ w: file:///home/runner/work/manhwa-translator/manhwa-translator/core/src/main/ko
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, liblitertlm_jni.so, libmlkit_google_ocr_pipeline.so, libmtcl.so, libmtclprobe.so, libonnxruntime.so, libonnxruntime4j_jni.so, libtranslate_jni.so.
 
 > Task :app:mergeLibDexDebug
+
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/BlockReading.kt:50:94 Elvis operator (?:) always returns the left operand of non-nullable type 'BitmapRegionDecoder'.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/ComicDetector.kt:43:94 Elvis operator (?:) always returns the left operand of non-nullable type 'BitmapRegionDecoder'.
@@ -127,9 +127,9 @@ w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kot
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1796754345921.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1796756418754.json
 
-BUILD SUCCESSFUL in 1m 28s
+BUILD SUCCESSFUL in 1m 20s
 39 actionable tasks: 39 executed
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
@@ -194,7 +194,7 @@ Solution: Please update the Gradle version to at least Gradle 8.14.4.
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect UP-TO-DATE
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796754435274.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796756498671.json
 
-BUILD SUCCESSFUL in 9s
+BUILD SUCCESSFUL in 8s
 39 actionable tasks: 3 executed, 36 up-to-date
