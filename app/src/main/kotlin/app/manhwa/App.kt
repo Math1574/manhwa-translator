@@ -107,6 +107,8 @@ class AppGraph(ctx: Context) {
     val glossary = GlossaryStore(File(ctx.filesDir, "glossary.tsv"))
     val models = TranslationModels(ctx)
     val library = LibraryStore(File(ctx.filesDir, "library.tsv"))
+    /** « Ajouter tous les chapitres du site » depuis la fiche d'une œuvre (navigateur caché). */
+    val chapterFetcher = ChapterListFetcher(ctx, library)
     /** Icônes des sites lus, pour les tuiles de l'accueil. */
     val favicons = FaviconStore(File(ctx.filesDir, "favicons"))
     /** Illustrations des œuvres de la bibliothèque (l'image que la page de l'œuvre annonce), et leur recherche en arrière-plan. */
@@ -203,8 +205,15 @@ class AppGraph(ctx: Context) {
 
 /** Historique de lecture, avancement par chapitre et favoris, conservés sur le téléphone (fichier texte). */
 class LibraryStore(private val file: File) {
-    var library by mutableStateOf(BrowsingLibrary.parse(try { if (file.exists()) file.readText() else null } catch (e: Throwable) { null }))
+    /** Chapitres connus par les listes de sites (« Ajouter tous les chapitres ») : à part, ils peuvent être des milliers et changent rarement. */
+    private val catalogFile = File(file.parentFile, "chapters.tsv")
+    var library by mutableStateOf(
+        BrowsingLibrary.parse(try { if (file.exists()) file.readText() else null } catch (e: Throwable) { null })
+            .withCatalog(BrowsingLibrary.parseCatalog(try { if (catalogFile.exists()) catalogFile.readText() else null } catch (e: Throwable) { null })),
+    )
         private set
+    /** Liste écrite en dernier dans [catalogFile] : on ne la réécrit que si elle a changé. */
+    @Volatile private var writtenCatalog: List<app.manhwa.core.KnownChapter>? = library.catalog
     private var dirty = false
     private var lastWrite = 0L
     /** Appelé après chaque enregistrement (le raccourci « Reprendre la lecture » de l'icône s'y met à jour). */
@@ -219,6 +228,9 @@ class LibraryStore(private val file: File) {
         dirty = false; lastWrite = System.currentTimeMillis()
         writer.execute {
             try { file.writeText(snap.serialize()) } catch (_: Throwable) {}
+            if (writtenCatalog !== snap.catalog) {
+                try { catalogFile.writeText(snap.serializeCatalog()); writtenCatalog = snap.catalog } catch (_: Throwable) {}
+            }
             try { onChanged?.invoke(snap) } catch (_: Throwable) {}
         }
     }
@@ -248,6 +260,29 @@ class LibraryStore(private val file: File) {
         if (Ninja.on) return
         val next = library.setFrench(url, french)
         if (next !== library) { library = next; write() }
+    }
+    /** Pages d'un site marqué « VF » ou « pas VF » à la main : leur langue suit dans la bibliothèque. */
+    fun setFrenchWhere(where: (String) -> Boolean, french: Boolean) {
+        if (Ninja.on) return
+        val next = library.setFrenchWhere(where, french)
+        if (next !== library) { library = next; write() }
+    }
+    /** Ajoute les chapitres relevés sur la page d'une œuvre qui manquent à la bibliothèque (« Non lus ») ; renvoie combien ont été ajoutés. */
+    fun addCatalog(found: List<app.manhwa.core.KnownChapter>): Int {
+        if (Ninja.on) return 0
+        val before = library
+        val next = before.addCatalog(found)
+        if (next === before) return 0
+        library = next; write()
+        return next.catalog.size - before.catalog.size
+    }
+    /** Efface les parties choisies de la lecture notées depuis [since] (voir [BrowsingLibrary.clearParts]). */
+    fun clearParts(parts: Set<app.manhwa.core.ReadingPart>, since: Long) = commit { it.clearParts(parts, since) }
+    /** Le chapitre [url] ne compte plus comme traduit (il s'est révélé en VF). */
+    fun forgetTranslation(url: String) {
+        val u = BrowsingLibrary.normalize(url) ?: return
+        if (library.translations.none { it.url == u }) return
+        commit { l -> l.retainTranslations { if (it.url == u) 0 else null } }
     }
     /** Le cache des traductions vient d'être vidé : plus aucun chapitre n'est traduit. */
     fun clearTranslations() { if (library.translations.isNotEmpty()) commit { it.clearTranslations() } }

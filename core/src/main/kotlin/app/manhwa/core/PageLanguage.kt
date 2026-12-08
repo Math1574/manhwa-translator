@@ -37,21 +37,64 @@ object PageLanguage {
         return fr to en
     }
 
-    /** Vrai si la page est en français (voir la description de l'objet). */
-    fun isFrench(s: Signals): Boolean {
+    /** Ce que la page dit de sa langue : sûrement en français, sûrement pas, ou trop peu d'indices (page pas encore remplie par son script, page presque vide). */
+    enum class Verdict { FRENCH, OTHER, UNSURE }
+
+    /**
+     * Verdict sur la langue de la page :
+     *  - langue déclarée française : en français, sauf texte franchement anglais (modèle de site mal réglé) ;
+     *  - déclarée dans une autre langue : en français seulement si le texte l'est nettement (thème laissé en « en-US » sur un site français), ou un peu avec un indice
+     *    (« VF », « chapitre » dans l'adresse ou le titre) ; trop peu de texte : incertain (la page n'est peut-être pas encore remplie) ;
+     *  - rien de déclaré : d'après le texte et les indices ; incertain quand il y en a trop peu.
+     */
+    fun verdict(s: Signals): Verdict {
         val declared = listOf(s.lang, s.ogLocale, s.contentLanguage).map { it.trim().lowercase() }.firstOrNull { it.isNotEmpty() } ?: ""
         val (fr, en) = counts(s.text)
+        val hint = LibraryView.fold(s.title + " " + s.url.substringAfter("://", s.url).substringAfter('/', "")).split(' ').any { it in hintWords }
         return when {
-            // site déclaré en français : il l'est, sauf si son texte est franchement anglais (modèle de site mal réglé)
-            declared.startsWith("fr") -> !(en >= 40 && en > fr * 3)
-            // déclaré dans une autre langue : seul un texte nettement français le contredit (thème laissé en « en-US » sur un site français)
-            declared.isNotEmpty() -> fr >= 25 && fr > en * 2
-            else -> {
-                val hint = LibraryView.fold(s.title + " " + s.url.substringAfter("://", s.url).substringAfter('/', "")).split(' ').any { it in hintWords }
-                (fr >= 12 && fr * 2 > en * 3) || (hint && fr >= 4 && fr > en)
+            declared.startsWith("fr") -> if (en >= 40 && en > fr * 3) Verdict.OTHER else Verdict.FRENCH
+            declared.isNotEmpty() -> when {
+                (fr >= 15 && fr > en * 2) || (hint && fr >= 6 && fr > en) -> Verdict.FRENCH
+                fr + en < 8 -> Verdict.UNSURE
+                else -> Verdict.OTHER
             }
+            (fr >= 10 && fr * 2 > en * 3) || (hint && fr >= 3 && fr > en) -> Verdict.FRENCH
+            en >= 10 && en > fr * 2 -> Verdict.OTHER
+            else -> Verdict.UNSURE
         }
     }
+
+    /** Vrai si la page est sûrement en français (voir [verdict]). */
+    fun isFrench(s: Signals): Boolean = verdict(s) == Verdict.FRENCH
+
+    /** Mots des bulles en français (dialogue : pronoms, élisions « c' », « j' », « qu' »…), en plus de ceux des menus ; aucun n'est un mot anglais courant. */
+    private val frTalk = frWords + setOf(
+        "de", "un", "ne", "moi", "toi", "lui", "mon", "ton", "mes", "tes", "ici", "rien", "comme", "quand", "alors", "aussi", "encore", "deja", "jamais", "toujours", "peut", "faut",
+        "suis", "es", "sommes", "etes", "ont", "avez", "avons", "dit", "oui", "quoi", "pourquoi", "cet", "ca", "cela", "personne", "quelqu", "vraiment", "maintenant", "bien",
+        "merci", "vers", "chez", "etait", "etais", "avait", "sera", "va", "vais", "vas", "allez", "allons", "te", "se", "ta", "qu", "c", "j", "l", "n", "parce", "veux", "veut",
+    )
+
+    /** Mots des bulles en anglais. */
+    private val enTalk = enWords + setOf(
+        "i", "me", "my", "he", "she", "him", "her", "them", "why", "how", "who", "where", "when", "don", "won", "isn", "aren", "didn", "doesn", "just", "now", "here", "there",
+        "these", "those", "so", "do", "did", "does", "am", "were", "been", "would", "could", "should", "get", "got", "go", "going", "come", "know", "think", "want", "let",
+        "yes", "okay", "yeah", "really", "never", "nothing", "please", "sorry", "thank", "kill", "die", "dead", "damn",
+    )
+
+    /** Compte des mots français et anglais du texte des bulles (lu sur les images). */
+    fun talkCounts(text: String): Pair<Int, Int> {
+        var fr = 0; var en = 0
+        for (w in LibraryView.fold(text).split(' ')) {
+            if (w in frTalk) fr++ else if (w in enTalk) en++
+        }
+        return fr to en
+    }
+
+    /**
+     * Le texte lu sur les images d'un chapitre ([fr], [en] : mots comptés par [talkCounts], cumulés sur ses pages) est du français : le chapitre est en VF, quoi que dise
+     * le site. Il en faut assez (une bulle isolée ne suffit pas) et nettement plus que d'anglais.
+     */
+    fun imagesFrench(fr: Int, en: Int): Boolean = fr >= 8 && fr >= en * 3 + 2
 
     /** Longueur du texte regardé (le début de la page : menus, titre, boutons). */
     const val MAX_TEXT = 4000

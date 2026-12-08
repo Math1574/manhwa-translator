@@ -135,4 +135,111 @@ fun libraryGroupTests() {
         T.ok(PageLanguage.isFrench(PageLanguage.Signals(ogLocale = "fr_FR")), "og:locale fr, pas de texte")
         T.ok(PageLanguage.PROBE_JS.startsWith("(function(){") && PageLanguage.PROBE_JS.contains(".slice(0,4000)"), "script de la page")
     }
+    T.test("titre d'œuvre : adresse « titre-chapitre-N » (sites de scans VF et anglais) ; titres inchangés ailleurs") {
+        T.eq("Solo Leveling", SeriesHint.fromUrl("https://sushiscan.net/solo-leveling-chapitre-12/"))
+        T.eq("One Piece", SeriesHint.fromUrl("https://scan.example/one-piece-chapitre-1100-vf/"))
+        T.eq("Solo Leveling", SeriesHint.fromUrl("https://flame.example/solo-leveling-chapter-150/"))
+        T.eq("Solo Leveling Vf", SeriesHint.fromUrl("https://sushiscan.net/manga/solo-leveling-vf/"))
+        T.eq("Solo Leveling", SeriesHint.fromUrl("https://site.fr/manga/solo-leveling/chapitre-3/"))
+        T.eq("Tower Of God", SeriesHint.fromUrl("https://www.webtoons.com/en/fantasy/tower-of-god/season-1-ep-1/viewer?title_no=95"))
+        T.eq(null, SeriesHint.fromUrl("https://exemple.com/chapitre-7"))
+        T.eq(BrowsingLibrary.seriesKey("https://sushiscan.net/solo-leveling-chapitre-12/"), BrowsingLibrary.seriesKey("https://sushiscan.net/solo-leveling-chapitre-13/"))
+    }
+    T.test("langue : verdict incertain quand la page n'a presque rien à lire, sûr sinon") {
+        T.eq(PageLanguage.Verdict.UNSURE, PageLanguage.verdict(PageLanguage.Signals(lang = "en", text = "Menu")))
+        T.eq(PageLanguage.Verdict.UNSURE, PageLanguage.verdict(PageLanguage.Signals(text = "Pepper&Carrot ép.1 (fr)")))
+        T.eq(PageLanguage.Verdict.OTHER, PageLanguage.verdict(PageLanguage.Signals(lang = "en-US", text = "Home Next chapter Previous chapter All rights reserved for the series")))
+        T.eq(PageLanguage.Verdict.OTHER, PageLanguage.verdict(PageLanguage.Signals(text = "Home Next chapter Previous chapter All rights reserved for the series and the comments")))
+        T.eq(PageLanguage.Verdict.FRENCH, PageLanguage.verdict(PageLanguage.Signals(lang = "en", url = "https://x.example/solo-leveling-chapitre-3/", text = "Accueil Chapitre suivant Chapitre précédent Commentaires")))
+        T.eq(PageLanguage.Verdict.FRENCH, PageLanguage.verdict(PageLanguage.Signals(lang = "fr")))
+    }
+    T.test("liste des chapitres d'un site : même œuvre, même site, un lien par numéro, dans l'ordre") {
+        val page = "https://sushiscan.net/manga/solo-leveling-vf/"
+        val links = listOf(
+            "https://sushiscan.net/solo-leveling-vf-chapitre-2/" to "Chapitre 2",
+            "https://sushiscan.net/solo-leveling-vf-chapitre-10/" to "Chapitre 10",
+            "https://sushiscan.net/solo-leveling-vf-chapitre-2/?style=list" to "Chapitre 2",
+            "/solo-leveling-vf-chapitre-1/" to "Premier chapitre",          // relatif : le script de la page le rend absolu ; ici, illisible
+            "https://sushiscan.net/solo-leveling-vf-chapitre-1/" to "Chapitre 1",
+            "https://sushiscan.net/one-piece-chapitre-1100/" to "One Piece 1100",
+            "https://autre.example/solo-leveling-vf-chapitre-3/" to "ailleurs",
+            "https://sushiscan.net/manga/solo-leveling-vf/" to "Solo Leveling",
+            "https://sushiscan.net/catalogue/" to "Catalogue",
+        )
+        val got = ChapterCatalog.pick(page, links, 5)
+        T.eq(listOf("https://sushiscan.net/solo-leveling-vf-chapitre-1/", "https://sushiscan.net/solo-leveling-vf-chapitre-2/", "https://sushiscan.net/solo-leveling-vf-chapitre-10/"), got.map { it.url })
+        T.eq(emptyList<KnownChapter>(), ChapterCatalog.pick("https://sushiscan.net/", links, 5))
+        val madara = ChapterCatalog.pick("https://site.fr/manga/solo-leveling/chapitre-3/", listOf("https://site.fr/manga/solo-leveling/chapitre-4/" to "Chapitre suivant", "https://site.fr/manga/solo-leveling/chapitre-2/" to "Précédent"), 5)
+        T.eq(2, madara.size)
+        T.ok(ChapterCatalog.COLLECT_JS.startsWith("(function(){") && ChapterCatalog.COLLECT_JS.contains("out.length>=6000"), "script de la page")
+    }
+    T.test("chapitres ajoutés d'un site : « non lus » dans la fiche, rien de compté comme ouvert, retirés avec la fiche") {
+        var l = mixed()
+        val found = (1..8).map { KnownChapter("$VF$it", "Chapitre $it", 50) } + KnownChapter("${VF}3/", "Chapitre 3", 50)
+        T.eq(listOf(4.0, 5.0, 6.0, 7.0, 8.0), l.catalogAdditions(found).map { BrowsingLibrary.chapterLabel(it.url, "")!!.removePrefix("Chapitre ").toDouble() })
+        l = l.addCatalog(found)
+        T.eq(5, l.catalog.size)
+        T.ok(l.addCatalog(found) === l, "rien de nouveau : rien ne change")
+        val chs = l.chapters(K_EN)
+        T.eq(11, chs.size)
+        T.eq(listOf(8.0, 7.0, 6.0, 5.0, 5.0, 4.0, 4.0), chs.take(7).map { it.number })
+        T.ok(chs.filter { !it.opened }.all { it.french && it.key == K_VF && it.visits == 0 }, "non lus du site VF")
+        val e = l.series().single()
+        T.eq(8, e.chapters); T.eq(3, e.doneChapters); T.eq(3, e.frenchChapters)
+        T.eq("${EN}4", l.nextChapter("${EN}3"))
+        T.eq("${VF}4", l.nextChapter("${VF}3"))
+        T.eq("${VF}6", l.nextChapter("${EN}5"))
+        l = l.setFinished(K_EN, true, 60)
+        T.ok(l.isFinished(K_EN), "les chapitres non lus ne remettent pas l'œuvre en cours")
+        l = l.markDone(listOf("${VF}8"), true, 61)
+        T.ok(l.chapters(K_EN).first { it.number == 8.0 }.done, "un non lu marqué lu")
+        T.eq(4, l.removeChapters(listOf("${VF}8")).catalog.size)
+        T.eq(BrowsingLibrary.parseCatalog(l.serializeCatalog()), l.catalog)
+        T.ok(l.removeSeries(K_EN).catalog.isEmpty(), "partis avec la fiche")
+        val alone = BrowsingLibrary().addCatalog(listOf(KnownChapter("https://z.test/manga/zeta-run/chapter-1", "", 1)))
+        T.ok(alone.series().isEmpty(), "une liste seule ne fait pas une œuvre")
+        T.ok(alone.prune().catalog.isEmpty(), "le ménage la retire")
+    }
+    T.test("effacer l'historique de lecture : parties choisies, depuis un moment") {
+        val l = mixed().toggleFavorite("https://s.test/saved", "Page", 1050).toggleSeriesFavorite(K_EN, "Solo Leveling", 1060).addCatalog(listOf(KnownChapter("${VF}9", "", 1070)))
+        val c = l.countParts(1000)
+        T.eq(3, c[ReadingPart.HISTORY]); T.eq(1, c[ReadingPart.SAVED_PAGES]); T.eq(1, c[ReadingPart.CATALOG]); T.eq(1, c[ReadingPart.SERIES_FAVORITES])
+        val h = l.clearParts(setOf(ReadingPart.HISTORY), 1000)
+        T.eq(listOf("${VF}3", "${VF}2", "${VF}1"), h.history.map { it.url }); T.eq(l.progress, h.progress); T.eq(l.favorites, h.favorites)
+        val all = l.clearParts(ReadingPart.values().toSet(), Long.MIN_VALUE)
+        T.ok(all.history.isEmpty() && all.progress.isEmpty() && all.translations.isEmpty() && all.catalog.isEmpty() && all.favorites.isEmpty() && all.seriesFavorites.isEmpty(), "tout")
+        T.ok(l.clearParts(emptySet(), 0) === l, "rien de choisi")
+        val v = l.setFrenchWhere({ it.startsWith("https://asuracomic.net/") }, true)
+        T.ok(v.history.all { it.french == true }, "site marqué VF à la main")
+    }
+    T.test("réglages : choix VF par site") {
+        var st = AppSettings().withVfChoice("sushiscan.net", true).withVfChoice("asuracomic.net", false)
+        T.eq(true, st.vfChoice("sushiscan.net")); T.eq(false, st.vfChoice("asuracomic.net")); T.eq(null, st.vfChoice("x.fr"))
+        st = st.withVfChoice("sushiscan.net", false).withVfChoice("asuracomic.net", null)
+        T.eq(false, st.vfChoice("sushiscan.net")); T.eq(null, st.vfChoice("asuracomic.net")); T.eq("", st.vfSites)
+    }
+    T.test("chapitres numérotés après le titre (« /read/murim-psychopath/12 ») : reconnus, rangés, suivant") {
+        val u = "https://rimu-scans.com/read/murim-psychopath/12"
+        T.eq("12", BrowsingLibrary.trailingChapter(u)); T.eq("Chapitre 12", BrowsingLibrary.chapterLabel(u, ""))
+        T.ok(BrowsingLibrary.looksLikeChapter(u), "page de chapitre")
+        T.eq("https://rimu-scans.com/read/murim-psychopath/13", ChapterNav.next(u)); T.eq("https://rimu-scans.com/read/murim-psychopath/11", ChapterNav.previous(u))
+        T.eq("https://rimu-scans.com/read/murim-psychopath", BrowsingLibrary.seriesUrlOf(u))
+        T.eq(null, BrowsingLibrary.trailingChapter("https://site.example/page/2"))
+        T.eq(null, BrowsingLibrary.trailingChapter("https://site.example/manga/12345"))
+        T.eq(null, BrowsingLibrary.trailingChapter("https://site.example/murim-psychopath/comments/2"))
+        T.ok(!BrowsingLibrary.looksLikeChapter("https://rimu-scans.com/read/murim-psychopath"), "page de l'œuvre")
+        val l = BrowsingLibrary().visit(u, "", 1).visit("https://rimu-scans.com/read/murim-psychopath/1", "", 2)
+        T.eq(listOf(12.0, 1.0), l.chapters("rimu-scans.com|murim psychopath").map { it.number })
+    }
+    T.test("texte des images : du français (chapitre VF lu à tort comme à traduire), de l'anglais, trop peu") {
+        // bulles réelles du journal du 08/12 (rimu-scans, Murim Psychopath chapitre 1, lu en anglais par l'OCR)
+        val vf = listOf("EST-CE VRAIMENT LA SECTE DU MONT HUA QUE JE CONNAISSAIS AUTREFOIS..?", "C'ESTL'OEUVRE D'UN DEMON! QUI DONC A NOYE LE MONT HUA DANS LE SANG ?!", "ATTENDEZ, QUELQU'UN APPROCHE.")
+        val (fr, en) = vf.map { PageLanguage.talkCounts(it) }.fold(0 to 0) { a, b -> (a.first + b.first) to (a.second + b.second) }
+        T.ok(PageLanguage.imagesFrench(fr, en), "VF : $fr/$en")
+        val one = PageLanguage.talkCounts("IL EST LA !! AT TAQUEZ !!")
+        T.ok(!PageLanguage.imagesFrench(one.first, one.second), "une bulle seule ne suffit pas")
+        val eng = listOf("IS THIS REALLY THE MOUNT HUA SECT I KNEW BEFORE..?", "THIS IS THE WORK OF A DEMON! WHO DROWNED MOUNT HUA IN BLOOD?!", "WAIT, SOMEONE IS COMING.", "I DON'T WANT TO DIE! PLEASE SPARE ME!", "LE... LEAVE ME ALONE")
+        val (f2, e2) = eng.map { PageLanguage.talkCounts(it) }.fold(0 to 0) { a, b -> (a.first + b.first) to (a.second + b.second) }
+        T.ok(!PageLanguage.imagesFrench(f2, e2), "anglais : $f2/$e2")
+    }
 }

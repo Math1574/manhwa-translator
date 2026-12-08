@@ -18,7 +18,14 @@ object ChapterNav {
         val schemeEnd = path.indexOf("://"); if (schemeEnd < 0) return null
         val hostEnd = path.indexOf('/', schemeEnd + 3); if (hostEnd < 0) return null
         val rest = path.substring(hostEnd)
-        val m = re.findAll(rest).lastOrNull() ?: return null
+        val m = re.findAll(rest).lastOrNull()
+        if (m == null) {
+            // « …/titre-de-l-oeuvre/12 » : le numéro final (entier) suit le titre
+            val n = BrowsingLibrary.trailingChapter(path)?.toLongOrNull() ?: return null
+            if (n + delta < 1) return null
+            val trimmed = path.trimEnd('/')
+            return trimmed.substringBeforeLast('/') + "/" + (n + delta) + path.substring(trimmed.length) + query
+        }
         val number = m.groupValues[3].toLongOrNull() ?: return null
         val target = number + delta
         if (target < 1) return null
