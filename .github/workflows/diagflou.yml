@@ -1,0 +1,26 @@
+name: Diagnostic écran flou
+on:
+  push:
+    branches: ['diagflou/**']
+permissions:
+  contents: write
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Sites réels dans Chrome mobile (comme Chrome, puis comme l'application)
+        run: |
+          google-chrome --version
+          node ci/diagflou/run.mjs /tmp/pub 2>&1 | tee /tmp/run.log || true
+          cp /tmp/run.log /tmp/pub/run.log
+      - name: Publier les résultats (branche diagflou-out-NOM)
+        if: always()
+        run: |
+          RES="diagflou-out-${GITHUB_REF_NAME#diagflou/}"
+          cd /tmp/pub && git init -q -b "${RES}" && git config user.name ci && git config user.email ci@example.invalid
+          git add -A && git commit -q -m "diagnostic ${GITHUB_SHA}"
+          git push --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "${RES}"
