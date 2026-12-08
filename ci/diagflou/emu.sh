@@ -40,6 +40,7 @@ for T in "Recherche A" "Recherche B" "Recherche C" "@EditText"; do
   log "=== appui sur « $T »"; adb logcat -c
   tapAt "$n" "$T"; sleep 1; bars "${n}1"; sleep 1.5
   focus; ime; imm; state; bars "${n}2"; shot "1-$n"
+  if adb shell dumpsys input_method | grep -q "mInputShown=true"; then log "VERDICT « $T » : clavier ouvert"; else log "VERDICT « $T » : PAS de clavier"; fi
   # second appui, directement sur le champ de la fenêtre ouverte (s'il y en a une)
   if [ "$T" != "@EditText" ]; then
     log "--- second appui, sur le champ de la fenêtre de recherche"; adb logcat -c
