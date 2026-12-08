@@ -462,6 +462,45 @@ object PageScript {
     try { if ((el.getAttribute('inputmode') || '').toLowerCase() === 'none') return; } catch(err) {}
     try { AndroidMT.wantKeyboard(); } catch(err) {}
   }, true);
+  document.addEventListener('focusout', function(e){
+    var el = (e.composedPath && e.composedPath()[0]) || e.target;
+    if (editable(el)) { try { AndroidMT.leftField(); } catch(err) {} }
+  }, true);
+
+  // Fenêtre du site ouverte par un appui (recherche, liste des chapitres, menu) : son état un instant après va au journal de l'application (« fenetre-site »),
+  // pour voir ce qui s'affiche si elle ne se comporte pas comme dans Chrome. Rien n'est changé dans la page ; deux relevés par page au plus.
+  function swd(el){ if (!el || !el.tagName) return null; var cs = getComputedStyle(el), r = el.getBoundingClientRect(), c = typeof el.className === 'string' ? el.className : (el.className && el.className.baseVal) || '';
+    var o = {t: el.tagName.toLowerCase(), r: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]};
+    if (el.id) o.id = String(el.id).slice(0, 40); if (c.trim()) o.c = c.trim().slice(0, 90);
+    if (cs.position !== 'static') o.p = cs.position; if (cs.display === 'none') o.d = 'none'; if (cs.visibility !== 'visible') o.v = cs.visibility;
+    if (cs.opacity !== '1') o.o = cs.opacity; if (cs.transform !== 'none') o.tr = cs.transform.slice(0, 60);
+    var bf = cs.backdropFilter || cs.webkitBackdropFilter; if (bf && bf !== 'none') o.bf = bf; if (cs.filter !== 'none') o.fi = cs.filter.slice(0, 40);
+    if (!/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)) o.bg = cs.backgroundColor;
+    var tx = ''; for (var i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3) tx += el.childNodes[i].textContent;
+    tx = tx.replace(/\s+/g, ' ').trim(); if (tx) o.x = tx.slice(0, 30);
+    var ph = el.getAttribute && el.getAttribute('placeholder'); if (ph) o.ph = ph.slice(0, 30);
+    if (el.children.length) o.n = el.children.length;
+    return o; }
+  function swTree(el, depth, budget){ var o = swd(el); if (budget.n-- <= 0) return o; if (depth < 4 && el.children.length) { o.k = []; for (var i = 0; i < el.children.length && i < 12; i++) o.k.push(swTree(el.children[i], depth + 1, budget)); } return o; }
+  var sw = {n: 0, timer: null, last: null};
+  document.addEventListener('touchend', function(){
+    if (sw.n >= 2 || tp.moved || Date.now() - tp.t > 300 || !tp.before) return;
+    var before = tp.before;
+    clearTimeout(sw.timer);                         // un relevé par appui : le dernier appui compte
+    sw.timer = setTimeout(function(){
+      try {
+        var c = layerAt(innerWidth / 2, innerHeight / 2);
+        if (!c || c === before.c || c === sw.last || sw.n >= 2) return;
+        sw.last = c;
+        var r = c.getBoundingClientRect(); if (r.width * r.height < innerWidth * innerHeight * 0.5) return;
+        sw.n++;
+        var a = document.activeElement, v = window.visualViewport;
+        AndroidMT.siteWindow(JSON.stringify({fenetre: swTree(c, 0, {n: 70}), actif: swd(a), corps: getComputedStyle(document.body).overflowY, vue: innerWidth + 'x' + innerHeight,
+          visuel: v ? Math.round(v.width) + 'x' + Math.round(v.height) : '', points: [[0.5,0.2],[0.5,0.5],[0.5,0.8]].map(function(q){ var d = swd(document.elementFromPoint(innerWidth*q[0], innerHeight*q[1]));
+            return d ? d.t + (d.id ? '#' + d.id : '') + (d.c ? '.' + d.c.split(/\s+/).slice(0, 3).join('.') : '') : null; })}));
+      } catch(err) {}
+    }, 1200);
+  }, {passive:true, capture:true});
 
   // gomme : tant qu'elle est active, un appui simple sur une traduction la supprime (l'original réapparaît dessous) ; ni les barres ni un lien éventuel ne réagissent à cet appui
   function patchAt(x, y){

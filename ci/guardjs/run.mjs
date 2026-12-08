@@ -87,7 +87,8 @@ await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints
 // faux pont de l'application : ce que les scripts lui demandent est noté
 const mock = `window.__calls=[];window.__errs=[];addEventListener('error',function(e){window.__errs.push(String(e.message))});
 window.AndroidMT={adsOn:function(){return true},cosmeticCss:function(){return ''},adBlocked:function(){},genuineLink:function(){},
-  onTap:function(){window.__calls.push('tap')},wantKeyboard:function(){window.__calls.push('clavier')},onScrollDir:function(){},onProgress:function(){},onBottom:function(){},
+  onTap:function(){window.__calls.push('tap')},wantKeyboard:function(){window.__calls.push('clavier')},leftField:function(){},siteWindow:function(s){(window.__sw=window.__sw||[]).push(JSON.parse(s))},
+  onScrollDir:function(){},onProgress:function(){},onBottom:function(){},
   onViewport:function(){},onPeek:function(){},onPeekEmpty:function(){},onPeekGone:function(){},onErase:function(){},onDiscard:function(){},onImagesChanged:function(){},onB64:function(){}};`;
 let scriptIds = [];
 async function inject(sources) {
@@ -133,6 +134,9 @@ try {
   await tapEl('#trig'); await sleep(600);
   let c = await calls();
   check('appui sur « Rechercher » (div) qui ouvre la fenêtre du site : les barres ne bougent pas, le clavier est demandé', !c.includes('tap') && c.includes('clavier'), c);
+  await sleep(900);
+  const sw = JSON.parse(await ev('JSON.stringify(window.__sw || [])'));
+  check('fenêtre du site relevée pour le journal (voile, champ actif, défilement bloqué)', sw.length === 1 && sw[0].fenetre && sw[0].fenetre.p === 'fixed' && sw[0].actif && sw[0].actif.t === 'input' && sw[0].corps === 'hidden', sw);
   await tapAt(180, 500); await sleep(600);
   c = await calls(); const closed = !(await ev('!!document.getElementById("ov")'));
   check('appui sur le voile (la fenêtre du site se ferme) : les barres ne bougent pas', closed && !c.includes('tap'), { c, closed });

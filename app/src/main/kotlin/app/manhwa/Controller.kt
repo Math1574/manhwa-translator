@@ -766,7 +766,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 loading = true
                 nearBottom = false
                 barsHidden = false; pageProgress = 0; showReaderBar(false); resumeOffer = 0; peekTarget = null; undoBanner = null
-                pageError = null; httpError = 0
+                pageError = null; httpError = 0; pageFieldAt = 0L
                 if (testing) android.util.Log.i("MT", "page : début $url (translateOn=$translateOn active=$active total=$total)")
                 resetSession()
                 view.evaluateJavascript(PageScript.INJECT + PageScript.motion(!graph.settingsStore.settings.reducedMotion), null)
@@ -2995,7 +2995,24 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         }
         @JavascriptInterface fun genuineLink(href: String) { trustedHref = href; trustedAt = SystemClock.uptimeMillis() }
         /** La page vient de mettre le curseur dans un de ses champs, juste après un appui (voir PageScript) : le clavier s'ouvre, comme dans Chrome. */
-        @JavascriptInterface fun wantKeyboard() { main.post { showPageKeyboard() } }
+        @JavascriptInterface fun wantKeyboard() { main.post { pageFieldAt = SystemClock.uptimeMillis(); showPageKeyboard(pageFieldAt) } }
+        /** Le champ de la page a perdu le focus : plus de clavier à ouvrir pour lui. */
+        @JavascriptInterface fun leftField() { main.post { pageFieldAt = 0L } }
+        /**
+         * Fenêtre du site ouverte par un appui (recherche, liste des chapitres, menu), relevée un instant après par le script de page : au journal (`fenetre-site`),
+         * avec l'état du clavier et des barres, pour voir ce qui s'affiche si elle ne se comporte pas comme dans Chrome (huit relevés par session au plus).
+         */
+        @JavascriptInterface fun siteWindow(info: String) {
+            if (ninja || siteWindowReports.incrementAndGet() > 8) return
+            main.post {
+                try {
+                    val o = JSONObject(info.take(8000))
+                    o.put("t", System.currentTimeMillis()).put("type", "fenetre-site").put("url", pageUrl ?: "").put("clavierOuvert", imeShown())
+                        .put("focusVue", webView?.hasFocus() == true).put("barresRangees", barsHidden).put("champ", pageFieldAt != 0L)
+                    graph.journal.add(o)
+                } catch (_: Throwable) {}
+            }
+        }
         @JavascriptInterface fun cosmeticCss(host: String): String = try { graph.adFilters.cosmeticCss(host) } catch (_: Throwable) { "" }
     }
 
@@ -3005,16 +3022,40 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
      * sans clavier (on ne voyait que son voile flou). La vue web reçoit le focus d'Android au besoin ; la demande part un instant après, quand elle sait quel
      * champ a le focus (l'ouverture du clavier est sans effet si plus aucun champ ne l'a).
      */
-    private fun showPageKeyboard() {
+    private fun showPageKeyboard(at: Long) {
         val wv = webView ?: return
         if (!wv.isAttachedToWindow) return
         if (!wv.hasFocus()) wv.requestFocus()
+        // 1) un instant après (la vue web sait alors quel champ a le focus), si elle ne l'a pas ouvert elle-même ; 2) encore une fois si le clavier n'est toujours pas
+        // là 0,6 s après, le champ ayant toujours le focus ; 3) toujours pas de clavier à 1,4 s : au journal (« clavier-page »), pour comprendre pourquoi
+        val tries = JSONArray()
+        fun attempt(): Boolean {
+            if (pageFieldAt != at || webView !== wv || !wv.isAttachedToWindow) return false
+            if (imeShown()) return false
+            if (!wv.hasFocus()) wv.requestFocus()
+            val ok = try { imm()?.showSoftInput(wv, 0) == true } catch (_: Throwable) { false }
+            tries.put(JSONObject().put("focusVue", wv.hasFocus()).put("fenetreActive", wv.hasWindowFocus()).put("accepte", ok))
+            return true
+        }
+        main.postDelayed({ attempt() }, 80L)
+        main.postDelayed({ attempt() }, 600L)
         main.postDelayed({
-            val v = webView
-            if (v !== wv || !v.isAttachedToWindow || !v.hasFocus()) return@postDelayed
-            try { (ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)?.showSoftInput(v, 0) } catch (_: Throwable) {}
-        }, 80L)
+            if (pageFieldAt != at || webView !== wv || imeShown() || ninja || pageKeyboardReports.incrementAndGet() > 6) return@postDelayed
+            graph.journal.add(
+                JSONObject().put("t", System.currentTimeMillis()).put("type", "clavier-page").put("url", pageUrl ?: "").put("essais", tries)
+                    .put("focusVue", wv.hasFocus()).put("fenetreActive", wv.hasWindowFocus()).put("barresRangees", barsHidden).put("pleinEcran", fullscreen),
+            )
+        }, 1400L)
     }
+    /** Moment (horloge depuis le démarrage) où la page a mis le curseur dans un champ juste après un appui ; 0 : aucun champ de la page n'attend le clavier. */
+    private var pageFieldAt = 0L
+    private val pageKeyboardReports = java.util.concurrent.atomic.AtomicInteger(0)
+    private val siteWindowReports = java.util.concurrent.atomic.AtomicInteger(0)
+    private fun imm() = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+    /** Le clavier est-il affiché ? (marges de la fenêtre) */
+    private fun imeShown(): Boolean = try {
+        webView?.let { androidx.core.view.ViewCompat.getRootWindowInsets(it)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) } == true
+    } catch (_: Throwable) { false }
 
     private fun notePopupBlocked(url: String) {
         val now = SystemClock.uptimeMillis()
