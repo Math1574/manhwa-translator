@@ -82,16 +82,19 @@ class ChapterListFetcher(private val ctx: Context, private val library: LibraryS
                     var done = false
                     var polling = -1
                     var last: List<KnownChapter>? = null
+                    var same = 0
                     fun finish(r: List<KnownChapter>?) { if (!done) { done = true; handler.removeCallbacksAndMessages(null); if (cont.isActive) cont.resume(r) } }
                     fun poll(g: Int, attempt: Int) {
                         handler.postDelayed({
                             if (done || g != gen) return@postDelayed
-                            w.evaluateJavascript(ChapterCatalog.COLLECT_JS) { raw ->
+                            // la page descend jusqu'en bas avant chaque relevé : une liste qui se charge au défilement montre ainsi la suite
+                            w.evaluateJavascript(SCROLL_JS + ChapterCatalog.COLLECT_JS) { raw ->
                                 if (done || g != gen) return@evaluateJavascript
                                 val found = parse(raw, page)
-                                // une liste remplie par le script du site grandit d'une lecture à l'autre : on attend qu'elle ne bouge plus
-                                val stable = found != null && found.size >= 2 && found.size == last?.size
+                                // une liste remplie par le script du site grandit d'une lecture à l'autre : on attend qu'elle n'ait pas bougé deux fois de suite
+                                if (found != null && found.size == last?.size) same++ else same = 0
                                 if (found != null && found.size >= (last?.size ?: 0)) last = found
+                                val stable = found != null && found.size >= 2 && same >= 2 && attempt >= 2
                                 if (stable || attempt >= POLLS_MAX) finish(last) else poll(g, attempt + 1)
                             }
                         }, if (attempt == 0) 800L else 1000L)
@@ -129,5 +132,8 @@ class ChapterListFetcher(private val ctx: Context, private val library: LibraryS
         ChapterCatalog.pick(o.optString("url").ifEmpty { page }, links, System.currentTimeMillis())
     } catch (_: Throwable) { null }
 
-    private companion object { const val POLLS_MAX = 10 }
+    private companion object {
+        const val POLLS_MAX = 12
+        const val SCROLL_JS = "try{var se=document.scrollingElement||document.body;se&&window.scrollTo(0,se.scrollHeight)}catch(e){};"
+    }
 }

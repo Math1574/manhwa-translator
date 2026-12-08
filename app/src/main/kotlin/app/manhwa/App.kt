@@ -261,6 +261,20 @@ class LibraryStore(private val file: File) {
         val next = library.setFrench(url, french)
         if (next !== library) { library = next; write() }
     }
+    /** Titre d'une page arrivé après elle (site qui change de page sans la recharger). */
+    fun retitle(url: String, title: String) {
+        if (Ninja.on) return
+        val next = library.retitle(url, title)
+        if (next !== library) { library = next; write() }
+    }
+    /** Page d'une œuvre repérée par un lien (raccourci de la fiche). */
+    fun setWorkPage(w: app.manhwa.core.WorkPage) {
+        if (Ninja.on) return
+        val next = library.setWorkPage(w)
+        if (next !== library) { library = next; write() }
+    }
+    /** Réunit plusieurs œuvres sous une seule fiche (VF et traduit). */
+    fun merge(keys: List<String>) = commit { it.merge(keys, System.currentTimeMillis()) }
     /** Pages d'un site marqué « VF » ou « pas VF » à la main : leur langue suit dans la bibliothèque. */
     fun setFrenchWhere(where: (String) -> Boolean, french: Boolean) {
         if (Ninja.on) return

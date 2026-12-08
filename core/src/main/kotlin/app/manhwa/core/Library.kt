@@ -26,6 +26,8 @@ data class SeriesEntry(
     val hosts: List<String> = listOf(host),
     /** Chapitres lus en français sur un site VF, et chapitres traduits par l'application. */
     val frenchChapters: Int = 0, val translatedChapters: Int = 0,
+    /** Tous les chapitres ouverts sont en VF (la liste ne marque « VF » que dans ce cas). */
+    val onlyFrench: Boolean = false,
 )
 
 /** Avancement de lecture d'une page (un chapitre) : part de la page parcourue, et lue jusqu'au bout ou non. */
@@ -59,6 +61,12 @@ data class SeriesLink(val key: String, val into: String, val at: Long)
  */
 data class KnownChapter(val url: String, val title: String, val addedAt: Long)
 
+/**
+ * Page d'une œuvre sur un site (la liste de tous ses chapitres), repérée dans une page de chapitre (lien « Murim Psychopath », « Tous les chapitres ») quand on ne l'a
+ * jamais ouverte : la fiche en fait un raccourci, comme pour une page de l'œuvre déjà visitée.
+ */
+data class WorkPage(val url: String, val title: String, val at: Long)
+
 /** Ce que « Effacer l'historique de lecture » peut retirer (voir [BrowsingLibrary.clearParts]). */
 enum class ReadingPart { HISTORY, PROGRESS, TRANSLATIONS, CATALOG, SERIES_FAVORITES, FINISHED, LINKS, SAVED_PAGES }
 
@@ -70,8 +78,10 @@ enum class ReadingPart { HISTORY, PROGRESS, TRANSLATIONS, CATALOG, SERIES_FAVORI
 data class ChapterEntry(
     val url: String, val label: String, val number: Double?, val lastVisited: Long, val visits: Int, val percent: Int, val done: Boolean, val translated: Int = 0,
     val urls: List<String> = listOf(url), val key: String = "", val host: String = "", val french: Boolean = false,
-    /** Ouvert au moins une fois ; faux : connu seulement par la liste des chapitres du site ([KnownChapter]). */
+    /** Ouvert au moins une fois ; faux : connu seulement par la liste des chapitres du site ([KnownChapter]) ou repéré par un lien ([WorkPage]). */
     val opened: Boolean = true,
+    /** Raccourci vers la page de l'œuvre sur ce site (tous ses chapitres), pas un chapitre : rangé en bas de la liste de son site, jamais compté. */
+    val shortcut: Boolean = false,
 )
 
 /**
@@ -88,6 +98,8 @@ data class BrowsingLibrary(
     val links: List<SeriesLink> = emptyList(),
     /** Chapitres connus par la liste d'un site, pas encore ouverts (gardés dans un fichier à part : voir [serializeCatalog]). */
     val catalog: List<KnownChapter> = emptyList(),
+    /** Pages d'œuvres repérées par un lien, une par œuvre (voir [WorkPage]). */
+    val workPages: List<WorkPage> = emptyList(),
 ) {
     /** Traduction notée par adresse de page (construite une fois par bibliothèque : la liste des chapitres d'une œuvre la consulte pour chaque page de l'historique). */
     private val translationByUrl: Map<String, Int> by lazy { translations.associate { it.url to it.percent } }
@@ -107,6 +119,13 @@ data class BrowsingLibrary(
         m
     }
 
+    /** Page d'œuvre repérée par un lien, par œuvre (la plus récente). */
+    private val workPageByKey: Map<String, WorkPage> by lazy {
+        val m = HashMap<String, WorkPage>()
+        for (w in workPages) seriesKey(w.url)?.let { k -> if ((m[k]?.at ?: Long.MIN_VALUE) <= w.at) m[k] = w }
+        m
+    }
+
     /** Fiches : œuvre → clé de sa fiche, et clé de fiche → œuvres réunies (la clé de la fiche d'abord). */
     private val groups: Pair<Map<String, String>, Map<String, List<String>>> by lazy { buildGroups() }
 
@@ -120,6 +139,35 @@ data class BrowsingLibrary(
         val entry = VisitedPage(u, title.trim().ifEmpty { existing?.title ?: "" }, now, (existing?.visits ?: 0) + 1, existing?.french)
         val rest = history.filter { it.url != u }
         return copy(history = (listOf(entry) + rest).take(maxHistory))
+    }
+
+    /** Donne son titre à une page de l'historique (site qui change de page sans la recharger : le titre arrive après l'adresse). Le nombre de visites ne bouge pas. */
+    fun retitle(url: String, title: String): BrowsingLibrary {
+        val u = normalize(url) ?: return this
+        val t = title.trim()
+        if (t.isEmpty()) return this
+        val i = history.indexOfFirst { it.url == u }
+        if (i < 0 || history[i].title == t) return this
+        return copy(history = history.toMutableList().also { it[i] = it[i].copy(title = t) })
+    }
+
+    /** Retient la page de l'œuvre [w] (repérée par un lien) ; une seule par œuvre, la dernière remplace la précédente. */
+    fun setWorkPage(w: WorkPage): BrowsingLibrary {
+        val u = normalize(w.url) ?: return this
+        val k = seriesKey(u) ?: return this
+        val old = workPageByKey[k]
+        if (old != null && old.url == u && old.title == w.title) return this
+        return copy(workPages = workPages.filter { seriesKey(it.url) != k } + w.copy(url = u))
+    }
+
+    /** La page de l'œuvre [key] sur son site est-elle connue (ouverte, ou repérée par un lien) ? */
+    fun hasWorkPage(key: String): Boolean = workPageByKey.containsKey(key) || pagesByKey[key].orEmpty().any { chapterLabel(it.url, it.title) == null }
+
+    /** Réunit plusieurs œuvres sous une seule fiche (la même œuvre lue en VF sur un site et traduite sur un autre) : voir [link]. */
+    fun merge(keys: List<String>, now: Long): BrowsingLibrary {
+        val ks = keys.distinct()
+        if (ks.size < 2) return this
+        return ks.drop(1).fold(this) { acc, k -> acc.link(k, ks[0], now) }
     }
 
     /** Note si la page (déjà dans l'historique) est en français (voir [PageLanguage]). */
@@ -160,6 +208,7 @@ data class BrowsingLibrary(
             progress = if (on(ReadingPart.PROGRESS)) progress.filter { it.updatedAt < since } else progress,
             translations = if (on(ReadingPart.TRANSLATIONS)) translations.filter { it.updatedAt < since } else translations,
             catalog = if (on(ReadingPart.CATALOG)) catalog.filter { it.addedAt < since } else catalog,
+            workPages = if (on(ReadingPart.CATALOG)) workPages.filter { it.at < since } else workPages,
             seriesFavorites = if (on(ReadingPart.SERIES_FAVORITES)) seriesFavorites.filter { it.addedAt < since } else seriesFavorites,
             finishedSeries = if (on(ReadingPart.FINISHED)) finishedSeries.filter { it.markedAt < since } else finishedSeries,
             links = if (on(ReadingPart.LINKS)) links.filter { it.at < since } else links,
@@ -221,6 +270,7 @@ data class BrowsingLibrary(
         val pages = pagesByKey[key].orEmpty()
         val out = LinkedHashSet<String>()
         pages.firstOrNull { !looksLikeChapter(it.url) }?.let { out.add(it.url) }
+        workPageByKey[key]?.let { out.add(it.url) }
         pages.firstNotNullOfOrNull { seriesUrlOf(it.url) }?.let { out.add(it) }
         pages.firstOrNull { looksLikeChapter(it.url) }?.let { out.add(it.url) }
         if (out.isEmpty()) catalogByKey[key]?.lastOrNull()?.let { c -> out.add(seriesUrlOf(c.url) ?: c.url) }
@@ -314,6 +364,7 @@ data class BrowsingLibrary(
         val lonely = catalogByKey.keys.filter { k -> membersOf(k).none { it in keys } }.toSet()
         val next = copy(
             catalog = if (lonely.isEmpty()) catalog else catalog.filter { seriesKey(it.url) !in lonely },
+            workPages = workPages.filter { w -> seriesKey(w.url)?.let { k -> membersOf(k).any { it in keys } } ?: false },
             progress = progress.filter { it.url in urls }, translations = translations.filter { it.url in urls },
             seriesFavorites = seriesFavorites.filter { it.key in keys }, finishedSeries = finishedSeries.filter { it.key in keys },
             links = links.filter { it.key in keys && (it.into.isEmpty() || it.into in keys) },
@@ -348,6 +399,7 @@ data class BrowsingLibrary(
             history = history.filter { it.url !in urls }, progress = progress.filter { it.url !in urls }, translations = translations.filter { it.url !in urls },
             seriesFavorites = seriesFavorites.filter { it.key !in ms }, finishedSeries = finishedSeries.filter { it.key !in ms },
             links = links.filter { it.key !in ms && it.into !in ms }, catalog = catalog.filter { it.url !in urls },
+            workPages = workPages.filter { seriesKey(it.url) !in ms },
         )
     }
 
@@ -458,7 +510,15 @@ data class BrowsingLibrary(
             val host = hostOf((pages.firstOrNull()?.url ?: known.firstOrNull()?.url) ?: continue)
             val mFrench = memberFrench(m)
             val byChapter = LinkedHashMap<String, MutableList<VisitedPage>>()
-            for (h in pages) byChapter.getOrPut(chapterLabel(h.url, h.title) ?: ("p|" + h.url)) { ArrayList() }.add(h)
+            val others = ArrayList<VisitedPage>()
+            for (h in pages) { val l = chapterLabel(h.url, h.title); if (l == null) others.add(h) else byChapter.getOrPut(l) { ArrayList() }.add(h) }
+            // pages sans numéro de chapitre : la page de l'œuvre (et ses voisines : commentaires…) ; une seule reste, comme raccourci vers tous les chapitres du site
+            val page = others.minWithOrNull(compareBy<VisitedPage> { it.url.length }.thenByDescending { it.visitedAt })
+            if (page != null) {
+                out.add(ChapterEntry(page.url, page.title.ifEmpty { "Page de l'œuvre" }, null, page.visitedAt, page.visits, 0, false, 0, listOf(page.url), m, host, page.french ?: mFrench, shortcut = true))
+            } else workPageByKey[m]?.let { w ->
+                out.add(ChapterEntry(w.url, w.title.ifEmpty { "Page de l'œuvre" }, null, 0L, 0, 0, false, 0, listOf(w.url), m, hostOf(w.url), mFrench, opened = false, shortcut = true))
+            }
             // chapitres de la liste du site pas encore ouverts (un chapitre ouvert sous une autre adresse l'emporte)
             val seenLabels = HashSet(byChapter.keys)
             for (c in known) {
@@ -476,15 +536,10 @@ data class BrowsingLibrary(
                 val last = hs.maxByOrNull { it.visitedAt }!!
                 val prog = hs.mapNotNull { progressByUrl[it.url] }.maxByOrNull { it.updatedAt }
                 val translated = hs.maxOf { translationByUrl[it.url] ?: 0 }
-                val number = numberRe.find(label.removePrefix("p|"))?.value?.toDoubleOrNull()?.takeIf { !label.startsWith("p|") }
+                val number = numberRe.find(label)?.value?.toDoubleOrNull()
                 // une page notée vaut pour le chapitre ; une page jamais regardée suit son site (les chapitres ouverts avant ce suivi)
                 val french = hs.any { it.french == true } || (hs.all { it.french == null } && mFrench)
-                out.add(
-                    ChapterEntry(
-                        last.url, if (label.startsWith("p|")) last.title.ifEmpty { "Page" } else label, number, last.visitedAt, hs.sumOf { it.visits }, prog?.percent ?: 0, prog?.done ?: false,
-                        translated, hs.map { it.url }, m, host, french,
-                    ),
-                )
+                out.add(ChapterEntry(last.url, label, number, last.visitedAt, hs.sumOf { it.visits }, prog?.percent ?: 0, prog?.done ?: false, translated, hs.map { it.url }, m, host, french))
             }
         }
         return out.sortedWith(compareByDescending<ChapterEntry> { it.number != null }.thenByDescending { it.number ?: 0.0 }.thenByDescending { it.lastVisited })
@@ -499,16 +554,19 @@ data class BrowsingLibrary(
             val last = pages.maxByOrNull { it.visitedAt }!!
             val own = pagesByKey[key].orEmpty().maxByOrNull { it.visitedAt } ?: last
             val chs = chapters(key)
-            val numbered = chs.filter { it.number != null }
-            val distinct = numbered.map { it.number }.distinct().size + chs.count { it.number == null }
-            val done = numbered.filter { it.done }.map { it.number }.distinct().size + chs.count { it.number == null && it.done }
+            // les raccourcis vers la page de l'œuvre ne sont pas des chapitres : ils ne comptent pas
+            val numbered = chs.filter { it.number != null && !it.shortcut }
+            val distinct = numbered.map { it.number }.distinct().size
+            val done = numbered.filter { it.done }.map { it.number }.distinct().size
+            val openedNumbered = numbered.filter { it.opened }
             val mark = finishMark(key)
             SeriesEntry(
                 key, SeriesHint.fromUrl(own.url) ?: key, last.url, last.title, last.visitedAt, pages.size, chapterLabel(last.url, last.title),
                 favorite = seriesFavorites.any { it.key in ms }, chapters = distinct, doneChapters = done, percent = progressByUrl[last.url]?.percent ?: 0,
                 host = hostOf(own.url), finished = mark != null && numbered.filter { it.opened }.map { it.number }.distinct().size <= mark.chaptersAtMark,
                 members = ms, hosts = ms.map { k -> hostOf(pagesByKey[k]?.first()?.url ?: catalogByKey[k]!!.first().url) }.distinct(),
-                frenchChapters = chs.count { it.french && it.opened }, translatedChapters = chs.count { !it.french && it.translated > 0 },
+                frenchChapters = openedNumbered.count { it.french }, translatedChapters = numbered.count { !it.french && it.translated > 0 },
+                onlyFrench = openedNumbered.isNotEmpty() && openedNumbered.all { it.french },
             )
         }.sortedByDescending { it.lastVisited }
 
@@ -520,6 +578,7 @@ data class BrowsingLibrary(
         for (f in finishedSeries) append("D\t${esc(f.key)}\t${f.markedAt}\t${f.chaptersAtMark}\n")
         for (t in translations) append("T\t${esc(t.url)}\t${t.percent}\t${t.updatedAt}\n")
         for (g in links) append("G\t${esc(g.key)}\t${esc(g.into)}\t${g.at}\n")
+        for (w in workPages) append("W\t${esc(w.url)}\t${esc(w.title)}\t${w.at}\n")
     }
 
     /** Chapitres connus par les listes de sites, dans leur propre fichier (ils peuvent être des milliers ; la bibliothèque, elle, s'écrit à chaque défilement). */
@@ -633,6 +692,7 @@ data class BrowsingLibrary(
             if (data.isNullOrBlank()) return BrowsingLibrary()
             val hist = ArrayList<VisitedPage>(); val favs = ArrayList<Favorite>(); val prog = ArrayList<ReadProgress>(); val sfavs = ArrayList<SeriesFavorite>(); val fin = ArrayList<SeriesFinished>(); val tr = ArrayList<TranslationProgress>()
             val links = ArrayList<SeriesLink>()
+            val works = ArrayList<WorkPage>()
             for (line in data.lines()) {
                 val p = line.split('\t')
                 try {
@@ -644,10 +704,11 @@ data class BrowsingLibrary(
                         p.size >= 4 && p[0] == "D" -> fin.add(SeriesFinished(unesc(p[1]), p[2].toLong(), p[3].toInt()))
                         p.size >= 4 && p[0] == "T" -> tr.add(TranslationProgress(unesc(p[1]), p[2].toInt().coerceIn(0, 100), p[3].toLong()))
                         p.size >= 4 && p[0] == "G" -> links.add(SeriesLink(unesc(p[1]), unesc(p[2]), p[3].toLong()))
+                        p.size >= 4 && p[0] == "W" -> works.add(WorkPage(unesc(p[1]), unesc(p[2]), p[3].toLong()))
                     }
                 } catch (_: Exception) {}
             }
-            return BrowsingLibrary(hist, favs, prog, sfavs, fin, tr.filter { it.percent > 0 }, links)
+            return BrowsingLibrary(hist, favs, prog, sfavs, fin, tr.filter { it.percent > 0 }, links, workPages = works)
         }
     }
 }

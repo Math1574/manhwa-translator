@@ -31,8 +31,10 @@ Une fois les modèles téléchargés, tout fonctionne sans connexion (hors charg
 - **Bibliothèque** : œuvres avec leur illustration, avancement par chapitre, reprise de la lecture, fiche d'œuvre avec synopsis en français ; accueil avec
   « reprendre » en un geste, œuvres en cours et tuiles de vos sites. Une œuvre lue **en VF sur un site de scans français** et **traduite** ailleurs n'a qu'une fiche :
   ses chapitres des deux sites y sont rangés dans l'ordre, chacun marqué de sa provenance (même titre : réunies d'elles-mêmes ; sinon « Regrouper avec… »).
-  Un chapitre en VF n'est jamais traduit (langue du site, puis texte lu sur les images ; ⋮ › « Site en VF » pour corriger). Tous les chapitres d'une œuvre
-  s'ajoutent d'un coup depuis la page de l'œuvre (« Non lus »). Sélection de plusieurs œuvres ou chapitres pour les retirer d'un coup ; vider le cache des
+  Dans la fiche, chapitres VF et chapitres traduits ont chacun leur partie, fermée par un raccourci vers la page de l'œuvre sur son site (non compté) ; plusieurs
+  œuvres se fusionnent depuis la sélection. Un chapitre en VF n'est jamais traduit (langue du site, puis texte lu sur les images ; ⋮ › « Site en VF » pour
+  corriger). Tous les chapitres d'une œuvre s'ajoutent d'un coup depuis la page de l'œuvre (« Non lus » ; une liste partielle est complétée d'après le modèle
+  d'adresse du site). Sélection de plusieurs œuvres ou chapitres pour les retirer d'un coup ; vider le cache des
   traductions efface aussi les « Traduit à N % » ; « Effacer l'historique de lecture » choisit ce qui part et sur quelle période.
 - **Lecture du texte** (OCR), plusieurs moteurs fusionnés : ML Kit, **PaddleOCR** (PP-OCRv5 pour l'anglais, le coréen et le japonais horizontal,
   PP-OCRv4 pour le chinois), un **détecteur de bulles et de texte** (RT-DETR) qui repère aussi le texte hors bulle, et **manga-ocr** pour le japonais vertical.

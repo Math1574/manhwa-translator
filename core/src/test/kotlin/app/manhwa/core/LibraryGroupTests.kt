@@ -167,10 +167,12 @@ fun libraryGroupTests() {
             "https://sushiscan.net/catalogue/" to "Catalogue",
         )
         val got = ChapterCatalog.pick(page, links, 5)
-        T.eq(listOf("https://sushiscan.net/solo-leveling-vf-chapitre-1/", "https://sushiscan.net/solo-leveling-vf-chapitre-2/", "https://sushiscan.net/solo-leveling-vf-chapitre-10/"), got.map { it.url })
+        // 1, 2 et 10 trouvés ; 3 à 9 complétés d'après le modèle d'adresse du site
+        T.eq((1..10).map { "https://sushiscan.net/solo-leveling-vf-chapitre-$it/" }, got.map { it.url })
+        T.eq("Chapitre 10", got.last().title)
         T.eq(emptyList<KnownChapter>(), ChapterCatalog.pick("https://sushiscan.net/", links, 5))
         val madara = ChapterCatalog.pick("https://site.fr/manga/solo-leveling/chapitre-3/", listOf("https://site.fr/manga/solo-leveling/chapitre-4/" to "Chapitre suivant", "https://site.fr/manga/solo-leveling/chapitre-2/" to "Précédent"), 5)
-        T.eq(2, madara.size)
+        T.eq(listOf(1, 2, 3, 4).map { "https://site.fr/manga/solo-leveling/chapitre-$it/" }, madara.map { it.url })
         T.ok(ChapterCatalog.COLLECT_JS.startsWith("(function(){") && ChapterCatalog.COLLECT_JS.contains("out.length>=6000"), "script de la page")
     }
     T.test("chapitres ajoutés d'un site : « non lus » dans la fiche, rien de compté comme ouvert, retirés avec la fiche") {
@@ -241,5 +243,67 @@ fun libraryGroupTests() {
         val eng = listOf("IS THIS REALLY THE MOUNT HUA SECT I KNEW BEFORE..?", "THIS IS THE WORK OF A DEMON! WHO DROWNED MOUNT HUA IN BLOOD?!", "WAIT, SOMEONE IS COMING.", "I DON'T WANT TO DIE! PLEASE SPARE ME!", "LE... LEAVE ME ALONE")
         val (f2, e2) = eng.map { PageLanguage.talkCounts(it) }.fold(0 to 0) { a, b -> (a.first + b.first) to (a.second + b.second) }
         T.ok(!PageLanguage.imagesFrench(f2, e2), "anglais : $f2/$e2")
+    }
+    T.test("liste complétée : modèle « /titre/N » confirmé par le texte des liens, identifiants refusés, modèles mêlés refusés, zéros gardés") {
+        val page = "https://rimu-scans.com/manga/murim-psychopath"
+        val first = "https://rimu-scans.com/read/murim-psychopath/1" to "Chapitre 1"
+        val last = "https://rimu-scans.com/read/murim-psychopath/42" to "Chapitre 42"
+        val got = ChapterCatalog.pick(page, listOf(first, last, "https://rimu-scans.com/read/murim-psychopath/41" to "Chapitre 41 - La fin ?"), 7)
+        T.eq(42, got.size); T.eq("https://rimu-scans.com/read/murim-psychopath/17", got[16].url)
+        // numéros d'adresse qui ne sont pas ceux des chapitres (identifiants) : rien n'est inventé
+        val ids = ChapterCatalog.pick(page, listOf("https://rimu-scans.com/read/murim-psychopath/9001" to "Chapitre 3", "https://rimu-scans.com/read/murim-psychopath/9002" to "Chapitre 4"), 7)
+        T.eq(2, ids.size)
+        // sans texte qui le confirme (« Précédent », « Suivant ») : seulement les liens trouvés
+        T.eq(2, ChapterCatalog.pick(page, listOf("https://rimu-scans.com/read/murim-psychopath/5" to "Précédent", "https://rimu-scans.com/read/murim-psychopath/7" to "Suivant"), 7).size)
+        // le mot « chapitre » dans l'adresse suffit : précédent / suivant d'une page de chapitre donnent tout ce qui précède
+        T.eq(8, ChapterCatalog.pick("https://site.fr/manga/x-saga/chapitre-7/", listOf("https://site.fr/manga/x-saga/chapitre-6/" to "Précédent", "https://site.fr/manga/x-saga/chapitre-8/" to "Suivant"), 7).size)
+        val padded = ChapterCatalog.pick("https://p.example/comics/zeta-run/", listOf("https://p.example/comics/zeta-run/chapter-003" to "3", "https://p.example/comics/zeta-run/chapter-005" to "5"), 7)
+        T.eq(listOf("001", "002", "003", "004", "005"), padded.map { it.url.takeLast(3) })
+        val mixed = ChapterCatalog.pick("https://m.example/comics/zeta-run/", listOf("https://m.example/comics/zeta-run/chapter-1" to "1", "https://m.example/comics/zeta-run/ch/9/read" to "9", "https://m.example/comics/zeta-run/chapter-3/" to "3"), 7)
+        T.eq(3, mixed.size)
+        val dec = ChapterCatalog.pick("https://d.example/comics/zeta-run/", listOf("https://d.example/comics/zeta-run/chapter-1" to "", "https://d.example/comics/zeta-run/chapter-4" to "", "https://d.example/comics/zeta-run/chapter-2.5" to ""), 7)
+        T.eq(listOf(1.0, 2.0, 2.5, 3.0, 4.0), dec.map { BrowsingLibrary.chapterLabel(it.url, "")!!.removePrefix("Chapitre ").toDouble() })
+    }
+    T.test("page de l'œuvre repérée dans une page de chapitre ; raccourci en bas de la liste de son site, jamais compté") {
+        val ch = "https://rimu-scans.com/read/murim-psychopath/1"
+        val links = listOf(
+            "https://rimu-scans.com/" to "Accueil", "https://rimu-scans.com/manga/murim-psychopath/commentaires" to "Commentaires",
+            "https://rimu-scans.com/manga/murim-psychopath" to "Murim Psychopath", "https://rimu-scans.com/manga/murim-psychopath?tab=chapitres" to "Chapitres",
+            "https://rimu-scans.com/read/murim-psychopath/2" to "Suivant", "https://rimu-scans.com/manga/autre-oeuvre" to "Autre",
+        )
+        val w = ChapterCatalog.workPage(ch, links, 9)!!
+        T.eq("https://rimu-scans.com/manga/murim-psychopath", w.url); T.eq("Murim Psychopath", w.title)
+        T.eq(null, ChapterCatalog.workPage(ch, links.filter { !it.first.endsWith("murim-psychopath") }, 9))
+        val asura = "https://asuracomic.net/series/murim-psychopath-ab12cd34"
+        var l = BrowsingLibrary().visit("$asura/chapter/49", "", 10).visit(asura, "Murim Psychopath | Asura Scans", 11).visit("$asura/chapter/50", "", 12)
+            .visit(ch, "", 20).setFrench(ch, true)
+        val kVf = "rimu-scans.com|murim psychopath"
+        T.ok(!l.hasWorkPage(kVf) && l.hasWorkPage("asuracomic.net|murim psychopath"), "page de l'œuvre connue d'un seul site")
+        l = l.setWorkPage(w)
+        T.ok(l.hasWorkPage(kVf), "repérée")
+        T.ok(l.setWorkPage(w) === l, "déjà retenue")
+        val chs = l.chapters(kVf)
+        val cuts = chs.filter { it.shortcut }
+        T.eq(2, cuts.size)
+        T.eq(setOf("Murim Psychopath | Asura Scans", "Murim Psychopath"), cuts.map { it.label }.toSet())
+        T.ok(cuts.single { it.key == kVf }.french && !cuts.single { it.key != kVf }.french, "le raccourci du site VF est VF")
+        val e = l.series().single()
+        T.eq(3, e.chapters); T.eq(1, e.frenchChapters); T.ok(!e.onlyFrench, "VF et traduit : pas « VF »")
+        T.eq(l, BrowsingLibrary.parse(l.serialize()))
+        T.eq(listOf("https://rimu-scans.com/manga/murim-psychopath", "https://rimu-scans.com/read/murim-psychopath", ch), l.catalogSources(kVf))
+        val vfOnly = BrowsingLibrary().visit(ch, "", 1).setFrench(ch, true)
+        T.ok(vfOnly.series().single().onlyFrench, "que du VF : « VF »")
+        T.ok(l.removeSeries(kVf).workPages.isEmpty(), "partie avec la fiche")
+    }
+    T.test("fusionner des œuvres choisies dans la liste ; titre d'une page arrivé après elle") {
+        val a = "https://a.test/manga/le-retour-du-heros/chapitre-1"; val b = "https://b.test/series/return-of-the-hero-ab12cd/chapter/2"; val c = "https://c.test/comics/third-way/chapter-3"
+        val l = BrowsingLibrary().visit(a, "", 1).visit(b, "", 2).visit(c, "", 3)
+        val ka = BrowsingLibrary.seriesKey(a)!!; val kb = BrowsingLibrary.seriesKey(b)!!; val kc = BrowsingLibrary.seriesKey(c)!!
+        val m = l.merge(listOf(ka, kb, kc), 9)
+        T.eq(1, m.series().size); T.eq(3, m.series().single().chapters)
+        T.ok(l.merge(listOf(ka), 9) === l, "une seule : rien à faire")
+        val t = l.visit("https://a.test/manga/le-retour-du-heros", "", 5).retitle("https://a.test/manga/le-retour-du-heros", "Le retour du héros - Scan VF")
+        T.eq("Le retour du héros - Scan VF", t.history.first().title); T.eq(1, t.history.first().visits)
+        T.ok(t.retitle("https://a.test/manga/le-retour-du-heros", " ") === t, "titre vide ignoré")
     }
 }
