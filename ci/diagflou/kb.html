@@ -23,12 +23,12 @@ document.addEventListener('focusin', function(e){ add('focusin', e.target.id || 
 document.addEventListener('focusout', function(e){ add('focusout', e.target.id || e.target.tagName); }, true);
 ['touchstart','touchend','click'].forEach(function(n){ document.addEventListener(n, function(e){ add(n, (e.target.id || e.target.tagName) + ' ' + Math.round((e.changedTouches ? e.changedTouches[0].clientY : e.clientY) || 0)); }, true); });
 addEventListener('focus', function(){ add('win-focus', ''); }); addEventListener('blur', function(){ add('win-blur', ''); });
-function open(delay){ var o = document.createElement('div'); o.className = 'ov'; o.id = 'ov';
+function openSearch(delay){ var o = document.createElement('div'); o.className = 'ov'; o.id = 'ov';
   var b = document.createElement('div'); b.className = 'bk'; b.id = 'bk'; b.addEventListener('click', function(){ o.remove(); document.body.style.overflow = ''; add('ferme', ''); });
   var p = document.createElement('div'); p.className = 'pn'; var i = document.createElement('input'); i.id = 'q'; i.placeholder = 'Rechercher une oeuvre'; p.appendChild(i);
   o.appendChild(b); o.appendChild(p); document.body.appendChild(o); document.body.style.overflow = 'hidden'; add('ouvert', delay);
   if (delay) setTimeout(function(){ i.focus(); }, delay); else i.focus(); }
-document.getElementById('t1').addEventListener('click', function(){ open(0); });
-document.getElementById('t2').addEventListener('click', function(){ open(50); });
-document.getElementById('t3').addEventListener('click', function(){ open(0); });
+document.getElementById('t1').addEventListener('click', function(){ openSearch(0); });
+document.getElementById('t2').addEventListener('click', function(){ openSearch(50); });
+document.getElementById('t3').addEventListener('click', function(){ openSearch(0); });
 </script></body></html>

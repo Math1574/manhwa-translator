@@ -64,7 +64,10 @@ object AdGuardScript {
     else note('pop-up', a ? a.href : u);
     return fakeWin();
   };
-  try { Object.defineProperty(window, 'open', { value: open2, writable: false, configurable: false }); } catch (e) { try { window.open = open2; } catch (e2) {} }
+  // non configurable (un script ne peut ni le supprimer ni le redéfinir), mais modifiable et énumérable comme l'original : une page qui déclare sa propre fonction
+  // globale « open » (function open() {…}) garde un script qui s'exécute (sinon tout son bloc de script échouait : « Cannot redefine property: open ») ; aucune fenêtre
+  // ne s'ouvre de toute façon (onCreateWindow les refuse toutes)
+  try { Object.defineProperty(window, 'open', { value: open2, writable: true, enumerable: true, configurable: false }); } catch (e) { try { window.open = open2; } catch (e2) {} }
 
   // 2. liens et superpositions
   function linkOf(n) { for (var i = 0; n && n !== document && i < 8; i++, n = n.parentNode) { if (n.tagName === 'A' && n.href) return n; } return null; }
