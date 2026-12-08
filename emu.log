@@ -1,0 +1,310 @@
+Success
+Physical size: 1080x2400
+Physical density: 420
+  Current WebView package (name, version): (com.google.android.webview, 113.0.5672.136)
+    Valid package com.google.android.webview (versionName: 113.0.5672.136, versionCode: 567263637, targetSdkVersion: 34) is  installed/enabled for all users
+com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+com.google.android.tts/com.google.android.apps.speech.tts.googletts.settings.asr.voiceime.VoiceInputMethodService
+[20:48:45] DevTools : webview_devtools_remote_5257
+[20:48:45] === état initial
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... ........ 0,0-1080,2209}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1994}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. ........ 0,0-1080,1845}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=3
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE|IS_FORWARD_NAVIGATION client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=false
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=DecorView@b9c362b[MainActivity]
+    mIsInputViewShown=false mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+{"actif":"BODY","focusPage":false,"hauteur":703,"vv":703,"ouvert":false,"ev":[]}
+[20:48:49] barre d'adresse : visible
+[20:48:50] === unités de hauteur d'écran
+{"vh":352,"dvh":352,"svh":352,"lvh":352,"innerHeight":703,"clientHeight":703}
+[20:48:50] === fenêtre comme celle de rimu (panneau limité à 85vh)
+[20:48:52] appui « Recherche D » en 540 1125
+{"vh":237,"dvh":237,"svh":237,"lvh":237,"innerHeight":473,"clientHeight":473,"panel":202}
+[20:48:57] VERDICT panneau : affiché
+rechargée
+[20:49:03] === témoin : barre d'adresse de l'application
+[20:49:05] appui « kb.html » en 424 200
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... .F...... 0,0-1080,1389 aid=1073741825}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. ........ 0,0-1080,1240 aid=1073741824}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=8
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... .F...... 0,0-1080,1389 aid=1073741825}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=androidx.compose.ui.text.input.NullableInputConnectionWrapperApi34@56ae8ad finished=false mParentInputMethodManager.isActive()=true mServedView=androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... .F...... 0,0-1080,1389 aid=1073741825}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 20:49:05.299  5257  5257 I ImeTracker: app.manhwa.translator:275f12d5: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT_BY_INSETS_API
+    log: 12-08 20:49:05.300  5257  5257 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... .F....ID 0,0-1080,2209 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT_BY_INSETS_
+    log: 12-08 20:49:05.347  5257  5257 I ImeTracker: app.manhwa.translator:dcb9cbc7: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:49:05.348  5257  5257 D InputMethodManager: showSoftInput() view=androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... .F...... 0,0-1080,2209 aid=1073741825} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:49:05.727  5257  5257 I ImeTracker: app.manhwa.translator:dcb9cbc7: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 20:49:06.055  5257  5257 I ImeTracker: app.manhwa.translator:275f12d5: onShown
+rechargée
+[20:49:16] === appui sur « Recherche A »
+[20:49:19] appui « Recherche A » en 540 388
+[20:49:22] barre d'adresse : visible
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... ........ 0,0-1080,1389 aid=1073741825}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=10
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@2601584 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 20:49:18.799  5257  5257 I ImeTracker: app.manhwa.translator:1c155014: onRequestHide at ORIGIN_CLIENT_HIDE_SOFT_INPUT reason HIDE_SOFT_INPUT_BY_INSETS_API
+    log: 12-08 20:49:18.799  5257  5257 I ImeTracker: app.manhwa.translator:1c155014: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 20:49:18.809  5257  5257 I ImeTracker: app.manhwa.translator:5a5a3b35: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:49:18.809  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:49:19.069  5257  5257 I ImeTracker: app.manhwa.translator:b6c683e2: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:49:19.076  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:49:19.639  5257  5257 I ImeTracker: app.manhwa.translator:b6c683e2: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 20:49:19.644  5257  5257 I ImeTracker: app.manhwa.translator:5a5a3b35: onShown
+{"actif":"q","focusPage":true,"hauteur":473,"vv":473,"ouvert":true,"ev":[[66,"vv","412x703"],[66,"resize","412x703"],[7051,"touchstart","t1 42"],[7052,"touchend","t1 42"],[7056,"win-focus",""],[7056,"click","t1 42"],[7057,"ouvert",0],[7061,"focusin","q"],[7618,"resize","412x391"],[7618,"vv","412x391"],[8089,"resize","412x473"],[8089,"vv","412x473"]]}
+[20:49:26] barre d'adresse : visible
+[20:49:26] VERDICT « Recherche A » : clavier ouvert
+[20:49:26] --- second appui, sur le champ de la fenêtre de recherche
+[20:49:28] appui « @EditText » en 540 520
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... ........ 0,0-1080,1389 aid=1073741825}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=10
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@2601584 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 20:49:28.603  5257  5257 I ImeTracker: app.manhwa.translator:a3805b7f: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:49:28.603  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:49:28.606  5257  5257 I ImeTracker: app.manhwa.translator:a3805b7f: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+{"actif":"q","focusPage":true,"hauteur":473,"vv":473,"ouvert":true,"ev":[[66,"resize","412x703"],[7051,"touchstart","t1 42"],[7052,"touchend","t1 42"],[7056,"win-focus",""],[7056,"click","t1 42"],[7057,"ouvert",0],[7061,"focusin","q"],[7618,"resize","412x391"],[7618,"vv","412x391"],[8089,"resize","412x473"],[8089,"vv","412x473"],[16869,"touchstart","q 93"],[16870,"touchend","q 93"],[16872,"click","q 92"]]}
+rechargée
+[20:49:38] === appui sur « Recherche B »
+[20:49:41] appui « Recherche B » en 540 576
+[20:49:44] barre d'adresse : visible
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... ........ 0,0-1080,1389 aid=1073741825}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=12
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@2601584 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 20:49:40.851  5257  5257 I ImeTracker: app.manhwa.translator:b9469ee1: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:49:40.851  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:49:41.554  5257  5257 I ImeTracker: app.manhwa.translator:1b1cf78: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:49:41.554  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:49:41.920  5257  5257 I ImeTracker: app.manhwa.translator:1b1cf78: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 20:49:41.922  5257  5257 I ImeTracker: app.manhwa.translator:b9469ee1: onShown
+{"actif":"q","focusPage":true,"hauteur":473,"vv":473,"ouvert":true,"ev":[[6544,"touchstart","t2 114"],[6557,"touchend","t2 114"],[6566,"click","t2 113"],[6566,"ouvert",50],[6617,"focusin","q"],[7680,"resize","412x391"],[7680,"vv","412x391"],[7843,"resize","412x473"],[7843,"vv","412x473"]]}
+[20:49:48] barre d'adresse : visible
+[20:49:48] VERDICT « Recherche B » : clavier ouvert
+[20:49:48] --- second appui, sur le champ de la fenêtre de recherche
+[20:49:50] appui « @EditText » en 540 520
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... ........ 0,0-1080,1389 aid=1073741825}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=12
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@2601584 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 20:49:50.591  5257  5257 I ImeTracker: app.manhwa.translator:df6840d3: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:49:50.591  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:49:50.596  5257  5257 I ImeTracker: app.manhwa.translator:df6840d3: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+{"actif":"q","focusPage":true,"hauteur":473,"vv":473,"ouvert":true,"ev":[[6544,"touchstart","t2 114"],[6557,"touchend","t2 114"],[6566,"click","t2 113"],[6566,"ouvert",50],[6617,"focusin","q"],[7680,"resize","412x391"],[7680,"vv","412x391"],[7843,"resize","412x473"],[7843,"vv","412x473"],[16377,"touchstart","q 93"],[16378,"touchend","q 93"],[16380,"click","q 92"]]}
+rechargée
+[20:50:01] === appui sur « Recherche C »
+[20:50:03] appui « Recherche C » en 540 763
+[20:50:06] barre d'adresse : visible
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... ........ 0,0-1080,1389 aid=1073741825}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=14
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@2601584 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 20:50:03.190  5257  5257 I ImeTracker: app.manhwa.translator:2c1b6ace: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:50:03.192  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:50:03.367  5257  5257 I ImeTracker: app.manhwa.translator:874f64f1: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:50:03.367  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:50:03.722  5257  5257 I ImeTracker: app.manhwa.translator:874f64f1: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 20:50:04.319  5257  5257 I ImeTracker: app.manhwa.translator:2c1b6ace: onShown
+{"actif":"q","focusPage":true,"hauteur":473,"vv":473,"ouvert":true,"ev":[[6543,"touchstart","t3 185"],[6549,"touchend","t3 185"],[6554,"focusin","t3"],[6555,"click","t3 185"],[6555,"ouvert",0],[6556,"focusout","t3"],[6558,"focusin","q"],[7565,"resize","412x391"],[7565,"vv","412x391"],[7738,"resize","412x473"],[7738,"vv","412x473"]]}
+[20:50:10] barre d'adresse : visible
+[20:50:11] VERDICT « Recherche C » : clavier ouvert
+[20:50:11] --- second appui, sur le champ de la fenêtre de recherche
+[20:50:13] appui « @EditText » en 540 520
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... ........ 0,0-1080,1389 aid=1073741825}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=14
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@2601584 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 20:50:13.142  5257  5257 I ImeTracker: app.manhwa.translator:ad28e442: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:50:13.142  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:50:13.145  5257  5257 I ImeTracker: app.manhwa.translator:ad28e442: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+{"actif":"q","focusPage":true,"hauteur":473,"vv":473,"ouvert":true,"ev":[[6543,"touchstart","t3 185"],[6549,"touchend","t3 185"],[6554,"focusin","t3"],[6555,"click","t3 185"],[6555,"ouvert",0],[6556,"focusout","t3"],[6558,"focusin","q"],[7565,"resize","412x391"],[7565,"vv","412x391"],[7738,"resize","412x473"],[7738,"vv","412x473"],[16538,"touchstart","q 93"],[16539,"touchend","q 93"],[16541,"click","q 92"]]}
+rechargée
+[20:50:23] === appui sur « @EditText »
+[20:50:25] appui « @EditText » en 540 944
+[20:50:28] barre d'adresse : visible
+    androidx.compose.ui.platform.AndroidComposeView{898b242 VFED..... ........ 0,0-1080,1389 aid=1073741825}
+    androidx.compose.ui.viewinterop.ViewFactoryHolder{1ced09c V.E...... ......I. 0,149-1080,1389}
+    android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    fallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@d4a5eff finished=false mParentInputMethodManager.isActive()=false mServedView=null}
+    mCurClient=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0} mCurSeq=16
+    mCurFocusedWindow=android.os.BinderProxy@384d0de softInputMode=STATE_UNSPECIFIED|ADJUST_RESIZE client=ClientState{f444b5e mUid=10192 mPid=5257 mSelfReportedDisplayId=0}
+    mInputShown=true
+    mFallbackInputConnection=RemoteInputConnectionImpl{connection=android.view.inputmethod.BaseInputConnection@585a2e finished=false mParentInputMethodManager.isActive()=true mServedView=null}
+    mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}
+    mServedInputConnection=RemoteInputConnectionImpl{connection=Tq0@2601584 finished=false mParentInputMethodManager.isActive()=true mServedView=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1240 aid=1073741824}}
+    mIsInputViewShown=true mStatusIcon=0
+    mCurrentFocus=Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeInputTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    imeControlTarget in display# 0 Window{e4c2bf u0 app.manhwa.translator/app.manhwa.MainActivity}
+    log: 12-08 20:50:25.368  5257  5257 I ImeTracker: app.manhwa.translator:f5082176: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:50:25.368  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:50:25.467  5257  5257 I ImeTracker: app.manhwa.translator:d51ecf86: onRequestShow at ORIGIN_CLIENT_SHOW_SOFT_INPUT reason SHOW_SOFT_INPUT
+    log: 12-08 20:50:25.468  5257  5257 D InputMethodManager: showSoftInput() view=android.webkit.WebView{b69a6d7 VFEDHVC.. .F...... 0,0-1080,1845 aid=1073741824} flags=0 reason=SHOW_SOFT_INPUT
+    log: 12-08 20:50:25.592  5257  5257 I ImeTracker: app.manhwa.translator:d51ecf86: onCancelled at PHASE_CLIENT_APPLY_ANIMATION
+    log: 12-08 20:50:25.900  5257  5257 I ImeTracker: app.manhwa.translator:f5082176: onShown
+{"actif":"real","focusPage":true,"hauteur":473,"vv":473,"ouvert":false,"ev":[[6528,"touchstart","real 254"],[6529,"touchend","real 254"],[6532,"focusin","real"],[6534,"click","real 254"],[6810,"resize","412x391"],[6810,"vv","412x391"],[7098,"resize","412x473"],[7098,"vv","412x473"]]}
+[20:50:32] barre d'adresse : visible
+[20:50:32] VERDICT « @EditText » : clavier ouvert
+[20:50:34] === journal de bug
+entrées : 96 {'session': 1, 'vue-web': 1, 'onglet': 1, 'etat-page': 7, 'page-debut': 6, 'navigation': 6, 'page-fin': 6, 'erreur-http': 1, 'focus': 2, 'clavier-demande': 6, 'appui': 8, 'fenetre-site': 4, 'clavier-page': 1, 'taille-vue': 24, 'clavier': 12, 'lien': 5, 'totaux-page': 5}
+  session : {"build": 317, "android": "14", "sdk": 34, "appareil": "Google sdk_gphone64_x86_64 (emu64xa)", "marque": "google", "systeme": "sdk_gphone64_x86_64-userdebug 14 UE1A.230829.050 12077443 dev-keys", "ecran": "1080x2209 px, densité 2.625, 411x842 dp", "echellePolice": 1, "vueWeb": "com.google.android.we
+  vue-web : {"scriptAuDebut": true, "fenetresMultiples": true, "zoomTexte": 100, "vueLarge": true, "vueEnsemble": true, "bloqueurParDefaut": true, "filtres": "Chargement des listes de filtres…"}
+  onglet : {"onglet": "Lecture"}
+  etat-page : journal activé | vue 1080x1845 remplir x remplir | page script de page absent
+  page-debut : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": false, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "
+  page-fin : {"url": "http://10.0.2.2:8000/kb.html", "annoncee": "http://10.0.2.2:8000/kb.html", "titre": "Clavier", "duree": 94, "bloquesSurLaPage": 0}
+  etat-page : fin de chargement | vue 1080x1845 remplir x remplir | page {'vh50': 352, 'dvh50': 352, 'fenetre': '412x703', 'actif': 'body « Recherche A div focus direct R »'}
+  focus : {"vueWeb": "gagné", "avant": "aucun", "apres": "WebView", "url": "http://10.0.2.2:8000/kb.html"}
+  clavier-demande : {"accepte": true, "focusVue": true, "fenetreActive": true, "url": "http://10.0.2.2:8000/kb.html"}
+  appui : {"cible": "div#t4.row « Recherche D panneau 85vh »", "x": 206, "y": 323, "decision": "le site a répondu (champ avec le curseur)", "url": "http://10.0.2.2:8000/kb.html", "barresRangees": false, "pleinEcran": false, "clavier": false}
+  clavier-demande : {"accepte": true, "focusVue": true, "fenetreActive": true, "url": "http://10.0.2.2:8000/kb.html"}
+  fenetre-site : 50vh 352 fenêtre 412x703 | calque [0, 0, 412, 703]
+  taille-vue : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  clavier : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  taille-vue : {"vue": "1080x1240", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1240", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  taille-vue : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  clavier : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  taille-vue : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  page-debut : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  page-fin : {"url": "http://10.0.2.2:8000/kb.html", "annoncee": "http://10.0.2.2:8000/kb.html", "titre": "Clavier", "duree": 20, "bloquesSurLaPage": 0}
+  etat-page : fin de chargement | vue 1080x1845 remplir x remplir | page {'vh50': 352, 'dvh50': 352, 'fenetre': '412x703', 'actif': 'body « Recherche A div focus direct R »'}
+  taille-vue : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": false, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran"
+  clavier : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": false, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran"
+  taille-vue : {"vue": "1080x1240", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1240", "ecranXY": "0,277", "focusVue": false, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran"
+  taille-vue : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": false, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "
+  clavier : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": false, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "
+  taille-vue : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": false, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "
+  totaux-page : {"url": "http://10.0.2.2:8000/kb.html", "lien (total)": 1, "erreur-http": 1, "appui (total)": 1, "lien": 1, "erreur-http (total)": 1, "appui": 1}
+  page-debut : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": false, "fenetreActive": true, "affichee": true, "progression": 0, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "me
+  page-fin : {"url": "http://10.0.2.2:8000/kb.html", "annoncee": "http://10.0.2.2:8000/kb.html", "titre": "Clavier", "duree": 325, "bloquesSurLaPage": 0}
+  etat-page : fin de chargement | vue 1080x1845 remplir x remplir | page {'vh50': 352, 'dvh50': 352, 'fenetre': '412x703', 'actif': 'body « Recherche A div focus direct R »'}
+  focus : {"vueWeb": "gagné", "avant": "AndroidComposeView", "apres": "WebView", "url": "http://10.0.2.2:8000/kb.html"}
+  clavier-demande : {"accepte": true, "focusVue": true, "fenetreActive": true, "url": "http://10.0.2.2:8000/kb.html"}
+  totaux-page : {"url": "http://10.0.2.2:8000/kb.html", "lien (total)": 1, "lien": 1}
+  appui : {"cible": "div#t1.row « Recherche A div focus direct »", "x": 206, "y": 42, "decision": "le site a répondu (champ avec le curseur)", "url": "http://10.0.2.2:8000/kb.html", "barresRangees": false, "pleinEcran": false, "clavier": false}
+  taille-vue : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  clavier : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  taille-vue : {"vue": "1080x1240", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1240", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  fenetre-site : 50vh 237 fenêtre 412x473 | calque [0, 0, 412, 473]
+  appui : {"cible": "input#q", "x": 206, "y": 93, "decision": "pour le site (champ avec le curseur)", "url": "http://10.0.2.2:8000/kb.html", "barresRangees": false, "pleinEcran": false, "clavier": true}
+  taille-vue : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  clavier : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  taille-vue : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  page-debut : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  page-fin : {"url": "http://10.0.2.2:8000/kb.html", "annoncee": "http://10.0.2.2:8000/kb.html", "titre": "Clavier", "duree": 7, "bloquesSurLaPage": 0}
+  etat-page : fin de chargement | vue 1080x1845 remplir x remplir | page {'vh50': 352, 'dvh50': 352, 'fenetre': '412x703', 'actif': 'body « Recherche A div focus direct R »'}
+  clavier-demande : {"accepte": true, "focusVue": true, "fenetreActive": true, "url": "http://10.0.2.2:8000/kb.html"}
+  totaux-page : {"url": "http://10.0.2.2:8000/kb.html", "lien (total)": 1, "appui (total)": 2, "lien": 1, "appui": 2}
+  appui : {"cible": "div#t2.row « Recherche B div focus 50 ms »", "x": 206, "y": 114, "decision": "le site a répondu (champ avec le curseur)", "url": "http://10.0.2.2:8000/kb.html", "barresRangees": false, "pleinEcran": false, "clavier": false}
+  taille-vue : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  clavier : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  taille-vue : {"vue": "1080x1240", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1240", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  fenetre-site : 50vh 237 fenêtre 412x473 | calque [0, 0, 412, 473]
+  appui : {"cible": "input#q", "x": 206, "y": 93, "decision": "pour le site (champ avec le curseur)", "url": "http://10.0.2.2:8000/kb.html", "barresRangees": false, "pleinEcran": false, "clavier": true}
+  taille-vue : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  clavier : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  taille-vue : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  page-debut : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  page-fin : {"url": "http://10.0.2.2:8000/kb.html", "annoncee": "http://10.0.2.2:8000/kb.html", "titre": "Clavier", "duree": 248, "bloquesSurLaPage": 0}
+  etat-page : fin de chargement | vue 1080x1845 remplir x remplir | page {'vh50': 352, 'dvh50': 352, 'fenetre': '412x703', 'actif': 'body « Recherche A div focus direct R »'}
+  totaux-page : {"url": "http://10.0.2.2:8000/kb.html", "lien (total)": 1, "appui (total)": 2, "lien": 1, "appui": 2}
+  appui : {"cible": "button#t3.row « Recherche C bouton focus direc »", "x": 206, "y": 185, "decision": "pour le site (balise button)", "url": "http://10.0.2.2:8000/kb.html", "barresRangees": false, "pleinEcran": false, "clavier": false}
+  clavier-demande : {"accepte": true, "focusVue": true, "fenetreActive": true, "url": "http://10.0.2.2:8000/kb.html"}
+  taille-vue : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  clavier : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  taille-vue : {"vue": "1080x1240", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1240", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  fenetre-site : 50vh 237 fenêtre 412x473 | calque [0, 0, 412, 473]
+  appui : {"cible": "input#q", "x": 206, "y": 93, "decision": "pour le site (champ avec le curseur)", "url": "http://10.0.2.2:8000/kb.html", "barresRangees": false, "pleinEcran": false, "clavier": true}
+  taille-vue : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  clavier : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  taille-vue : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  page-debut : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  page-fin : {"url": "http://10.0.2.2:8000/kb.html", "annoncee": "http://10.0.2.2:8000/kb.html", "titre": "Clavier", "duree": 185, "bloquesSurLaPage": 0}
+  etat-page : fin de chargement | vue 1080x1845 remplir x remplir | page {'vh50': 352, 'dvh50': 352, 'fenetre': '412x703', 'actif': 'body « Recherche A div focus direct R »'}
+  totaux-page : {"url": "http://10.0.2.2:8000/kb.html", "lien (total)": 1, "appui (total)": 2, "lien": 1, "appui": 2}
+  appui : {"cible": "input#real", "x": 206, "y": 254, "decision": "pour le site (balise input)", "url": "http://10.0.2.2:8000/kb.html", "barresRangees": false, "pleinEcran": false, "clavier": false}
+  clavier-demande : {"accepte": true, "focusVue": true, "fenetreActive": true, "url": "http://10.0.2.2:8000/kb.html"}
+  taille-vue : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  clavier : {"vue": "1080x1025", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1025", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  taille-vue : {"vue": "1080x1240", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1240", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "ouvert (883 px)", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran":
+  taille-vue : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  clavier : {"vue": "1080x2060", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x2060", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+  taille-vue : {"vue": "1080x1845", "parametres": "remplir x remplir", "parent": "ViewFactoryHolder 1080x1845", "ecranXY": "0,277", "focusVue": true, "fenetreActive": true, "affichee": true, "progression": 100, "clavier": "fermé", "barresSysteme": "haut 128, bas 63", "barresRangees": false, "pleinEcran": false, "m
+VERDICT journal de bug : rempli (session, pages, appuis, 50vh = [352])
+[20:50:36] fin
