@@ -34,6 +34,12 @@ sleep 5
 SOCK=$(adb shell cat /proc/net/unix | grep -o "webview_devtools_remote_[0-9]*" | head -1)
 log "DevTools : $SOCK"; adb forward tcp:9222 localabstract:$SOCK
 log "=== état initial"; focus; ime; state; bars init; shot 00-initial
+# unités de hauteur d'écran (50vh, 50dvh, 50svh, 50lvh) : la moitié de la vue web attendue, 0 si la vue web calcule la page sur une hauteur nulle
+log "=== unités de hauteur d'écran"; cdp "JSON.stringify(window.__units && window.__units())"
+log "=== fenêtre comme celle de rimu (panneau limité à 85vh)"; adb logcat -c
+tapAt panneau "Recherche D"; sleep 2.5; cdp "JSON.stringify(window.__units && window.__units())"; shot 05-panneau
+if [ "$(node ci/diagflou/cdp.mjs "String((window.__units && window.__units().panel) || 0)")" -gt 40 ] 2>/dev/null; then log "VERDICT panneau : affiché"; else log "VERDICT panneau : ÉCRASÉ"; fi
+adb shell input keyevent KEYCODE_BACK; sleep 1; cdp "location.reload(); 'rechargée'"; sleep 4
 
 # témoin : la barre d'adresse de l'application (champ Compose) ouvre-t-elle le clavier ?
 log "=== témoin : barre d'adresse de l'application"; adb logcat -c

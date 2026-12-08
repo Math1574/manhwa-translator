@@ -654,12 +654,19 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
     // ---------- navigateur ----------
 
+    private fun fillParent() = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+
     @SuppressLint("SetJavaScriptEnabled")
     fun obtainWebView(c: Context): WebView {
-        webView?.let { (it.parent as? ViewGroup)?.removeView(it); return it }
+        webView?.let { (it.parent as? ViewGroup)?.removeView(it); it.layoutParams = fillParent(); return it }
         // sert uniquement à relire les images que la page a chargées (prise locale réservée à cette application) ; voir CdpClient
         WebView.setWebContentsDebuggingEnabled(true)
         val wv = WebView(c)
+        // Hauteur « remplir le parent » déclarée à la vue web, et non celle par défaut d'une vue ajoutée sans paramètres (« s'adapter au contenu ») : avec celle-ci,
+        // la vue web calcule la page sur une hauteur de fenêtre NULLE (réglage interne « force zero layout height ») et toutes les tailles en hauteur d'écran
+        // (vh, dvh, svh) des sites valaient 0. Les fenêtres de recherche et les listes de chapitres, limitées à « 80 % de la hauteur de l'écran », s'ouvraient
+        // écrasées à 2 pixels (leur bordure) : on ne voyait que leur voile flou ou un fin trait.
+        wv.layoutParams = fillParent()
         // un profil Ninja laissé par une session interrompue est supprimé une fois par lancement
         if (!leftoversPurged && ninjaProfile == null) { leftoversPurged = true; Ninja.purgeLeftovers() }
         // mode Ninja : navigateur isolé (cookies, cache, stockage des sites, historique à part) ; à faire avant tout autre appel à la vue. Impossible : le mode est quitté, on ne navigue jamais dans le profil habituel
