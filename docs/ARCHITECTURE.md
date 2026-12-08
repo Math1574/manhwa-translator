@@ -39,11 +39,16 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
 
 ## Navigateur
 - Bloqueur (`FilterEngine`, `AdBlocker`, `NavigationPolicy`, `AdGuardScript`) : listes uBlock Origin / EasyList / HaGeZi réassemblées chaque semaine
-  (`tools/adblock/build_lists.py`, workflow `adblock-lists.yml`), pop-ups, redirections, superpositions ; réglable par site. Le script de garde garde deux
-  protections même bloqueur éteint : les transitions animées des sites (View Transitions) sont neutralisées (interrompues par le redimensionnement de la vue, elles
-  laissaient une page figée et floue), et une page qui reste floue ou voilée sans rien dessus (mur vide, flou resté sur la page, fenêtre native vide) est remise nette
-  après trois contrôles de suite et notée au journal (`ecran-flou`). Une erreur HTTP de la page principale (503 d'un contrôle anti-robot…) ne montre sa bannière que
-  si la page reste vide (`Controller.judgeHttpError`). Banc d'essai du script de garde dans un vrai Chrome : `ci/guardjs/run.mjs`.
+  (`tools/adblock/build_lists.py`, workflow `adblock-lists.yml`), pop-ups, redirections, superpositions ; réglable par site. Le script de garde neutralise, même
+  bloqueur éteint, les transitions animées des sites (View Transitions), qu'un redimensionnement de la vue interrompait. Une erreur HTTP de la page principale (503 d'un
+  contrôle anti-robot…) ne montre sa bannière que si la page reste vide (`Controller.judgeHttpError`).
+- Fenêtres des sites (recherche, liste des chapitres) : quand le site met le curseur dans un de ses champs juste après un appui, le script de page demande le clavier
+  (`AndroidMT.wantKeyboard` → `Controller.showPageKeyboard`) : la vue web ne l'ouvre d'elle-même que pour un appui posé sur le champ (Chrome, lui, l'ouvre). Un appui
+  auquel le site répond (fenêtre qui s'ouvre ou se ferme, défilement bloqué, champ qui a le focus, commande fixe ou icône du site) ne range ni ne ressort les barres :
+  elles changeaient la taille de la page au moment même où le site posait sa fenêtre. Journal : `fenetre-site` (structure de la fenêtre d'un site ouverte par un appui,
+  champ actif, clavier, barres) et `clavier-page` (le clavier demandé ne s'est pas ouvert). Le script de garde laisse `window.open` modifiable : une page qui déclare
+  sa propre fonction `open` garde un script qui s'exécute. Banc d'essai des scripts injectés dans un vrai Chrome : `ci/guardjs/run.mjs` ; diagnostic sur émulateur
+  (le clavier s'ouvre-t-il ? les barres bougent-elles ?) : `ci/diagflou/emu.sh`.
 - Bibliothèque (`Library`, `SeriesStore`, illustrations `CoverArt` / AniList), mode Ninja (`Ninja.kt` : rien d'enregistré), mises à jour (`Updater`, `Updates`).
   Une fiche réunit les œuvres de même titre (site et mentions « VF », « scan » ignorés) et celles regroupées à la main (`SeriesLink`) ; la langue de chaque page
   (`PageLanguage` : langue déclarée et mots du site, puis mots lus sur les images) range ses chapitres comme « VF » ; un chapitre VF n'est jamais traduit (garde

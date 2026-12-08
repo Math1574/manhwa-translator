@@ -1,11 +1,13 @@
-// Banc d'essai du script de garde (app/src/main/kotlin/app/manhwa/AdGuardScript.kt) dans un vrai Chrome sans fenêtre.
-// Il extrait le script du source Kotlin (c'est donc bien celui qui est livré), le joue sur des pages de test avec un faux pont `AndroidMT`, et vérifie :
-//   - les transitions animées (View Transitions) : le rappel du site est appelé, ses promesses tenues, et plus rien ne fige la page ;
-//   - les écrans flous ou voilés sans rien dessus (mur vide, flou resté sur la page, fenêtre native vide) : retirés ou remis nets, après trois contrôles de suite ;
-//   - les vraies fenêtres (menu, recherche, liste de chapitres, fenêtre native avec contenu), les pages sombres et les pages de chargement : laissées telles quelles.
-// Il vérifie aussi le script qui juge si une page en erreur HTTP (503, 403…) a quelque chose à lire (`HTTP_PROBE_JS` de Controller.kt : la bannière d'erreur n'est montrée que si la page est vide).
+// Banc d'essai des scripts injectés dans les pages, dans un vrai Chrome sans fenêtre (écran de téléphone, toucher). Les scripts sont extraits des sources Kotlin : ce sont
+// bien ceux qui sont livrés. Avec un faux pont `AndroidMT`, il vérifie :
+//   - script de garde (AdGuardScript.kt) : les transitions animées (View Transitions) rappellent le site, tiennent leurs promesses et ne figent plus la page ;
+//   - script de page (Overlay.kt, PageScript) : un appui simple sur la page montre ou masque les barres de l'application, mais pas un appui auquel le site répond
+//     (sa recherche ou sa liste des chapitres qui s'ouvre, sa fenêtre qui se ferme, ses commandes fixes, ses icônes, un champ qui a le focus) ; le clavier est
+//     demandé quand le site met le curseur dans un champ juste après un appui (comme Chrome), jamais sans appui ;
+//   - la sonde qui juge si une page en erreur HTTP (503, 403…) a quelque chose à lire (`HTTP_PROBE_JS` de Controller.kt : la bannière d'erreur n'est montrée que si
+//     la page est vide).
 // Usage : node ci/guardjs/run.mjs   (variable CHROME : chemin du navigateur, `google-chrome` par défaut ; Node 22 ou plus). Pas branché sur la CI : à lancer à la main après une
-// modification du script de garde.
+// modification de ces scripts.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,18 +16,26 @@ import http from 'node:http';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const here = path.dirname(new URL(import.meta.url).pathname);
-const src = fs.readFileSync(path.join(here, '../../app/src/main/kotlin/app/manhwa/AdGuardScript.kt'), 'utf8');
-const real = /val JS: String = """([\s\S]*?)"""/.exec(src)[1];
-const probeJs = /val HTTP_PROBE_JS = """([\s\S]*?)"""/.exec(fs.readFileSync(path.join(here, '../../app/src/main/kotlin/app/manhwa/Controller.kt'), 'utf8'))[1];
-const fast = real.replace('[800, 2400, 4500]', '[80, 240, 450]');      // mêmes contrôles, délais divisés par dix, pour la plupart des scénarios
-if (fast === real) throw new Error('les délais des contrôles ont changé : adapter ce banc d\'essai');
+const src = f => fs.readFileSync(path.join(here, '../../app/src/main/kotlin/app/manhwa/', f), 'utf8');
+const guardJs = /val JS: String = """([\s\S]*?)"""/.exec(src('AdGuardScript.kt'))[1];
+const pageJs = /val INJECT = """([\s\S]*?)"""/.exec(src('Overlay.kt'))[1];
+const probeJs = /val HTTP_PROBE_JS = """([\s\S]*?)"""/.exec(src('Controller.kt'))[1];
 
 // ---------- pages de test ----------
 const css = 'body{margin:0;font:16px sans-serif;background:#fff;color:#000}';
-const head = '<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">';
+const head = '<!doctype html><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1">';
 const long = '<p>' + 'Texte de la page. '.repeat(60) + '</p>';
-const veil = '#veil{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);z-index:9999}';
-const tall = "<body style='min-height:200vh'>";
+// fenêtre de recherche d'un site « application » : voile flou plein écran, panneau avec un champ, défilement bloqué ; ouverte par un élément sans balise de bouton
+const searchJs = `<script>
+function openSearch(delay){ var w = document.createElement('div'); w.id = 'ov'; w.style.cssText = 'position:fixed;inset:0;z-index:100';
+  var b = document.createElement('div'); b.id = 'bk'; b.style.cssText = 'position:absolute;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(8px)';
+  b.addEventListener('click', function(){ w.remove(); document.body.style.overflow = ''; });
+  var p = document.createElement('div'); p.style.cssText = 'position:relative;margin:64px 16px 0;background:#222;padding:10px';
+  var i = document.createElement('input'); i.id = 'q'; i.placeholder = 'Rechercher'; p.appendChild(i); w.appendChild(b); w.appendChild(p); document.body.appendChild(w);
+  document.body.style.overflow = 'hidden'; if (delay) setTimeout(function(){ i.focus(); }, delay); else i.focus(); }
+document.getElementById('trig').addEventListener('click', function(){ openSearch(0); });
+document.getElementById('trig2').addEventListener('click', function(){ openSearch(60); });
+</script>`;
 const pages = {
   'shim.html': head + `<body>${long}<script>window.res={};
 var t=document.startViewTransition(function(){res.cb=(res.cb||0)+1;});
@@ -34,24 +44,19 @@ var t2=document.startViewTransition({update:function(){res.cb2=1;return new Prom
 t2.finished.then(function(){res.fin2=1});
 var t3=document.startViewTransition(function(){throw new Error('boom')}); t3.finished.catch(function(e){res.err3=String(e)});
 res.sync=res.cb||0; res.hasTypes=(t.types instanceof Set); res.skip=typeof t.skipTransition;</script>`,
-  'wall.html': head + `<style>${css} ${veil}</style>${tall}${long}<div id=veil></div>`,
-  'modal.html': head + `<style>${css} ${veil} #dlg{position:fixed;left:10%;right:10%;top:25%;height:50%;background:#fff;z-index:10000;padding:12px}</style><body>${long}<div id=veil></div><div id=dlg><input id=q placeholder='Rechercher'><p>Résultats</p></div>`,
-  'modal-wrap.html': head + `<style>${css} ${veil} #dlg{margin:60px auto;width:80%;background:#fff;padding:12px}</style><body>${long}<div id=veil><div id=dlg><input id=q><p>Chapitres : 1 2 3</p></div></div>`,
-  'bodyblur.html': head + `<style>${css} body{filter:blur(6px)}</style>${tall}${long}`,
-  'bodyblur-short.html': head + '<style>body{margin:0;font:16px sans-serif;filter:blur(6px)}</style><body><p>Court</p>',
-  'blur0.html': head + `<style>${css} body{filter:blur(0px)}</style>${tall}${long}`,
-  'wrapblur-modal.html': head + `<style>${css} #page{filter:blur(6px)} #dlg{position:fixed;left:5%;right:5%;top:20%;height:60%;background:#fff;z-index:10}</style>${tall}<div id=page>${long}</div><div id=dlg><input><p>Recherche</p></div>`,
-  'wrapblur-dead.html': head + `<style>${css} #page{filter:blur(6px)}</style>${tall}<div id=page>${long}</div>`,
-  'dialog-dead.html': head + `<style>${css} dialog{border:0;padding:0;background:transparent;width:0;height:0} dialog::backdrop{background:rgba(0,0,0,.5);backdrop-filter:blur(8px)}</style><body>${long}<dialog id=d></dialog><script>document.getElementById('d').showModal()</script>`,
-  'dialog-live.html': head + `<style>${css} dialog{width:80%;padding:12px} dialog::backdrop{background:rgba(0,0,0,.5);backdrop-filter:blur(8px)}</style><body>${long}<dialog id=d><input><p>Recherche</p></dialog><script>document.getElementById('d').showModal()</script>`,
-  'dark.html': head + `<style>body{margin:0;font:16px sans-serif;background:#111;color:#eee} #app{position:absolute;top:0;left:0;width:100%;min-height:100vh;background:#111}</style><body style='min-height:200vh'><div id=app>${long}</div>`,
-  'spinner.html': head + `<style>${css} #ld{position:fixed;inset:0;background:rgba(255,255,255,.8);z-index:99;display:flex;align-items:center;justify-content:center}</style><body>${long}<div id=ld><svg width=40 height=40><circle cx=20 cy=20 r=15 stroke=#000 fill=none /></svg></div>`,
-  'wall-iframe-blocked.html': head + `<style>${css} #veil{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999} #veil iframe{width:90%;height:60%;margin:20px}</style><body>${long}<div id=veil><iframe src='/blocked-ad.html'></iframe></div>`,
-  'wall-iframe-live.html': head + `<style>${css} #veil{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999} #veil iframe{width:90%;height:60%;margin:20px}</style><body>${long}<div id=veil><iframe src='/live-ad.html'></iframe></div>`,
-  'blocked-ad.html': '<!doctype html><body></body>',
-  'live-ad.html': '<!doctype html><body><p>Annonce</p></body>',
-  'x.html': '<!doctype html><style>@view-transition{navigation:auto}</style><body><a id=go href="y.html">aller</a>',
+  'x.html': '<!doctype html><style>@view-transition{navigation:auto}</style><body><a id="go" href="y.html">aller</a>',
   'y.html': '<!doctype html><style>@view-transition{navigation:auto}</style><body>page y<script>addEventListener("pagereveal",function(e){var v=e.viewTransition;if(!v){sessionStorage.r="none";return}sessionStorage.r="transition";v.ready.then(function(){sessionStorage.r="ready"},function(x){sessionStorage.r="rejected:"+x.name})})</script>',
+  // page de site : en-tête collé avec une icône, une commande « Rechercher » en div, une seconde qui met le curseur un peu après, du texte, un champ ordinaire
+  'site.html': head + `<style>${css} header{position:sticky;top:0;height:56px;background:#333;display:flex;justify-content:flex-end;align-items:center;padding:0 12px}
+    #trig,#trig2{margin:16px;padding:14px;background:#ddd} #txt{margin:16px} #field{display:block;margin:16px;width:80%;font-size:16px}</style><body style="min-height:2400px">
+    <header><svg id="ico" width="32" height="32" viewBox="0 0 32 32"><circle cx="14" cy="14" r="9" stroke="#fff" stroke-width="3" fill="none"/></svg></header>
+    <div id="trig">Rechercher une œuvre</div><div id="trig2">Liste des chapitres</div><div id="txt">${long}</div><input id="field" placeholder="Champ">${searchJs}`,
+  // liseuse qui fait défiler ses pages dans un cadre fixe plein écran
+  'reader.html': head + `<style>${css} #rd{position:fixed;inset:0;overflow-y:auto} #rd p{margin:16px}</style><body><div id="rd">${long}${long}</div>`,
+  // page qui déclare sa propre fonction globale « open » (le script de garde ne doit pas faire échouer son script)
+  'open.html': head + `<body><script>window.ok1 = 1; function open(){ return 'site'; } window.ok2 = 2;</script>`,
+  // champ mis en avant par la page au chargement, sans appui
+  'autofocus.html': head + `<style>${css}</style><body>${long}<input id="af" placeholder="Recherche"><script>setTimeout(function(){ document.getElementById('af').focus(); }, 300);</script>`,
 };
 const server = http.createServer((req, res) => {
   const body = pages[decodeURIComponent(req.url.split('?')[0]).slice(1)];
@@ -76,70 +81,97 @@ ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && 
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const ev = async expr => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails).slice(0, 300)); return r.result.result.value; };
 await send('Page.enable'); await send('Runtime.enable');
-await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 860, deviceScaleFactor: 2, mobile: true });
+await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 2, mobile: true });
+await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
 
-// faux pont de l'application
-const mock = `window.__calls=[];window.__blocked=[${JSON.stringify(origin + '/blocked-ad.html')}];window.__errs=[];addEventListener('error',function(e){window.__errs.push(String(e.message))});
-window.AndroidMT={adsOn:function(){return true},cosmeticCss:function(){return ''},adBlocked:function(){},genuineLink:function(){},wall:function(s){window.__calls.push(JSON.parse(s))},wasBlocked:function(u){return window.__blocked.indexOf(u)>=0}};`;
-let scriptId = null;
-async function inject(source) {
-  if (scriptId) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: scriptId });
-  scriptId = source ? (await send('Page.addScriptToEvaluateOnNewDocument', { source })).result.identifier : null;
+// faux pont de l'application : ce que les scripts lui demandent est noté
+const mock = `window.__calls=[];window.__errs=[];addEventListener('error',function(e){window.__errs.push(String(e.message))});
+window.AndroidMT={adsOn:function(){return true},cosmeticCss:function(){return ''},adBlocked:function(){},genuineLink:function(){},
+  onTap:function(){window.__calls.push('tap')},wantKeyboard:function(){window.__calls.push('clavier')},leftField:function(){},siteWindow:function(s){(window.__sw=window.__sw||[]).push(JSON.parse(s))},
+  onScrollDir:function(){},onProgress:function(){},onBottom:function(){},
+  onViewport:function(){},onPeek:function(){},onPeekEmpty:function(){},onPeekGone:function(){},onErase:function(){},onDiscard:function(){},onImagesChanged:function(){},onB64:function(){}};`;
+let scriptIds = [];
+async function inject(sources) {
+  for (const s of scriptIds) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: s });
+  scriptIds = [];
+  for (const s of sources) scriptIds.push((await send('Page.addScriptToEvaluateOnNewDocument', { source: s })).result.identifier);
 }
-async function open(name, source) { await inject(source); await send('Page.navigate', { url: origin + '/' + name }); await sleep(700); }
-const click = () => ev(`document.body.dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+async function open(name, sources) { await inject(sources); await send('Page.navigate', { url: origin + '/' + name }); await sleep(700); }
+async function tapAt(x, y) {
+  await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y, radiusX: 2, radiusY: 2, force: 1, id: 1 }] });
+  await sleep(60);
+  await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+async function tapEl(sel) {
+  const r = JSON.parse(await ev(`JSON.stringify((function(){ var el = document.querySelector(${JSON.stringify(sel)}), r = el.getBoundingClientRect();
+    if (r.top < 60 || r.top > innerHeight - 80) { el.scrollIntoView({block: 'center'}); r = el.getBoundingClientRect(); } return [r.left + r.width / 2, r.top + Math.min(r.height / 2, 30)]; })())`));
+  await sleep(150); await tapAt(r[0], r[1]);
+}
+const calls = async () => JSON.parse(await ev('JSON.stringify(window.__calls.splice(0))'));
 const results = []; let failed = 0;
 function check(name, ok, detail) { results.push((ok ? 'OK     ' : 'ÉCHEC  ') + name + (ok ? '' : '  → ' + JSON.stringify(detail))); if (!ok) failed++; }
 
 try {
   // 1. transitions animées
-  await open('shim.html', mock + fast); await sleep(400);
-  const j1 = JSON.parse(await ev('JSON.stringify({res:res,guard:window.__mtGuard,errs:window.__errs})'));
+  await open('shim.html', [mock, guardJs]); await sleep(400);
+  const j1 = JSON.parse(await ev('JSON.stringify({res:res,errs:window.__errs})'));
   check('transition : rappel appelé après le code courant, promesses tenues', j1.res.cb === 1 && j1.res.done === 1 && j1.res.ready === 1 && j1.res.fin === 1 && j1.res.sync === 0 && j1.res.hasTypes && j1.res.skip === 'function', j1);
   check('transition : objet {update, types}, rappel asynchrone', j1.res.cb2 === 1 && j1.res.fin2 === 1, j1);
   check('transition : l\'erreur du rappel arrive au site (finished rejetée)', /boom/.test(j1.res.err3 || ''), j1);
   check('transition : aucune erreur du script de garde', j1.errs.length === 0, j1);
-  await open('shim.html', mock); await sleep(600);
+  await open('open.html', [mock, guardJs]); await sleep(300);
+  const jo = JSON.parse(await ev('JSON.stringify({ok1: window.ok1, ok2: window.ok2, open: String(window.open())})'));
+  check('page qui déclare sa fonction « open » : son script s\'exécute', jo.ok1 === 1 && jo.ok2 === 2 && jo.open === 'site', jo);
+  await open('shim.html', [mock]); await sleep(600);
   const w = JSON.parse(await ev('JSON.stringify({res:res})'));
   check('témoin sans garde : la vraie transition tourne (le banc d\'essai a un sens)', w.res.cb === 1, w);
 
-  // 2. écrans flous ou voilés (délais réduits)
-  async function scenario(name, handled, cas, effect) {
-    await open(name, mock + fast); await click(); await sleep(1100);
-    const st = JSON.parse(await ev(`JSON.stringify({calls:window.__calls,errs:window.__errs,veil:document.getElementById('veil')?getComputedStyle(document.getElementById('veil')).display:null,bodyFilter:getComputedStyle(document.body).filter,pageFilter:document.getElementById('page')?getComputedStyle(document.getElementById('page')).filter:null,dialogOpen:document.getElementById('d')?document.getElementById('d').open:null})`));
-    check(name + ' : ' + (handled ? 'traité (' + cas + ')' : 'laissé tel quel'), (st.calls.length > 0) === handled && st.errs.length === 0 && (!handled || st.calls[0].cas === cas), st);
-    if (effect) check(name + ' : effet sur la page', effect(st), st);
-  }
-  await scenario('wall.html', true, 'mur', st => st.veil === 'none' && st.calls[0].action === 'caché');
-  await scenario('modal.html', false);
-  await scenario('modal-wrap.html', false);
-  await scenario('bodyblur.html', true, 'filtre', st => st.bodyFilter === 'none' && st.calls[0].action === 'remis net');
-  await scenario('blur0.html', false);
-  await scenario('bodyblur-short.html', false);
-  await scenario('wrapblur-modal.html', false);
-  await scenario('wrapblur-dead.html', true, 'filtre', st => st.pageFilter === 'none');
-  await scenario('dialog-dead.html', true, 'dialogue', st => st.dialogOpen === false);
-  await scenario('dialog-live.html', false);
-  await scenario('dark.html', false);
-  await scenario('spinner.html', false);
-  await scenario('wall-iframe-blocked.html', true, 'mur', st => st.veil === 'none');
-  await scenario('wall-iframe-live.html', false);
+  // 2. appui simple et clavier (script de page injecté comme l'application le fait, une fois la page chargée)
+  async function site(name) { await open(name, [mock, guardJs]); await ev(pageJs + ';1'); await sleep(200); await calls(); }
+  await site('site.html');
+  await tapEl('#txt'); await sleep(600);
+  check('appui sur le texte de la page : les barres bougent', JSON.stringify(await calls()) === '["tap"]', null);
+  await tapEl('#trig'); await sleep(600);
+  let c = await calls();
+  check('appui sur « Rechercher » (div) qui ouvre la fenêtre du site : les barres ne bougent pas, le clavier est demandé', !c.includes('tap') && c.includes('clavier'), c);
+  await sleep(900);
+  const sw = JSON.parse(await ev('JSON.stringify(window.__sw || [])'));
+  check('fenêtre du site relevée pour le journal (voile, champ actif, défilement bloqué)', sw.length === 1 && sw[0].fenetre && sw[0].fenetre.p === 'fixed' && sw[0].actif && sw[0].actif.t === 'input' && sw[0].corps === 'hidden', sw);
+  await tapAt(180, 500); await sleep(600);
+  c = await calls(); const closed = !(await ev('!!document.getElementById("ov")'));
+  check('appui sur le voile (la fenêtre du site se ferme) : les barres ne bougent pas', closed && !c.includes('tap'), { c, closed });
+  await tapEl('#trig2'); await sleep(700);
+  c = await calls();
+  check('commande qui met le curseur un peu après (60 ms) : clavier demandé, barres immobiles', !c.includes('tap') && c.includes('clavier'), c);
+  await tapAt(180, 500); await sleep(600); await calls();
+  await tapEl('#ico'); await sleep(600);
+  c = await calls();
+  check('appui sur une icône de l\'en-tête collé du site : les barres ne bougent pas', !c.includes('tap'), c);
+  await tapEl('#field'); await sleep(600); await calls();
+  const fa = await ev('document.activeElement && document.activeElement.id');
+  await tapEl('#txt'); await sleep(600);
+  c = await calls();
+  check('un champ a le focus : l\'appui sur la page ne bouge pas les barres', fa === 'field' && !c.includes('tap'), { c, fa });
+  await site('reader.html');
+  await tapAt(180, 300); await sleep(600);
+  check('liseuse dans un cadre fixe plein écran : l\'appui sur les pages montre ou masque les barres', JSON.stringify(await calls()) === '["tap"]', null);
+  await open('autofocus.html', [mock, guardJs]); await ev(pageJs + ';1'); await sleep(900);
+  c = await calls(); const af = await ev('document.activeElement && document.activeElement.id');
+  check('champ mis en avant par la page sans appui : pas de clavier', af === 'af' && !c.includes('clavier'), { c, af });
+  await site('site.html');
+  await tapEl('#txt'); await sleep(4500); await calls();
+  await ev('document.getElementById("field").focus()'); await sleep(200);
+  c = await calls();
+  check('curseur mis par la page longtemps (4,5 s) après un appui : pas de clavier', !c.includes('clavier'), c);
+  check('script de page : aucune erreur', JSON.parse(await ev('JSON.stringify(window.__errs)')).length === 0, await ev('JSON.stringify(window.__errs)'));
 
-  // 3. délais réels : rien avant 4,5 s, puis traité ; un vrai menu reste intact
-  await open('wall.html', mock + real); await click(); await sleep(3000);
-  let c = JSON.parse(await ev('JSON.stringify(window.__calls)')); check('délais réels : rien à 3 s', c.length === 0, c);
-  await sleep(2800);
-  c = JSON.parse(await ev('JSON.stringify(window.__calls)')); check('délais réels : traité vers 5,5 s', c.length === 1 && c[0].cas === 'mur', c);
-  await open('modal.html', mock + real); await click(); await sleep(1000); await click(); await sleep(5300);
-  c = JSON.parse(await ev('JSON.stringify(window.__calls)')); check('vrai menu : intact après 6 s (deux appuis)', c.length === 0, c);
-
-  // 4. transition entre deux pages (@view-transition)
-  await open('x.html', mock + fast); await ev(`document.getElementById('go').click()`); await sleep(1200);
+  // 3. transition entre deux pages (@view-transition)
+  await open('x.html', [mock, guardJs]); await ev(`document.getElementById('go').click()`); await sleep(1200);
   const r = await ev('sessionStorage.r'); check('entre pages avec la garde : transition abandonnée', /^(rejected:|none)/.test(r || ''), r);
-  await open('x.html', null); await ev(`document.getElementById('go').click()`); await sleep(1200);
+  await open('x.html', []); await ev(`document.getElementById('go').click()`); await sleep(1200);
   check('témoin sans garde : la transition entre pages tourne', (await ev('sessionStorage.r')) === 'ready', null);
 
-  // 5. page en erreur HTTP : a-t-elle quelque chose à lire ? (1 : oui, pas de bannière ; 0 : vide, bannière)
+  // 4. page en erreur HTTP : a-t-elle quelque chose à lire ? (1 : oui, pas de bannière ; 0 : vide, bannière)
   const imgs = n => '<img width=10 height=10 src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">'.repeat(n);
   const links = Array.from({ length: 20 }, (_, i) => `<a href="/c${i}">Chapitre ${i}</a>`).join(' ');
   const judged = [
@@ -153,7 +185,7 @@ try {
     ['trois images et un peu de texte', `<body>${imgs(3)}<p>${'mot '.repeat(25)}</p>`, 1],
     ['trois images sans texte', `<body>${imgs(3)}`, 0],
   ];
-  await inject(null);
+  await inject([]);
   for (const [name, html, want] of judged) {
     await send('Page.navigate', { url: 'data:text/html;charset=utf-8,' + encodeURIComponent(html) }); await sleep(500);
     const got = (await send('Runtime.evaluate', { expression: probeJs, returnByValue: true })).result.result.value;

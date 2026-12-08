@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clavier</title>
+<style>
+body{margin:0;font:18px sans-serif;background:#111;color:#eee}
+.row{display:block;box-sizing:border-box;width:calc(100% - 28px);margin:14px;padding:18px;border:0;border-radius:12px;background:#2a2a40;color:#fff;font:18px sans-serif;text-align:left}
+#real{display:block;box-sizing:border-box;width:calc(100% - 28px);margin:14px;padding:14px;font-size:18px}
+.ov{position:fixed;inset:0;z-index:100}
+.bk{position:absolute;inset:0;background:rgba(0,0,0,.8);backdrop-filter:blur(8px)}
+.pn{position:relative;margin:64px 16px 0;background:#1a1a1a;border-radius:12px;padding:10px}
+.pn input{box-sizing:border-box;width:100%;background:transparent;color:#fff;border:0;border-bottom:1px solid #666;font-size:18px;padding:8px}
+</style></head><body>
+<div class="row" id="t1">Recherche A div focus direct</div>
+<div class="row" id="t2">Recherche B div focus 50 ms</div>
+<button class="row" id="t3">Recherche C bouton focus direct</button>
+<input id="real" placeholder="Champ direct">
+<p>Texte de la page pour la lecture. Texte de la page pour la lecture. Texte de la page pour la lecture.</p>
+<div style="height:1500px"></div>
+<script>
+var K = window.__kb = {ev: [], t0: Date.now()};
+function add(k, x){ K.ev.push([Date.now() - K.t0, k, x]); }
+addEventListener('resize', function(){ add('resize', innerWidth + 'x' + innerHeight); });
+if (window.visualViewport) visualViewport.addEventListener('resize', function(){ add('vv', Math.round(visualViewport.width) + 'x' + Math.round(visualViewport.height)); });
+document.addEventListener('focusin', function(e){ add('focusin', e.target.id || e.target.tagName); }, true);
+document.addEventListener('focusout', function(e){ add('focusout', e.target.id || e.target.tagName); }, true);
+['touchstart','touchend','click'].forEach(function(n){ document.addEventListener(n, function(e){ add(n, (e.target.id || e.target.tagName) + ' ' + Math.round((e.changedTouches ? e.changedTouches[0].clientY : e.clientY) || 0)); }, true); });
+addEventListener('focus', function(){ add('win-focus', ''); }); addEventListener('blur', function(){ add('win-blur', ''); });
+function openSearch(delay){ var o = document.createElement('div'); o.className = 'ov'; o.id = 'ov';
+  var b = document.createElement('div'); b.className = 'bk'; b.id = 'bk'; b.addEventListener('click', function(){ o.remove(); document.body.style.overflow = ''; add('ferme', ''); });
+  var p = document.createElement('div'); p.className = 'pn'; var i = document.createElement('input'); i.id = 'q'; i.placeholder = 'Rechercher une oeuvre'; p.appendChild(i);
+  o.appendChild(b); o.appendChild(p); document.body.appendChild(o); document.body.style.overflow = 'hidden'; add('ouvert', delay);
+  if (delay) setTimeout(function(){ i.focus(); }, delay); else i.focus(); }
+document.getElementById('t1').addEventListener('click', function(){ openSearch(0); });
+document.getElementById('t2').addEventListener('click', function(){ openSearch(50); });
+document.getElementById('t3').addEventListener('click', function(){ openSearch(0); });
+</script></body></html>

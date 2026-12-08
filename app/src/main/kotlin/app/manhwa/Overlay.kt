@@ -398,11 +398,25 @@ object PageScript {
 
   // le zoom par double appui du navigateur est coupé (le pincement reste) : le double appui sert au plein écran, détecté côté application (voir obtainWebView)
   try { var zs = document.createElement('style'); zs.textContent = 'html,body{touch-action:manipulation}'; (document.head || document.documentElement).appendChild(zs); } catch(e) {}
-  // appui simple sur la page (ni défilement, ni lien, ni double appui) : ouvre le menu de lecture en plein écran, montre ou masque la barre d'adresse sinon
-  var tp = {x:0, y:0, t:0, moved:false, timer:null, last:0};
+  // appui simple sur la page (ni défilement, ni lien, ni double appui) : ouvre le menu de lecture en plein écran, montre ou masque la barre d'adresse sinon.
+  // Un appui auquel la page a répondu était pour le site : sa recherche, sa liste des chapitres ou son menu s'ouvre (fenêtre posée par-dessus la page, défilement
+  // bloqué), un champ de saisie prend le focus, l'appui ferme une de ses fenêtres. Les barres ne bougent pas alors : elles changeaient la taille de la page au moment
+  // même où le site posait sa fenêtre (voile flou affiché, contenu de la fenêtre perdu). Les commandes fixes du site (en-tête, barre du bas) et ses icônes aussi.
+  var tp = {x:0, y:0, t:0, moved:false, timer:null, last:0, before:null, prevented:false};
+  function editable(a){ return !!a && (a.isContentEditable || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(a.type || ''))); }
+  // calque fixe (ou collé) le plus englobant sous un point : en-tête du site, fenêtre posée par-dessus la page ; null au milieu du contenu
+  function layerAt(x, y){ var el = document.elementFromPoint(x, y), top = null; for (var i = 0; el && el.nodeType === 1 && i < 30; i++, el = el.parentElement) { try { var ps = getComputedStyle(el).position; if (ps === 'fixed' || ps === 'sticky') top = el; } catch(err) {} } return top; }
+  function pageState(x, y){ var o = ''; try { o = getComputedStyle(document.documentElement).overflowY + ' ' + getComputedStyle(document.body).overflowY + ' ' + getComputedStyle(document.body).position; } catch(err) {}
+    return {a: document.activeElement, c: layerAt(innerWidth / 2, innerHeight / 2), f: layerAt(x, y), o: o, d: document.querySelectorAll('dialog[open]').length, u: location.href}; }
+  function pageReacted(s, x, y){ if (!s) return false; var n = pageState(x, y);
+    return tp.prevented || editable(n.a) || (n.a !== s.a && editable(s.a)) || n.c !== s.c || n.f !== s.f || n.o !== s.o || n.d !== s.d || n.u !== s.u; }
+  // le site a traité l'appui lui-même (action empêchée) : il était pour lui
+  window.addEventListener('click', function(e){ if (Date.now() - tp.t < 1500 && e.defaultPrevented) tp.prevented = true; }, false);
   document.addEventListener('touchstart', function(e){
     if (e.touches.length !== 1) { tp.moved = true; return; }
     tp.x = e.touches[0].clientX; tp.y = e.touches[0].clientY; tp.t = Date.now(); tp.moved = false;
+    tp.prevented = false; tp.before = null;
+    try { tp.before = pageState(tp.x, tp.y); } catch(err) {}
   }, {passive:true, capture:true});
   document.addEventListener('touchmove', function(e){
     if (!e.touches.length) return;
@@ -411,9 +425,15 @@ object PageScript {
   document.addEventListener('touchend', function(e){
     if (tp.moved || Date.now() - tp.t > 300 || e.changedTouches.length !== 1) return;
     var el = e.target;
+    if (editable(document.activeElement)) return;              // un champ de saisie a le focus : l'appui est pour lui (ou pour fermer le clavier)
     while (el && el !== document.body && el !== document.documentElement) {
       var tn = el.tagName;
       if (tn === 'A' || tn === 'BUTTON' || tn === 'INPUT' || tn === 'TEXTAREA' || tn === 'SELECT' || tn === 'VIDEO' || tn === 'LABEL' || el.onclick) return;
+      // icône (loupe, menu, liste) : toujours une commande du site
+      if (el.ownerSVGElement || tn === 'svg' || tn === 'SVG') return;
+      // en-tête, barre du bas, bouton flottant du site : fixes ou collés à l'écran, et loin de couvrir la page, ce sont ses commandes (une liseuse qui fait
+      // défiler les pages dans un cadre fixe plein écran n'en est pas une : un appui sur ses pages montre ou masque les barres comme ailleurs)
+      try { var ps = getComputedStyle(el).position; if (ps === 'fixed' || ps === 'sticky') { var rr = el.getBoundingClientRect(); if (rr.width * rr.height < innerWidth * innerHeight * 0.6) return; } } catch(err) {}
       // contrôles des sites « application » (React, Vue…) sans balise de bouton : rôle, focus clavier, menu déroulant, zone modifiable, curseur de lien.
       // Un appui dessus est pour le site (ouvrir sa recherche, son menu) : les barres de l'application ne bougent pas en même temps
       var role = el.getAttribute ? el.getAttribute('role') : null;
@@ -426,7 +446,60 @@ object PageScript {
     clearTimeout(tp.timer);
     if (now - tp.last < 320) { tp.last = 0; return; }
     tp.last = now;
-    tp.timer = setTimeout(function(){ tp.last = 0; try { AndroidMT.onTap(); } catch(e) {} }, 330);
+    var before = tp.before, x = tp.x, y = tp.y;
+    tp.timer = setTimeout(function(){ tp.last = 0; var r = false; try { r = pageReacted(before, x, y); } catch(err) {} if (r) return; try { AndroidMT.onTap(); } catch(e) {} }, 330);
+  }, {passive:true, capture:true});
+
+  // Le site met le curseur dans un de ses champs juste après un appui : sa recherche ou sa liste des chapitres s'ouvre (voile flou par-dessus la page) et son champ
+  // prend le focus. Chrome ouvre alors le clavier ; la vue web d'une application ne l'ouvre que pour un appui posé sur le champ lui-même (vérifié sur émulateur :
+  // aucune demande de clavier). Sans clavier, on ne voyait que le voile flou, et l'appui suivant, à côté du champ, refermait la fenêtre du site : l'application
+  // ouvre le clavier comme Chrome. Seulement juste après un appui (jamais pour un champ que la page remplit ou sélectionne d'elle-même au chargement).
+  var kb = {t: 0};
+  document.addEventListener('touchend', function(){ kb.t = Date.now(); }, {passive:true, capture:true});
+  document.addEventListener('focusin', function(e){
+    var el = (e.composedPath && e.composedPath()[0]) || e.target;
+    if (!editable(el) || el.readOnly || el.disabled || Date.now() - kb.t > 4000) return;
+    try { if ((el.getAttribute('inputmode') || '').toLowerCase() === 'none') return; } catch(err) {}
+    try { AndroidMT.wantKeyboard(); } catch(err) {}
+  }, true);
+  document.addEventListener('focusout', function(e){
+    var el = (e.composedPath && e.composedPath()[0]) || e.target;
+    if (editable(el)) { try { AndroidMT.leftField(); } catch(err) {} }
+  }, true);
+
+  // Fenêtre du site ouverte par un appui (recherche, liste des chapitres, menu) : son état un instant après va au journal de l'application (« fenetre-site »),
+  // pour voir ce qui s'affiche si elle ne se comporte pas comme dans Chrome. Rien n'est changé dans la page ; deux relevés par page au plus.
+  function swd(el){ if (!el || !el.tagName) return null; var cs = getComputedStyle(el), r = el.getBoundingClientRect(), c = typeof el.className === 'string' ? el.className : (el.className && el.className.baseVal) || '';
+    var o = {t: el.tagName.toLowerCase(), r: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]};
+    if (el.id) o.id = String(el.id).slice(0, 40); if (c.trim()) o.c = c.trim().slice(0, 90);
+    if (cs.position !== 'static') o.p = cs.position; if (cs.display === 'none') o.d = 'none'; if (cs.visibility !== 'visible') o.v = cs.visibility;
+    if (cs.opacity !== '1') o.o = cs.opacity; if (cs.transform !== 'none') o.tr = cs.transform.slice(0, 60);
+    var bf = cs.backdropFilter || cs.webkitBackdropFilter; if (bf && bf !== 'none') o.bf = bf; if (cs.filter !== 'none') o.fi = cs.filter.slice(0, 40);
+    if (!/rgba\(0, 0, 0, 0\)|transparent/.test(cs.backgroundColor)) o.bg = cs.backgroundColor;
+    var tx = ''; for (var i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3) tx += el.childNodes[i].textContent;
+    tx = tx.replace(/\s+/g, ' ').trim(); if (tx) o.x = tx.slice(0, 30);
+    var ph = el.getAttribute && el.getAttribute('placeholder'); if (ph) o.ph = ph.slice(0, 30);
+    if (el.children.length) o.n = el.children.length;
+    return o; }
+  function swTree(el, depth, budget){ var o = swd(el); if (budget.n-- <= 0) return o; if (depth < 4 && el.children.length) { o.k = []; for (var i = 0; i < el.children.length && i < 12; i++) o.k.push(swTree(el.children[i], depth + 1, budget)); } return o; }
+  var sw = {n: 0, timer: null, last: null};
+  document.addEventListener('touchend', function(){
+    if (sw.n >= 2 || tp.moved || Date.now() - tp.t > 300 || !tp.before) return;
+    var before = tp.before;
+    clearTimeout(sw.timer);                         // un relevé par appui : le dernier appui compte
+    sw.timer = setTimeout(function(){
+      try {
+        var c = layerAt(innerWidth / 2, innerHeight / 2);
+        if (!c || c === before.c || c === sw.last || sw.n >= 2) return;
+        sw.last = c;
+        var r = c.getBoundingClientRect(); if (r.width * r.height < innerWidth * innerHeight * 0.5) return;
+        sw.n++;
+        var a = document.activeElement, v = window.visualViewport;
+        AndroidMT.siteWindow(JSON.stringify({fenetre: swTree(c, 0, {n: 70}), actif: swd(a), corps: getComputedStyle(document.body).overflowY, vue: innerWidth + 'x' + innerHeight,
+          visuel: v ? Math.round(v.width) + 'x' + Math.round(v.height) : '', points: [[0.5,0.2],[0.5,0.5],[0.5,0.8]].map(function(q){ var d = swd(document.elementFromPoint(innerWidth*q[0], innerHeight*q[1]));
+            return d ? d.t + (d.id ? '#' + d.id : '') + (d.c ? '.' + d.c.split(/\s+/).slice(0, 3).join('.') : '') : null; })}));
+      } catch(err) {}
+    }, 1200);
   }, {passive:true, capture:true});
 
   // gomme : tant qu'elle est active, un appui simple sur une traduction la supprime (l'original réapparaît dessous) ; ni les barres ni un lien éventuel ne réagissent à cet appui
