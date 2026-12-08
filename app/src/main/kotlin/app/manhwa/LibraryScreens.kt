@@ -582,6 +582,24 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
     if (entry == null) return
     val gk = entry.key
     val multi = entry.hosts.size > 1
+    var addDialog by remember { mutableStateOf(false) }
+    val fetching = entry.members.any { it in graph.chapterFetcher.busy }
+    // « Ajouter tous les chapitres du site » : la page de l'œuvre est lue dans un navigateur caché ; le résultat est dit à la fin, la fiche se complète d'elle-même
+    val addAll: (String) -> Unit = { member ->
+        val host = lib.chapters(member).firstOrNull { it.key == member }?.host ?: member.substringBefore('|')
+        Toast.makeText(ctx, "Lecture de la liste des chapitres sur $host…", Toast.LENGTH_SHORT).show()
+        graph.chapterFetcher.fetch(member, graph.library.library.catalogSources(member)) { added, found ->
+            Toast.makeText(
+                ctx,
+                when {
+                    found == 0 -> "Aucune liste de chapitres lisible sur $host. Ouvrez la page de l'œuvre dans le lecteur, puis ⋮ › Ajouter les chapitres de cette œuvre."
+                    added == 0 -> "Les $found chapitres de $host sont déjà dans la fiche"
+                    else -> "$added chapitre${if (added > 1) "s" else ""} ajouté${if (added > 1) "s" else ""} depuis $host"
+                },
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
     LaunchedEffect(gk) { graph.coverFetcher.request(listOf(entry)) }
     if (confirm) {
         MochiDialog(
@@ -624,6 +642,7 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
         }
     }
     if (linkDialog) LinkSeriesDialog(graph, entry) { linkDialog = false }
+    if (addDialog) AddChaptersDialog(graph, entry, addAll) { addDialog = false }
     if (splitDialog) SplitSeriesDialog(graph, entry) { splitDialog = false }
     val synopsis = entry.members.firstNotNullOfOrNull { graph.covers.synopsis.textOf(it) }
     val synopsisKey = entry.members.firstOrNull { graph.covers.synopsis.textOf(it) != null } ?: gk
@@ -632,7 +651,8 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
     LaunchedEffect(synopsisKey, synopsis) { if (synopsis != null) graph.synopsisFrench.request(synopsisKey) }
     val lastDone = lib.progressOf(entry.lastUrl)?.done == true
     val resume = resumeAt(entry.percent, lastDone)
-    val nextUrl = if (lastDone) ChapterNav.next(entry.lastUrl) else null
+    // chapitre suivant : celui que la fiche connaît (ouvert ou ajouté depuis la liste du site), sinon deviné d'après l'adresse
+    val nextUrl = if (lastDone) (lib.nextChapter(entry.lastUrl) ?: ChapterNav.next(entry.lastUrl)) else null
     val seriesUrl = BrowsingLibrary.seriesUrlOf(entry.lastUrl)
     Column(Modifier.fillMaxSize()) {
         PopIn(selecting, origin = TransformOrigin(0.5f, 0f)) {
@@ -661,6 +681,10 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
                         MochiIconButton(Icons.Filled.MoreVert, "Plus d'actions", { menu = true })
                         MochiMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             MochiMenuItem("Sélectionner des chapitres", { menu = false; selecting = true }, enabled = chapters.isNotEmpty(), leading = Icons.Filled.CheckCircle)
+                            MochiMenuItem(
+                                if (fetching) "Lecture de la liste des chapitres…" else if (multi) "Ajouter tous les chapitres d'un site…" else "Ajouter tous les chapitres du site",
+                                { menu = false; if (multi) addDialog = true else addAll(entry.members.first()) }, enabled = !fetching, leading = AppIcons.Book,
+                            )
                             MochiMenuItem("Regrouper avec une autre œuvre…", { menu = false; linkDialog = true })
                             if (multi) MochiMenuItem("Séparer les sites…", { menu = false; splitDialog = true })
                             MochiMenuItem("Chercher l'illustration", { menu = false; graph.coverFetcher.retry(listOf(entry)) })
@@ -751,21 +775,24 @@ private fun SeriesPage(graph: AppGraph, key: String, onBack: () -> Unit, onGloss
                     ) {
                         Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(ch.label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    // provenance : lu en français sur un site de scans (VF), ou traduit par l'application (pastille « Traduit » plus bas)
-                                    if (ch.french) StatusPill("VF", cs.primary)
-                                }
+                                Text(ch.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     val chipColor = if (ch.done) cs.primary else if (ch.percent > 0) cs.tertiary else cs.onSurfaceVariant
-                                    StatusPill(if (ch.done) "Lu" else if (ch.percent > 0) "En cours · ${ch.percent} %" else "Ouvert", chipColor)
-                                    Text(
-                                        RelativeTime.fr(now, ch.lastVisited) + (if (multi) " · ${ch.host}" else ""),
-                                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    StatusPill(
+                                        if (ch.done) "Lu" else if (ch.percent > 0) "En cours · ${ch.percent} %" else if (ch.opened) "Ouvert" else "Non lu",
+                                        if (ch.opened || ch.done || ch.percent > 0) chipColor else cs.onSurfaceVariant.copy(alpha = 0.7f),
                                     )
+                                    // un chapitre seulement connu par la liste du site n'a pas d'heure de lecture
+                                    if (ch.opened) Text(RelativeTime.fr(now, ch.lastVisited), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                // part du chapitre déjà traduite (notée pendant la lecture) ; rien n'est affiché pour un chapitre lu avant que ce suivi existe
-                                if (ch.translated > 0) StatusPill("Traduit à ${ch.translated} %", cs.secondary, Modifier.padding(top = 5.dp))
+                                // provenance, sous le chapitre : lu en VF sur un site de scans français (et lequel), ou traduit par l'application
+                                val origin = when {
+                                    ch.french -> "VF · ${ch.host}"
+                                    ch.translated > 0 -> "Traduit à ${ch.translated} %" + (if (multi) " · ${ch.host}" else "")
+                                    multi -> ch.host
+                                    else -> null
+                                }
+                                if (origin != null) StatusPill(origin, if (ch.french) cs.primary else if (ch.translated > 0) cs.secondary else cs.onSurfaceVariant, Modifier.padding(top = 5.dp))
                                 if (!ch.done && ch.percent > 0) {
                                     MochiProgress(ch.percent / 100f, Modifier.fillMaxWidth().padding(top = 7.dp, end = 14.dp), color = cs.tertiary, height = 5.dp, key = ch.url + ch.percent, seen = seen)
                                 }
@@ -823,6 +850,31 @@ private fun LinkSeriesDialog(graph: AppGraph, entry: SeriesEntry, onDone: () -> 
             }
         }
         if (shown.isEmpty()) Text("Aucune œuvre ne correspond.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+    }
+}
+
+/** « Ajouter tous les chapitres d'un site » quand l'œuvre est lue sur plusieurs sites : on choisit le site (VF ou celui qu'on traduit). */
+@Composable
+private fun AddChaptersDialog(graph: AppGraph, entry: SeriesEntry, addAll: (String) -> Unit, onDone: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val lib = graph.library.library
+    val chapters = remember(lib, entry.key) { lib.chapters(entry.key) }
+    MochiDialog(onDismissRequest = onDone, title = "Ajouter tous les chapitres", buttons = { d -> TextAction("Fermer", { d.close(onDone) }) }) { d ->
+        Text("La liste des chapitres du site choisi est lue ; ceux qui manquent entrent dans la fiche comme « Non lus ».", style = MaterialTheme.typography.bodyMedium)
+        entry.members.forEach { m ->
+            val own = chapters.filter { it.key == m }
+            val host = own.firstOrNull()?.host ?: m.substringBefore('|')
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(host, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        (if (own.isNotEmpty() && own.all { it.french }) "VF · " else "") + "${own.size} chapitre${if (own.size > 1) "s" else ""} dans la fiche",
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1,
+                    )
+                }
+                TextAction(if (m in graph.chapterFetcher.busy) "En cours…" else "Ajouter", { d.close { addAll(m); onDone() } }, enabled = m !in graph.chapterFetcher.busy)
+            }
+        }
     }
 }
 

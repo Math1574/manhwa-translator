@@ -184,9 +184,9 @@ fun BrowserScreen(graph: AppGraph, onLibrary: () -> Unit = {}) {
                     if (c.resumeOffer > 0) LaunchedEffect(c.resumeOffer) { delay(9000); c.dismissResumeOffer() }
                     val resume = rememberLast(c.resumeOffer.takeIf { it > 0 })
                     PopIn(c.resumeOffer > 0) { Pill("Reprendre à ${resume ?: 0} %", onClick = { c.resumeNow() }, onClose = { c.dismissResumeOffer() }) }
-                    // page en français (site de scans VF) : pas de traduction d'office ; un appui la traduit quand même (et ce site désormais)
-                    if (c.frenchPage) LaunchedEffect(c.currentUrl) { delay(10000); c.frenchPage = false }
-                    PopIn(c.frenchPage) { Pill("Page en français · Traduire quand même", onClick = { c.translateFrenchPage() }, onClose = { c.frenchPage = false }) }
+                    // chapitre en VF (site de scans français) : jamais traduit ; la pastille le dit puis s'en va (le menu ⋮ permet de corriger si le site n'est pas en VF)
+                    if (c.frenchPage) LaunchedEffect(c.currentUrl) { delay(6000); c.frenchPage = false }
+                    PopIn(c.frenchPage) { Pill("Chapitre en VF · pas de traduction", onClick = { c.frenchPage = false }, onClose = { c.frenchPage = false }) }
                     // chapitre terminé : la traduction ne reprend plus toute seule ; des images sont apparues dessous (commentaires, bannières), ce bouton les traduit si on le veut
                     if (c.lateOffer) LaunchedEffect(c.lateImages) { delay(12000); c.dismissLate() }
                     PopIn(c.lateOffer) { Pill("${c.lateImages} image${if (c.lateImages > 1) "s" else ""} sous le chapitre · Traduire", onClick = { c.translateLate() }, onClose = { c.dismissLate() }) }
@@ -456,12 +456,28 @@ private fun AddressBar(graph: AppGraph) {
         Box {
             MochiIconButton(Icons.Filled.MoreVert, "Plus d'actions", { menu = true })
             MochiMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                if (c.currentUrl.isNotEmpty()) MochiMenuItem(if (c.translateOn && c.active) "Revenir à l'original" else "Traduire cette page", { menu = false; c.onTranslateButton() }, leading = AppIcons.Translate)
+                if (c.currentUrl.isNotEmpty() && c.pageFrench != true) MochiMenuItem(if (c.translateOn && c.active) "Revenir à l'original" else "Traduire cette page", { menu = false; c.onTranslateButton() }, leading = AppIcons.Translate)
                 if (c.translateOn && c.active) MochiMenuItem("Retraduire la page", { menu = false; c.start(force = true) }, leading = Icons.Filled.Refresh)
                 if (c.translateOn && c.active) MochiMenuItem(if (c.eraser) "Terminer la gomme" else "Gomme : supprimer des traductions", { menu = false; c.switchEraser(!c.eraser) }, leading = Icons.Filled.Delete)
                 if (c.translateOn && c.active) MochiMenuItem(if (c.discardMode) "Terminer les textes écartés" else "Textes écartés : les voir et les traduire", { menu = false; c.switchDiscard(!c.discardMode) }, leading = AppIcons.Eye)
-                // site en français traduit quand même (choisi depuis la proposition « Page en français ») : on peut revenir à « ne pas traduire ce site »
-                if (c.currentUrl.startsWith("http") && c.frenchSiteTranslated) MochiMenuItem("Ne plus traduire ce site (en français)", { menu = false; c.setFrenchSiteTranslated(false) }, leading = AppIcons.Translate)
+                // site de scans en VF : jamais traduit ; reconnu tout seul, corrigeable ici dans un sens comme dans l'autre
+                if (c.currentUrl.startsWith("http")) MochiMenuItem("Site en VF (jamais traduit)", { menu = false; c.setSiteVf(c.pageFrench != true) }, checked = c.pageFrench == true)
+                // tous les chapitres de l'œuvre listés sur la page (page de l'œuvre, ou menu des chapitres) entrent dans la bibliothèque comme « Non lus »
+                if (c.pageSeries != null) MochiMenuItem("Ajouter les chapitres de cette œuvre", {
+                    menu = false
+                    c.collectChapters { added, found ->
+                        Toast.makeText(
+                            ctx,
+                            when {
+                                found < 0 -> "Page illisible : réessayez une fois la page chargée"
+                                found == 0 -> "Aucune liste de chapitres sur cette page : ouvrez la page de l'œuvre sur le site"
+                                added == 0 -> "Les $found chapitres trouvés sont déjà dans la bibliothèque"
+                                else -> "$added chapitre${if (added > 1) "s" else ""} ajouté${if (added > 1) "s" else ""} à la bibliothèque ($found trouvé${if (found > 1) "s" else ""})"
+                            },
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }, leading = AppIcons.Book)
                 if (c.currentUrl.isNotEmpty()) MochiMenuItem(if (c.loading) "Arrêter le chargement" else "Actualiser", { menu = false; if (c.loading) c.stopLoading() else c.reload() }, leading = if (c.loading) Icons.Filled.Close else Icons.Filled.Refresh)
                 MochiMenuItem("Page suivante", { menu = false; c.forward() }, enabled = c.canGoForward, leading = Icons.AutoMirrored.Filled.ArrowForward)
                 MochiMenuItem("Accueil", { menu = false; c.goHome() }, leading = Icons.Filled.Home)

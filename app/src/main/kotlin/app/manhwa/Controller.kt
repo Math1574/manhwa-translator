@@ -292,12 +292,18 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     /** Chapitre commencé ouvert sans passer par la bibliothèque : proposition « Reprendre à X % ». */
     var resumeOffer by mutableIntStateOf(0)
     /**
-     * La page ouverte est en français (site de scans VF) : la traduction automatique ne l'a pas prise (proposition « Page en français · Traduire »). Voir [PageLanguage]
-     * et [checkLanguage].
+     * La page ouverte est un chapitre en VF (site de scans français) et la traduction est en marche : la pastille « Chapitre en VF : pas de traduction » le dit. Un chapitre
+     * en VF n'est jamais traduit (voir [vfBlocked] et [checkLanguage]).
      */
     var frenchPage by mutableStateOf(false)
-    /** Langue de la page ouverte : vrai en français, faux sinon, nul tant qu'on ne l'a pas regardée. */
-    private var pageFrench: Boolean? = null
+    /** Langue de la page ouverte : vrai en français (VF), faux sinon, nul tant qu'on ne l'a pas regardée. Lu par le menu du lecteur (« Site en VF »). */
+    var pageFrench by mutableStateOf<Boolean?>(null)
+        private set
+    /** Mots français et anglais lus sur les images du chapitre (voir [PageLanguage.imagesFrench]) : le filet quand la langue du site n'a rien dit. */
+    private val vfFr = java.util.concurrent.atomic.AtomicInteger(0)
+    private val vfEn = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Le texte des images s'est révélé français : plus rien de ce chapitre ne se dessine. */
+    @Volatile private var vfFromImages = false
     private val candidatesById = ConcurrentHashMap<String, Candidate>()
     /** Change à chaque nouvelle page : un rafraîchissement différé (file pleine) d'une page quittée est abandonné. */
     @Volatile private var pageEpoch = 0
@@ -746,8 +752,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 pageUrl = if (url.startsWith("http")) url else null
                 graph.adFilters.log.newPage()
                 frenchPage = false; pageFrench = null
-                // les modèles se chargent pendant que la page arrive (pas sur un site déjà vu en français : on n'y traduira pas)
-                if (translateOn && url.startsWith("http") && (testing || BrowsingLibrary.looksLikeChapter(url)) && !(knownFrenchSite(url) && skipsFrench(url))) warmUp()
+                // les modèles se chargent pendant que la page arrive (pas sur un site VF : on n'y traduira pas)
+                if (translateOn && url.startsWith("http") && (testing || BrowsingLibrary.looksLikeChapter(url)) && !(siteVf(url) == true && targetsFrench())) warmUp()
                 try { view.settings.setSupportMultipleWindows(blockerOn(url)) } catch (_: Throwable) {}   // bloqueur éteint : comportement normal du navigateur
                 if (!guardAtDocumentStart) view.evaluateJavascript(AdGuardScript.JS, null)
                 graph.gemma.seriesTitle = if (url.startsWith("http")) app.manhwa.core.SeriesHint.fromUrl(url) else null
@@ -1437,6 +1443,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     fun start(force: Boolean, all: Boolean = false) {
         val wv = webView ?: return
         if (currentUrl.isEmpty()) return
+        // un chapitre en VF n'est jamais traduit, quel que soit le chemin (bouton, mascotte, réglages rapides, reprise, chapitre suivant)
+        if (vfBlocked()) { if (active) { stopWork(); showOverlays(false) }; active = false; frenchPage = translateOn; return }
         if (testing) android.util.Log.i("MT", "départ : force=$force all=$all url=$currentUrl total=$total")
         if (force) { stopWork(); resetCounters() }
         main.removeCallbacks(latchCheck); chapterDone = false; lateImages = 0; lateDismissed = 0
@@ -1581,6 +1589,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
      */
     private fun trackTranslation(now: Boolean = false, leaving: Boolean = false) {
         main.removeCallbacks(trackRun)
+        if (vfFromImages) return      // chapitre en VF : rien n'y a été traduit pour de bon
         val url = countersUrl
         if (url.isEmpty() || total - baseTotal <= 0 || done - baseDone <= 0) return
         if (leaving) { graph.library.translation(url, done - baseDone, total - baseTotal + trackPending); return }
@@ -1618,70 +1627,137 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     }
 
     /**
-     * Regarde la langue de la page (voir [PageLanguage]) et la note dans la bibliothèque ; puis, si [thenStart], lance la traduction, sauf sur une page en français quand
-     * on traduit vers le français et que le site n'a pas été traduit « quand même » ([skipsFrench]) : la proposition « Page en français · Traduire » s'affiche alors.
-     * Une réponse illisible de la page vaut « pas en français » (la traduction part comme avant).
+     * Regarde la langue de la page (voir [PageLanguage]) et la note dans la bibliothèque ; puis, si [thenStart], lance la traduction, sauf sur un chapitre en VF quand on
+     * traduit vers le français : il n'est jamais traduit (la pastille « Chapitre en VF » le dit). Le choix fait à la main pour le site (menu du lecteur) l'emporte ;
+     * sinon, une page qui n'a presque rien à lire (son script ne l'a pas encore remplie) est relue un peu plus tard, puis jugée d'après ce que le site a déjà montré.
+     * Une traduction partie entre-temps (bouton touché avant la réponse) s'arrête si la page se révèle en VF.
      */
-    private fun checkLanguage(view: WebView, url: String, thenStart: Boolean) {
+    private fun checkLanguage(view: WebView, url: String, thenStart: Boolean, attempt: Int = 0) {
         val epoch = pageEpoch
         view.evaluateJavascript(app.manhwa.core.PageLanguage.PROBE_JS) { r ->
             if (epoch != pageEpoch) return@evaluateJavascript
-            val french = try {
+            val signals = try {
                 val raw = org.json.JSONArray("[${r ?: "null"}]").optString(0, "")
                 if (raw.isEmpty() || raw == "null") null
-                else org.json.JSONObject(raw).let { o ->
-                    app.manhwa.core.PageLanguage.isFrench(
-                        app.manhwa.core.PageLanguage.Signals(o.optString("lang"), o.optString("og"), o.optString("cl"), o.optString("title"), url, o.optString("text")),
-                    )
-                }
+                else org.json.JSONObject(raw).let { o -> app.manhwa.core.PageLanguage.Signals(o.optString("lang"), o.optString("og"), o.optString("cl"), o.optString("title"), url, o.optString("text")) }
             } catch (_: Throwable) { null }
+            val choice = siteChoice(url)
+            var verdict = when {
+                choice != null -> if (choice) app.manhwa.core.PageLanguage.Verdict.FRENCH else app.manhwa.core.PageLanguage.Verdict.OTHER
+                signals != null -> app.manhwa.core.PageLanguage.verdict(signals)
+                else -> app.manhwa.core.PageLanguage.Verdict.UNSURE
+            }
+            if (verdict == app.manhwa.core.PageLanguage.Verdict.UNSURE) {
+                val known = siteSeen(url)
+                when {
+                    known != null -> verdict = if (known) app.manhwa.core.PageLanguage.Verdict.FRENCH else app.manhwa.core.PageLanguage.Verdict.OTHER
+                    attempt == 0 && !testing -> {
+                        // page pas encore remplie par son script : on la relit dans un instant, sans rien traduire d'ici là
+                        main.postDelayed({ if (epoch == pageEpoch) webView?.let { checkLanguage(it, url, thenStart, 1) } }, 1500L)
+                        return@evaluateJavascript
+                    }
+                    else -> verdict = app.manhwa.core.PageLanguage.Verdict.OTHER
+                }
+            }
+            val french = verdict == app.manhwa.core.PageLanguage.Verdict.FRENCH
             pageFrench = french
-            if (french != null && !ninja) graph.library.setFrench(url, french)
-            if (!thenStart) return@evaluateJavascript
-            if (french == true && skipsFrench(url)) {
-                frenchPage = true
-                if (testing) android.util.Log.i("MT", "page en français : pas de traduction automatique ($url)")
+            if (!ninja && (signals != null || choice != null)) graph.library.setFrench(url, french)
+            if (french && targetsFrench()) {
+                if (active) { stopWork(); active = false; showOverlays(false) }
+                if (thenStart || translateOn) frenchPage = true
+                if (testing) android.util.Log.i("MT", "chapitre en VF : pas de traduction ($url)")
                 return@evaluateJavascript
             }
-            start(false)
+            if (thenStart) start(false)
         }
     }
 
-    /** Une page en français n'est pas traduite d'office : quand la traduction va vers le français, et sauf sur un site qu'on a choisi de traduire quand même. */
-    private fun skipsFrench(url: String): Boolean {
-        val st = graph.settingsStore.settings
-        if (st.target.code != "fr") return false
-        val site = Sites.hostOf(url)?.let { Sites.registrable(it.removePrefix("www.")) } ?: return true
-        return site !in st.translateFrenchSiteSet
-    }
-
-    /** Le site de la page a déjà été vu en français (une de ses pages de l'historique) : sert à ne pas charger les modèles pour rien à l'arrivée d'une page. */
-    private fun knownFrenchSite(url: String): Boolean {
-        if (ninja) return false
-        val host = BrowsingLibrary.hostOf(url)
-        return graph.library.library.history.any { it.french == true && BrowsingLibrary.hostOf(it.url) == host }
-    }
-
-    /** Site de la page ouverte traduit même en français (voir [skipsFrench]) : le menu du lecteur propose de revenir en arrière. */
-    val frenchSiteTranslated: Boolean get() = Sites.hostOf(currentUrl)?.let { Sites.registrable(it.removePrefix("www.")) }?.let { it in graph.settingsStore.settings.translateFrenchSiteSet } ?: false
-
-    /** Page en français : la traduire quand même, et traduire désormais ce site d'office (on peut revenir en arrière depuis le menu du lecteur). */
-    fun translateFrenchPage() {
-        frenchPage = false
-        setFrenchSiteTranslated(true)
-        if (!translateOn) setTranslate(true) else { showOverlays(true); start(false) }
-    }
-
-    /** Ajoute ou retire le site de la page ouverte de ceux traduits même en français. Retiré sur une page en français : la traduction s'arrête et l'original revient. */
-    fun setFrenchSiteTranslated(on: Boolean) {
-        val site = Sites.hostOf(currentUrl)?.let { Sites.registrable(it.removePrefix("www.")) } ?: return
-        graph.settingsStore.update { st ->
-            val set = st.translateFrenchSiteSet.toMutableSet()
-            if (on) set.add(site) else set.remove(site)
-            st.copy(translateFrenchSites = set.sorted().joinToString(","))
+    /**
+     * Le texte lu sur les images du chapitre est du français : c'est un chapitre en VF. La traduction s'arrête et ce qui en était affiché disparaît ; la page et son site
+     * sont notés VF (dans la bibliothèque, et comme choix du site : le menu ⋮ du lecteur permet de le défaire) ; ce chapitre ne compte pas comme traduit.
+     */
+    private fun onImagesFrench(url: String, fr: Int, en: Int) {
+        if (url != currentUrl) return      // page déjà quittée
+        val site = siteOf(url)
+        if (site != null && siteChoice(url) == null) graph.settingsStore.update { it.withVfChoice(site, true) }
+        if (!ninja) {
+            graph.library.setFrench(url, true)
+            if (site != null) graph.library.setFrenchWhere({ siteOf(it) == site }, true)
+            graph.library.forgetTranslation(url)
         }
-        if (!on && pageFrench == true && active) { stopWork(); active = false; showOverlays(false); frenchPage = true }
+        pageFrench = true
+        baseDone = done; baseTotal = total; trackPending = 0
+        stopWork(); active = false; showOverlays(false)
+        frenchPage = true
+        graph.journal.add(JSONObject().put("t", System.currentTimeMillis()).put("type", "vf").put("action", "texte des images en français").put("url", url).put("fr", fr).put("en", en))
+        if (testing) android.util.Log.i("MT", "chapitre en VF reconnu à ses images ($fr mots français, $en anglais) : traduction arrêtée")
     }
+
+    /** La traduction va vers le français : un chapitre en VF n'a rien à traduire. */
+    private fun targetsFrench(): Boolean = graph.settingsStore.settings.target.code == "fr"
+
+    /** Un chapitre en VF ne se traduit pas : la page ouverte est en français et la traduction va vers le français. */
+    private fun vfBlocked(): Boolean = pageFrench == true && targetsFrench()
+
+    /** Choix fait à la main pour le site de [url] (menu du lecteur) : vrai VF, faux pas VF, nul aucun. */
+    private fun siteChoice(url: String): Boolean? = siteOf(url)?.let { graph.settingsStore.settings.vfChoice(it) }
+
+    /** Ce que le site de [url] a déjà montré (pages de l'historique) : vrai s'il a été vu en français, faux s'il a été vu dans une autre langue, nul s'il est inconnu. */
+    private fun siteSeen(url: String): Boolean? {
+        if (ninja) return null
+        val site = siteOf(url) ?: return null
+        var other = false
+        for (h in graph.library.library.history) {
+            val f = h.french ?: continue
+            if (siteOf(h.url) != site) continue
+            if (f) return true else other = true
+        }
+        return if (other) false else null
+    }
+
+    /** Le site de [url] est en VF : choix fait à la main, sinon ce qu'il a déjà montré. */
+    private fun siteVf(url: String): Boolean? = siteChoice(url) ?: siteSeen(url)
+
+    /**
+     * Marque le site de la page ouverte comme site de scans en VF (jamais traduit) ou comme site à traduire, à la main (menu du lecteur) : les pages déjà lues de ce site
+     * suivent dans la bibliothèque, et la page ouverte s'arrête ou se traduit aussitôt.
+     */
+    fun setSiteVf(vf: Boolean) {
+        val site = siteOf(currentUrl) ?: return
+        graph.settingsStore.update { it.withVfChoice(site, vf) }
+        if (!ninja) graph.library.setFrenchWhere({ siteOf(it) == site }, vf)
+        pageFrench = vf
+        if (vf && targetsFrench()) {
+            if (active) { stopWork(); active = false; showOverlays(false) }
+            frenchPage = translateOn
+        } else {
+            frenchPage = false
+            if (translateOn && (testing || BrowsingLibrary.looksLikeChapter(currentUrl))) { showOverlays(true); start(false) }
+        }
+    }
+
+    /**
+     * « Ajouter les chapitres de cette œuvre » : relève dans la page ouverte (page de l'œuvre, ou menu des chapitres d'une page de chapitre) les liens vers les chapitres
+     * de la même œuvre, et ajoute à la bibliothèque ceux qu'elle ne connaît pas (« Non lus »). [done] reçoit le nombre ajouté et le nombre trouvé (-1 : page illisible).
+     */
+    fun collectChapters(done: (added: Int, found: Int) -> Unit) {
+        val wv = webView ?: return done(0, -1)
+        val url = currentUrl
+        wv.evaluateJavascript(app.manhwa.core.ChapterCatalog.COLLECT_JS) { r ->
+            val found = try {
+                val raw = org.json.JSONArray("[${r ?: "null"}]").optString(0, "")
+                val o = org.json.JSONObject(raw)
+                val a = o.optJSONArray("links")
+                val links = if (a == null) emptyList() else (0 until a.length()).mapNotNull { i -> a.optJSONArray(i)?.let { it.optString(0) to it.optString(1) } }
+                app.manhwa.core.ChapterCatalog.pick(o.optString("url").ifEmpty { url }, links, System.currentTimeMillis())
+            } catch (_: Throwable) { null }
+            if (found == null) { done(0, -1); return@evaluateJavascript }
+            done(graph.library.addCatalog(found), found.size)
+        }
+    }
+
+    /** Œuvre reconnue dans l'adresse de la page ouverte (le menu du lecteur propose alors d'en ajouter tous les chapitres). */
+    val pageSeries: String? get() = if (currentUrl.startsWith("http")) app.manhwa.core.SeriesHint.fromUrl(currentUrl) else null
 
     /** Traduire pendant la lecture (bouton Original | Traduit) : réglage mémorisé entre les lancements. */
     val translateOn: Boolean get() = graph.settingsStore.settings.readTranslate || graph.settingsStore.settings.collectOnly
@@ -1696,8 +1772,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         graph.settingsStore.update { it.copy(readTranslate = on) }
         if (on) {
             showOverlays(true)
-            // page en français (vue à son chargement) : la traduction est en marche pour la suite, cette page reste telle quelle (proposition « Traduire »)
-            if (pageFrench == true && skipsFrench(currentUrl) && !testing) frenchPage = true else start(false)
+            // chapitre en VF : la traduction est en marche pour la suite, cette page reste telle quelle (start le refuse et le dit)
+            start(false)
         } else { stopWork(); active = false; showOverlays(false); frenchPage = false }
     }
 
@@ -1705,7 +1781,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     fun onTranslateButton() {
         when {
             !translateOn -> setTranslate(true)
-            frenchPage -> translateFrenchPage()   // page en français laissée telle quelle : on la traduit, et ce site désormais
+            vfBlocked() -> frenchPage = true   // chapitre en VF : rien à traduire (la pastille le redit)
             !active -> { showOverlays(true); start(false) }   // activé, mais cette page n'est pas traduite (ce n'est pas un chapitre) : on la traduit maintenant
             else -> setTranslate(false)
         }
@@ -1727,6 +1803,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         total = 0; done = 0; failed = 0; noText = 0; lastError = null; finishedIds.clear()
         main.removeCallbacks(latchCheck); chapterDone = false; lateImages = 0; lateDismissed = 0
         main.removeCallbacks(trackRun); countersUrl = ""; baseDone = 0; baseTotal = 0; trackPending = 0; trackedAt = 0L
+        vfFr.set(0); vfEn.set(0); vfFromImages = false
     }
 
     private fun stopWork() {
@@ -1958,6 +2035,13 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         )
         val out = pipeline.process(workBytes, s.source.code, s.target.code)
         if (out is PageOutcome.Done && out.refreshed > 0) testRefreshed.addAndGet(out.refreshed)
+        // filet : le texte lu sur les images est du français (chapitre VF que la langue du site n'a pas trahi) : la traduction s'arrête, rien ne se dessine, le site est retenu
+        // comme VF ; sauf si l'on a dit à la main que ce site n'est pas en VF
+        if (out is PageOutcome.Done && !vfFromImages && s.target.code == "fr" && s.source.code !in setOf("ja", "ko", "zh", "fr") && siteChoice(pageUrl) != false) {
+            val (f, e) = app.manhwa.core.PageLanguage.talkCounts(out.result.blocks.joinToString(" ") { it.source })
+            val fr = vfFr.addAndGet(f); val en = vfEn.addAndGet(e)
+            if (app.manhwa.core.PageLanguage.imagesFrench(fr, en)) { vfFromImages = true; val u = pageUrl; main.post { onImagesFrench(u, fr, en) } }
+        }
         seriesMem?.let { graph.seriesMemory.saveSoon(it) }
         // noms qui reviennent d'une page à l'autre : proposés dans le glossaire de l'œuvre (anglais seulement, le lexique est anglais)
         if (out is PageOutcome.Done && s.source.code != "ja" && s.source.code != "ko" && s.source.code != "zh") {
@@ -1995,7 +2079,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         runStage[c.id] = "affichage"; finishing.add(c.id)
         // le journal (diagnostic) ne fait jamais échouer une page traduite : le 07/12, un motif refusé par Android dans un contrôle noté au journal faisait échouer toutes les pages
         if (out is PageOutcome.Done && !out.fromCache) try { journalPage(c, pageUrl, engineId, s.target.code, out, System.currentTimeMillis() - t0) } catch (e: Throwable) { android.util.Log.w("MT", "journal de la page : $e") }
-        if (!cancelled() && !staleFix() && !s.collectOnly) {      // mode collecte : rien n'est dessiné ni effacé
+        if (!cancelled() && !staleFix() && !s.collectOnly && !vfFromImages) {      // mode collecte : rien n'est dessiné ni effacé ; chapitre VF : rien non plus
             val tRender = SystemClock.uptimeMillis()
             val ai0 = graph.lama.runs.get(); val aiMs0 = graph.lama.busyMs.get(); val aiFail0 = graph.lama.fails.get()
             if (testing) android.util.Log.i("MT", "ordre : ${c.id} arrive à l'affichage (priorité ${c.priorityAt(viewportY, viewportH)})")

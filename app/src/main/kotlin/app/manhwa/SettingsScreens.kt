@@ -88,6 +88,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.manhwa.core.ReadingPart
 import app.manhwa.core.IgnoredText
 import app.manhwa.core.LlmModels
 import app.manhwa.core.SearchEntry
@@ -104,7 +105,7 @@ import java.util.Locale
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private enum class SettingsPage { HOME, TRANSLATION, READING, APPEARANCE, OCR, BROWSING, DATA, ADVANCED, MODELS, GLOSSARY, IGNORED, CORRECTIONS }
+private enum class SettingsPage { HOME, TRANSLATION, READING, APPEARANCE, OCR, BROWSING, DATA, ADVANCED, MODELS, GLOSSARY, IGNORED, CORRECTIONS, CLEAR_READING }
 
 /** Où mène un résultat de recherche : une page et, dans cette page, le groupe à montrer (null : le haut de la page). */
 private class Target(val page: SettingsPage, val anchor: String?)
@@ -135,7 +136,7 @@ private val searchIndex: List<Pair<SearchEntry, Target>> = listOf(
     SearchEntry("sites", "Sites sans bloqueur", "Navigation › Sites sans bloqueur", "exceptions rétablir autorisés destination") to Target(SettingsPage.BROWSING, "sites"),
     SearchEntry("covers", "Illustrations des œuvres", "Données › Illustrations", "images couvertures bibliothèque anilist annuaire pastille chercher manquantes titre en ligne synopsis résumé") to Target(SettingsPage.DATA, "illustrations"),
     SearchEntry("cache", "Cache de traductions", "Données › Stockage", "vider effacer espace disque taille modèles gemma stockés") to Target(SettingsPage.DATA, "stockage"),
-    SearchEntry("readinghistory", "Effacer l'historique de lecture", "Données › Bibliothèque", "bibliothèque remettre à zéro œuvres chapitres avancement pourcentage lus traduits oublier") to Target(SettingsPage.DATA, "bibliotheque"),
+    SearchEntry("readinghistory", "Effacer l'historique de lecture", "Données › Bibliothèque", "bibliothèque remettre à zéro œuvres chapitres avancement pourcentage lus traduits oublier") to Target(SettingsPage.CLEAR_READING, null),
     SearchEntry("gpu", "Accélération GPU (expérimental)", "Avancé › Performance", "processeur cpu tester gemma vitesse") to Target(SettingsPage.ADVANCED, "performance"),
     SearchEntry("diag", "Diagnostic de la détection", "Avancé › Diagnostic", "cadres vert rouge ocr rejeté signaler problème") to Target(SettingsPage.ADVANCED, "diagnostic"),
     SearchEntry("journal", "Journal de traduction", "Avancé › Diagnostic", "exporter effacer erreurs signaler partager") to Target(SettingsPage.ADVANCED, "diagnostic"),
@@ -163,7 +164,8 @@ fun SettingsRoot(graph: AppGraph) {
     var page by remember { mutableStateOf(SettingsPage.HOME) }
     var focus by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
-    val back = { page = SettingsPage.HOME; focus = null }
+    // la page d'effacement de la lecture s'ouvre depuis Données : le retour y ramène
+    val back = { if (page == SettingsPage.CLEAR_READING) { page = SettingsPage.DATA; focus = "bibliotheque" } else { page = SettingsPage.HOME; focus = null } }
     val go = { p: SettingsPage, f: String? -> focus = f; page = p }
     val seen = settingsSeen
     BackHandler(enabled = page != SettingsPage.HOME) { back() }
@@ -189,7 +191,8 @@ fun SettingsRoot(graph: AppGraph) {
             SettingsPage.APPEARANCE -> SubPageBody("Apparence", back) { AppearanceSettings(graph, focus) }
             SettingsPage.OCR -> SubPageBody("Reconnaissance du texte", back) { OcrSettings(graph, focus) }
             SettingsPage.BROWSING -> SubPageBody("Navigation", back) { BrowsingSettings(graph, focus) }
-            SettingsPage.DATA -> SubPageBody("Données", back) { DataSettings(graph, focus) }
+            SettingsPage.DATA -> SubPageBody("Données", back) { DataSettings(graph, focus) { go(SettingsPage.CLEAR_READING, null) } }
+            SettingsPage.CLEAR_READING -> SubPageBody("Effacer l'historique de lecture", back) { ClearReadingSettings(graph, back) }
             SettingsPage.ADVANCED -> SubPageBody("Avancé", back) { AdvancedSettings(graph, focus) }
             SettingsPage.MODELS -> SubPageBody("Modèles de traduction", back) { ModelsScreen(graph) }
             SettingsPage.GLOSSARY -> SubPageBody("Glossaire", back) { GlossaryScreen(graph) }
@@ -861,7 +864,7 @@ private fun storageSizes(graph: AppGraph, ctx: android.content.Context): LongArr
     longArrayOf(graph.cache.diskBytes() + graph.renderCache.diskBytes(), ctx.filesDir.walkTopDown().sumOf { if (it.isFile) it.length() else 0L }, graph.llm.usedBytes())
 
 @Composable
-private fun DataSettings(graph: AppGraph, focus: String?) {
+private fun DataSettings(graph: AppGraph, focus: String?, onClearReading: () -> Unit) {
     val ctx = LocalContext.current
     // tailles mesurées en tâche de fond (parcours des fichiers de l'application) : la page s'ouvre sans attendre, la barre se remplit quand elles arrivent
     var measure by remember { mutableIntStateOf(0) }
@@ -916,32 +919,110 @@ private fun DataSettings(graph: AppGraph, focus: String?) {
             Hint("Les traductions déjà faites sont effacées : les chapitres de la bibliothèque ne sont plus marqués « Traduit », et seront retraduits à la prochaine lecture.")
         }
         SettingsGroup("Bibliothèque", "bibliotheque") {
-            var confirm by remember { mutableStateOf(false) }
             val lib = graph.library.library
             val works = remember(lib) { lib.series().size }
             Text(
                 if (lib.history.isEmpty()) "Aucune lecture enregistrée."
-                else "$works œuvre${if (works > 1) "s" else ""} · ${lib.history.size} page${if (lib.history.size > 1) "s" else ""} dans l'historique",
+                else "$works œuvre${if (works > 1) "s" else ""} · ${lib.history.size} page${if (lib.history.size > 1) "s" else ""} dans l'historique" +
+                    (if (lib.catalog.isNotEmpty()) " · ${lib.catalog.size} chapitre${if (lib.catalog.size > 1) "s" else ""} ajouté${if (lib.catalog.size > 1) "s" else ""} depuis les sites" else ""),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            SoftButton("Effacer l'historique de lecture", { confirm = true }, compact = true, enabled = lib.history.isNotEmpty() || lib.progress.isNotEmpty())
-            Hint("Remet la bibliothèque à zéro : œuvres, chapitres, avancement de lecture et de traduction, favoris et œuvres terminées. Les pages enregistrées, le glossaire, la mémoire des œuvres et les traductions en cache sont gardés.")
-            if (confirm) {
-                MochiDialog(
-                    onDismissRequest = { confirm = false }, title = "Effacer l'historique de lecture ?",
-                    buttons = { d ->
-                        TextAction("Annuler", { d.close { confirm = false } })
-                        PrimaryButton("Effacer", {
-                            d.close {
-                                confirm = false
-                                graph.library.clearReading()
-                                graph.journal.add(org.json.JSONObject().put("t", System.currentTimeMillis()).put("type", "bibliotheque").put("action", "lecture effacée"))
-                                Toast.makeText(ctx, "Historique de lecture effacé", Toast.LENGTH_SHORT).show()
-                            }
-                        }, compact = true)
-                    },
-                ) { Text("Toutes les œuvres et leurs chapitres disparaissent de la bibliothèque, avec l'avancement de lecture et de traduction. Cela ne peut pas être annulé.", style = MaterialTheme.typography.bodyMedium) }
+            SoftButton("Effacer l'historique de lecture…", onClearReading, compact = true)
+            Hint("Choisissez ce qui part (œuvres et chapitres, avancement, « Traduit », chapitres ajoutés, favoris…) et sur quelle période.")
+        }
+    }
+}
+
+/** Libellés des parties de la lecture qu'on peut effacer, dans l'ordre de la page. */
+private val readingParts = listOf(
+    ReadingPart.HISTORY to "Œuvres et chapitres ouverts",
+    ReadingPart.PROGRESS to "Avancement de lecture",
+    ReadingPart.TRANSLATIONS to "Chapitres marqués « Traduit »",
+    ReadingPart.CATALOG to "Chapitres ajoutés depuis les sites",
+    ReadingPart.SERIES_FAVORITES to "Œuvres favorites",
+    ReadingPart.FINISHED to "Œuvres marquées « Terminée »",
+    ReadingPart.LINKS to "Regroupements faits à la main",
+    ReadingPart.SAVED_PAGES to "Pages enregistrées",
+)
+
+private fun partDetail(part: ReadingPart, n: Int): String {
+    val s = if (n > 1) "s" else ""
+    return when (part) {
+        ReadingPart.HISTORY -> "$n page$s de l'historique : ces œuvres et chapitres quittent la bibliothèque"
+        ReadingPart.PROGRESS -> "$n chapitre$s : pourcentage lu, « Lu »"
+        ReadingPart.TRANSLATIONS -> "$n chapitre$s « Traduit à N % » (les traductions restent en cache)"
+        ReadingPart.CATALOG -> "$n chapitre$s « Non lu » ajouté$s depuis la liste d'un site"
+        ReadingPart.SERIES_FAVORITES -> "$n œuvre$s en favori"
+        ReadingPart.FINISHED -> "$n œuvre$s"
+        ReadingPart.LINKS -> "$n choix (« Regrouper avec… », « Séparer les sites »)"
+        ReadingPart.SAVED_PAGES -> "$n page$s enregistrée$s"
+    }
+}
+
+/**
+ * « Effacer l'historique de lecture » : on choisit la période (dernière heure… depuis toujours) et ce qui part, partie par partie, avec ce que chacune retirerait ;
+ * les choix « site en VF » faits à la main se remettent à zéro à part (ils ne sont pas datés). Le glossaire, la mémoire des œuvres et le cache des traductions ne
+ * sont jamais touchés ici.
+ */
+@Composable
+private fun ClearReadingSettings(graph: AppGraph, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val lib = graph.library.library
+    val st = graph.settingsStore.settings
+    val periods = listOf("Dernière heure" to 3_600_000L, "Dernières 24 h" to 86_400_000L, "7 derniers jours" to 7 * 86_400_000L, "4 dernières semaines" to 28 * 86_400_000L, "Depuis toujours" to 0L)
+    var period by remember { mutableIntStateOf(periods.size - 1) }
+    val since = remember(period) { periods[period].second.let { if (it == 0L) Long.MIN_VALUE else System.currentTimeMillis() - it } }
+    var parts by remember { mutableStateOf(setOf(ReadingPart.HISTORY, ReadingPart.PROGRESS, ReadingPart.TRANSLATIONS, ReadingPart.CATALOG)) }
+    val vfCount = st.vfSiteSet.size + st.notVfSiteSet.size
+    var vfReset by remember { mutableStateOf(false) }
+    val counts = remember(lib, since) { lib.countParts(since) }
+    val total = parts.sumOf { counts[it] ?: 0 } + (if (vfReset) vfCount else 0)
+    var confirm by remember { mutableStateOf(false) }
+    if (confirm) {
+        MochiDialog(
+            onDismissRequest = { confirm = false }, title = "Effacer ?",
+            buttons = { d ->
+                TextAction("Annuler", { d.close { confirm = false } })
+                PrimaryButton("Effacer", {
+                    d.close {
+                        confirm = false
+                        graph.library.clearParts(parts, since)
+                        if (vfReset) graph.settingsStore.update { it.copy(vfSites = "", notVfSites = "") }
+                        graph.journal.add(
+                            org.json.JSONObject().put("t", System.currentTimeMillis()).put("type", "bibliotheque").put("action", "lecture effacée")
+                                .put("periode", periods[period].first).put("parties", parts.joinToString(",") { it.name.lowercase() }).put("sitesVf", vfReset),
+                        )
+                        Toast.makeText(ctx, "Effacé", Toast.LENGTH_SHORT).show()
+                        onDone()
+                    }
+                }, compact = true)
+            },
+        ) {
+            Text("Période : ${periods[period].first.lowercase()}. Cela ne peut pas être annulé.", style = MaterialTheme.typography.bodyMedium)
+            readingParts.filter { it.first in parts && (counts[it.first] ?: 0) > 0 }.forEach { (p, label) ->
+                Text("· $label (${counts[p]})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (vfReset && vfCount > 0) Text("· Sites marqués à la main ($vfCount)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    PageScroll(null) {
+        SettingsGroup("Période") {
+            ChipRow(periods.map { it.first }, period, { period = it }, Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()))
+            Hint("Ce qui a été ouvert, noté ou ajouté pendant cette période.")
+        }
+        SettingsGroup("À effacer") {
+            readingParts.forEach { (p, label) ->
+                SwitchRow(label, partDetail(p, counts[p] ?: 0), p in parts) { on -> parts = if (on) parts + p else parts - p }
+            }
+            SwitchRow(
+                "Sites marqués « VF » à la main",
+                if (vfCount == 0) "Aucun choix fait dans le menu du lecteur" else "$vfCount site${if (vfCount > 1) "s" else ""} (quelle que soit la période) : la langue de la page décidera de nouveau",
+                vfReset, enabled = vfCount > 0,
+            ) { vfReset = it }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PrimaryButton(if (total == 0) "Rien à effacer" else "Effacer ($total)", { confirm = true }, Modifier.fillMaxWidth(), enabled = total > 0)
+            Hint("Le glossaire, la mémoire des œuvres et les traductions en cache sont gardés (« Vider le cache » les efface à part).")
         }
     }
 }

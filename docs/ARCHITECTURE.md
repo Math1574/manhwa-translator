@@ -42,7 +42,8 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
   (`tools/adblock/build_lists.py`, workflow `adblock-lists.yml`), pop-ups, redirections, superpositions ; réglable par site.
 - Bibliothèque (`Library`, `SeriesStore`, illustrations `CoverArt` / AniList), mode Ninja (`Ninja.kt` : rien d'enregistré), mises à jour (`Updater`, `Updates`).
   Une fiche réunit les œuvres de même titre (site et mentions « VF », « scan » ignorés) et celles regroupées à la main (`SeriesLink`) ; la langue de chaque page
-  (`PageLanguage` : langue déclarée et mots du site) range ses chapitres comme « VF » et évite de traduire un site de scans français.
+  (`PageLanguage` : langue déclarée et mots du site, puis mots lus sur les images) range ses chapitres comme « VF » ; un chapitre VF n'est jamais traduit (garde
+  dans `Controller.start`). Les listes de chapitres des sites (`ChapterCatalog`, navigateur caché `ChapterListFetcher`) sont gardées à part (`chapters.tsv`).
 
 ## Mesures et journal
 - Journal (`Journal.kt`, exporté depuis les Réglages) : par page, texte lu, traductions, temps de chaque étape, état du téléphone (chauffe, fréquences),

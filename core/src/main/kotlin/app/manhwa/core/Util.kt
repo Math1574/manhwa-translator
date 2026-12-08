@@ -67,8 +67,10 @@ object UrlInput {
 /** Déduit le titre de la série d'une adresse de chapitre (ex. /comics/the-heavenly-demon-wants-a-quiet-life-11fe7da3/chapter/7). */
 object SeriesHint {
     private val keywords = setOf("comics", "comic", "series", "serie", "manga", "manhwa", "manhua", "webtoon", "webtoons", "title", "titles", "read", "novel", "work")
-    private val chapterLike = Regex("(?i)^(chapter|chap|ch|episode|ep|vol|volume|page|viewer)([-_]?\\d+.*)?$|^\\d+$|(^|-)(season|episode|chapter)(-|\\d|$)|-ep-\\d+")
+    private val chapterLike = Regex("(?i)^(chapter|chapitre|chap|ch|episode|ep|vol|volume|tome|page|viewer)([-_]?\\d+.*)?$|^\\d+$|(^|-)(season|episode|chapter|chapitre)(-|\\d|$)|-ep-\\d+")
     private val trailingId = Regex("(?i)[-_](?:[0-9a-f]{6,}|\\d{3,})$")
+    /** Adresse où le titre et le chapitre ne font qu'un segment (« solo-leveling-chapitre-12 », « one-piece-chapter-1100-vf ») : le titre est ce qui précède le chapitre. */
+    private val titleThenChapter = Regex("(?i)^(.+?)[-_](?:chapter|chapitre|chap|ch|episode|ep|vol|volume|tome)[-_]?\\d+(?:[-_.]\\d+)?(?:[-_].*)?$")
 
     fun fromUrl(url: String): String? {
         val path = url.substringAfter("://", url).substringAfter('/', "").substringBefore('?').substringBefore('#')
@@ -77,6 +79,7 @@ object SeriesHint {
         var cand: String? = null
         for (i in segs.indices) if (segs[i].lowercase() in keywords && i + 1 < segs.size && !chapterLike.containsMatchIn(segs[i + 1])) { cand = segs[i + 1]; break }
         if (cand == null) cand = segs.filter { it.contains('-') && !chapterLike.containsMatchIn(it) && it.count { c -> c.isLetter() } >= 6 }.maxByOrNull { it.length }
+        if (cand == null) cand = segs.mapNotNull { titleThenChapter.find(it)?.groupValues?.get(1) }.filter { !chapterLike.containsMatchIn(it) && it.count { c -> c.isLetter() } >= 3 }.maxByOrNull { it.length }
         if (cand == null) return null
         val words = cand.substringBefore('.').replace(trailingId, "").split('-', '_').filter { it.isNotBlank() }
         if (words.isEmpty()) return null
