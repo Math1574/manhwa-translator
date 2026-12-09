@@ -47,7 +47,7 @@ if os.path.exists(f"{S}/synth/seam_a1.png"):
 if os.path.exists(f"{S}/synth/atypical_0.png"): page("synth_atypical", "Textes atypiques", [f"synth/atypical_{i}.png" for i in range(6)])
 if os.path.exists(f"{S}/synth/layouts_0.png"): page("synth_layouts", "Mises en page difficiles", [f"synth/layouts_{i}.png" for i in range(6)])
 if os.path.exists(f"{S}/synth/en_variety.jpg"): page("synth_en_variety", "Synthétique en_variety (JPEG)", ["synth/en_variety.jpg"])
-for n in ("en_caps", "en_mixed", "en_fancy", "ko", "zh", "ja_vertical"):
+for n in ("en_caps", "en_mixed", "en_fancy", "en_styles", "ko", "zh", "ja_vertical"):
     if os.path.exists(f"{S}/synth/{n}.png"): page(f"synth_{n}", f"Synthétique {n}", [f"synth/{n}.png"])
 # œuvre fictive (adresse de type /comics/<titre>-<identifiant>/chapter/<n>.html) : sert à vérifier la bibliothèque par œuvre, la reprise et le plein écran
 if os.path.exists(f"{S}/synth/en_mixed.png"):

@@ -21,6 +21,10 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
    module facultatif d'effacement par IA (`AiEraser`, LaMa manga en ONNX, pleine résolution).
 6. **Mise en page et dessin** (`BlockLayout`, `ShapeLayout`, `StyleMatcher`, `Render.kt`) : texte à la taille et à l'emplacement d'origine, dans la forme
    de la bulle, couleur, contour et inclinaison mesurés, police choisie par comparaison de style (143 variantes robustes, 17 stylisées).
+   Le lettrage est décomposé (`Lettering`) à partir de l'écart de chaque pixel au fond reconstruit : profil de cet écart selon la distance aux lettres
+   (contour net, lueur douce et cohérente — un fond texturé mal reconstruit s'écarte dans tous les sens, une lueur dans un seul), lettres de la couleur
+   du fond révélées par leur lueur (trous unis entourés d'une lueur qui s'éteint peu à peu), dégradé du remplissage (ajustement linéaire au cœur des traits).
+   `TextPaint` en tire la peinture ; `Render.kt` redessine la lueur (texte épaissi, flouté, deux passes) et le dégradé (`LinearGradient` sur tout le texte placé).
 7. **Affichage** : les morceaux dessinés sont envoyés à la page (`window.__mt.apply`) et posés en positionnement absolu dans le document :
    ils suivent défilement et zoom, sans permission de superposition.
 8. **Caches** : résultat de lecture et de traduction (`ResultCache`) et dessin final (`RenderCache`, 200 Mo, clé : page, corrections, réglages qui touchent

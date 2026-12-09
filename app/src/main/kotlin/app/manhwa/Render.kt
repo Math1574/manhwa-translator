@@ -387,20 +387,36 @@ object PageRenderer {
         val look = p.look
         // couleur, contour et lueur : choisis à la main, sinon ceux mesurés sur le lettrage d'origine (voir TextPaint)
         val fg = look.fill?.let { opaque(it) } ?: textColorOf(p)
-        val autoOutline = laid.art || gradientOutline(p, laid, s)
+        val spec = p.paint
+        // lueur mesurée sur l'original (voir Lettering) : c'est elle qui détache le texte d'un dessin, comme sur l'original ; pas de contour ajouté (sauf contour mesuré)
+        val measuredGlow = if (spec?.measured == true && spec.glow != 0) 0xFF000000.toInt() or spec.glow else 0
+        val autoOutline = (laid.art && !(measuredGlow != 0 && spec?.outline == 0)) || gradientOutline(p, laid, s) || spec?.outlineAlways == true
         val art = look.outlineW != 0f && (autoOutline || look.outlineW != null || look.outline != null)
         val px = fit.size * ss
         paint.textSize = px
         val capPx = Rect().also { paint.getTextBounds("H", 0, 1, it) }.height().toFloat()
         val allCapsOut = TextNormalizer.isAllCaps(p.text)
-        val spec = p.paint
         val strokeW = look.outlineW?.let { it * capPx } ?: if (spec != null && spec.outlineRel > 0f) spec.outlineRel * capPx else px * 0.11f
         val strokeColor = look.outline?.let { opaque(it) } ?: if (spec != null && spec.outline != 0) 0xFF000000.toInt() or spec.outline else if (ColorMath.luminance(fg) > 0.5f) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
         // lettrage à lueur (halo coloré sur fond uni) : la traduction reçoit le même halo ; la lueur peut aussi être demandée à la main (couleur opposée au texte par défaut)
-        val autoGlow = plan?.glow ?: 0
+        val autoGlow = if (spec?.measured == true) measuredGlow else (plan?.glow ?: 0)
         val glowOn = look.glowW != 0f && (autoGlow != 0 || look.glow != null || look.glowW != null)
         val glowColor = look.glow?.let { opaque(it) } ?: if (autoGlow != 0) autoGlow else if (ColorMath.luminance(fg) > 0.5f) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-        val glowRadius = px * (look.glowW ?: 0.32f)
+        // flou de la lueur : celui mesuré sur l'original (rapporté à la hauteur des lettres), sinon une part de la taille du texte. Rayon du flou d'Android : écart type ≈ 0,577 × rayon + 0,5
+        val glowRadius = look.glowW?.let { px * it } ?: if (measuredGlow != 0 && spec != null && spec.glowRel > 0f) max(0.5f, (spec.glowRel * capPx - 0.5f) / 0.57735f) else px * 0.32f
+        // dégradé mesuré du remplissage (pas quand la couleur est choisie à la main) : il couvre tout le texte placé, dans le sens de l'original
+        val grad = if (look.fill == null) spec?.gradient else null
+        val shader: android.graphics.Shader? = if (grad == null || fit.lines.isEmpty()) null else {
+            var tMin = Float.MAX_VALUE; var tMax = -Float.MAX_VALUE
+            for (ln in fit.lines) {
+                val cx = (ln.cx - rect.left) * ss; val hw = paint.measureText(ln.text) / 2f
+                val bandCenter = (ln.top + fit.lineStep / 2f - rect.top) * ss
+                val base = bandCenter + capPx * 0.5f
+                for (x in floatArrayOf(cx - hw, cx + hw)) for (y in floatArrayOf(base - capPx, base)) { val t = x * grad.dx + y * grad.dy; tMin = min(tMin, t); tMax = max(tMax, t) }
+            }
+            if (tMax - tMin < 1f) null
+            else android.graphics.LinearGradient(grad.dx * tMin, grad.dy * tMin, grad.dx * tMax, grad.dy * tMax, opaque(grad.from), opaque(grad.to), android.graphics.Shader.TileMode.CLAMP)
+        }
         // texte d'origine penché : le bloc entier est tourné autour du centre de ses lignes (comme l'original), les lignes restent dessinées droites dans ce repère
         val tilt = laid.tilt
         val saved = tc.save()
@@ -417,7 +433,18 @@ object PageRenderer {
             }
             if (font.embolden > 0f) { paint.style = Paint.Style.FILL_AND_STROKE; paint.strokeWidth = font.embolden * px; paint.strokeJoin = Paint.Join.ROUND }
             else { paint.style = Paint.Style.FILL; paint.strokeWidth = 0f }
-            if (glowOn && glowRadius > 0.5f) {
+            if (glowOn && glowRadius > 0.5f && measuredGlow != 0 && look.glowW == null && look.glow == null) {
+                // lueur mesurée sur l'original : le texte un peu épaissi (une lueur d'origine est dense au bord des lettres), flouté et peint de la couleur de la lueur, deux fois ;
+                // rien du texte lui-même (il est dessiné ensuite, à sa graisse)
+                val style0 = paint.style; val stroke0 = paint.strokeWidth
+                paint.style = Paint.Style.FILL_AND_STROKE; paint.strokeWidth = stroke0 + 0.6f * (0.57735f * glowRadius + 0.5f); paint.strokeJoin = Paint.Join.ROUND
+                paint.color = glowColor
+                paint.maskFilter = android.graphics.BlurMaskFilter(glowRadius, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                tc.drawText(ln.text, cx, base, paint)
+                tc.drawText(ln.text, cx, base, paint)
+                paint.maskFilter = null
+                paint.style = style0; paint.strokeWidth = stroke0
+            } else if (glowOn && glowRadius > 0.5f) {
                 paint.color = fg
                 paint.setShadowLayer(glowRadius, 0f, 0f, glowColor)
                 tc.drawText(ln.text, cx, base, paint)
@@ -425,7 +452,9 @@ object PageRenderer {
                 paint.clearShadowLayer()
             }
             paint.color = fg
+            paint.shader = shader
             tc.drawText(ln.text, cx, base, paint)
+            paint.shader = null
         }
         tc.restoreToCount(saved)
         return fg
@@ -439,8 +468,12 @@ object PageRenderer {
         var l = Float.MAX_VALUE; var t = Float.MAX_VALUE; var r = -Float.MAX_VALUE; var bt = -Float.MAX_VALUE
         for (ln in fit.lines) { l = min(l, ln.cx - ln.width / 2f); r = max(r, ln.cx + ln.width / 2f); t = min(t, ln.top); bt = max(bt, ln.top + fit.lineStep) }
         // marge autour du texte : la lueur (choisie à la main ou mesurée) déborde du texte de son rayon
-        val glowK = p.look.glowW ?: if ((plan?.glow ?: 0) != 0) 0.32f else 0f
-        val textRect: RectF? = if (fit.lines.isEmpty()) null else laid.placed(fit.size * max(0.3f, glowK * 1.2f))            // englobe aussi le texte penché ; rien pour un carré d'effacement sans traduction
+        val spec = p.paint
+        val measuredGlow = spec?.measured == true && spec.glow != 0
+        val glowK = p.look.glowW ?: if (measuredGlow) 0f else if (spec?.measured != true && (plan?.glow ?: 0) != 0) 0.32f else 0f
+        // lueur mesurée : écart type = glowRel × hauteur de capitale (≈ 0,7 × taille) ; elle déborde d'environ trois écarts types
+        val glowMargin = if (measuredGlow && p.look.glowW == null) 3f * spec!!.glowRel * 0.72f else 0f
+        val textRect: RectF? = if (fit.lines.isEmpty()) null else laid.placed(fit.size * max(0.3f, max(glowK * 1.2f, glowMargin)))            // englobe aussi le texte penché ; rien pour un carré d'effacement sans traduction
         val planRect: RectF? = plan?.let { RectF(it.x0 / s, it.y0 / s, (it.x0 + it.w) / s, (it.y0 + it.h) / s) }
         var rect = textRect?.let { tr -> planRect?.union(tr) ?: tr } ?: planRect ?: return null
         if (fit.lines.isEmpty()) { l = 0f; t = 0f; r = 0f; bt = 0f }

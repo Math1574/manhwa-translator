@@ -62,8 +62,15 @@ object BlockLayout {
         val plan1 = if (plan0 != null && userRegion != null) try { Erasure.restrict(plan0, userRegion.mask(plan0.x0, plan0.y0, plan0.w, plan0.h, s)) } catch (e: Throwable) { plan0 } else plan0
         // zone effacée en entier (carré d'effacement) : tout ce qu'elle contient est remplacé par ce qui l'entoure, texte détecté ou non ; sinon effacement précis des seules lettres
         val wiped = if (edit?.wipe == true && userRegion != null && src != null) try { Erasure.wipe(src, s, userRegion, plan0) } catch (e: Throwable) { null } else null
-        val plan = if (wiped != null) wiped
+        val plan2 = if (wiped != null) wiped
             else if (plan1 != null && edit?.precise == true) try { Erasure.inkOnly(plan1, max(2, (lineH * s * 0.08f).toInt())) } catch (e: Throwable) { plan1 } else plan1
+        // lettrage d'origine décomposé (remplissage, dégradé, contour, lueur ; lettres révélées par leur lueur) : voir Lettering. Pas pour un carré d'effacement (rien n'y est lu).
+        val boxesPlan = if (plan2 != null) lineBoxes.map { r -> intArrayOf((r.left * s).toInt() - plan2.x0, (r.top * s).toInt() - plan2.y0, (r.right * s).toInt() - plan2.x0, (r.bottom * s).toInt() - plan2.y0) } else emptyList()
+        val planPx = if (plan2 != null && src != null) try { src.pixels(plan2.x0, plan2.y0, plan2.w, plan2.h) } catch (e: Throwable) { null } else null
+        val lettering = if (Lettering.enabled && plan2 != null && planPx != null && wiped == null && !b.vertical) try {
+            Lettering.analyze(plan2, planPx, boxesPlan, lineH * s * 0.8f, b.lineTexts.ifEmpty { listOf(b.source) }.sumOf { t -> t.count { it.isLetterOrDigit() } })
+        } catch (e: Throwable) { null } else null
+        val plan = if (plan2 != null && lettering != null) Lettering.apply(plan2, lettering) else plan2
         val flat = plan?.mode == Erasure.Mode.FLAT
         val rectangular = flat && plan?.shape == null && union.width > 2.2f * union.height && lineBoxes.size <= 2
         // boîte de bulle non confirmée : retenue seulement si elle laisse de la marge autour du texte. Un texte libre que le détecteur a aussi marqué « bulle » a une boîte qui
@@ -73,7 +80,6 @@ object BlockLayout {
         val ovalZone = if (bubble == null && container0 == null && edit?.region?.shape == ZoneShape.ELLIPSE && !edit.region.painted && b.translated.isNotBlank()) edit.region.bounds else null
         val container = container0 ?: ovalZone
         // rotation du texte d'origine (hors bulle seulement : un texte dans une bulle reste droit)
-        val boxesPlan = if (plan != null) lineBoxes.map { r -> intArrayOf((r.left * s).toInt() - plan.x0, (r.top * s).toInt() - plan.y0, (r.right * s).toInt() - plan.x0, (r.bottom * s).toInt() - plan.y0) } else emptyList()
         val tiltDeg = if (plan != null && plan.ink != null && !b.vertical && bubble == null && container == null && plan.shape == null && edit?.manual != true) try { TextTilt.estimate(plan.letterInk ?: plan.ink, plan.w, plan.h, boxesPlan)?.degrees ?: 0f } catch (e: Throwable) { 0f } else 0f
         Erasure.trace?.invoke("angle du bloc ${b.id} : ${"%.1f".format(tiltDeg)}° (encre ${plan?.ink?.count { it } ?: 0} px, lettres seules ${plan?.letterInk?.count { it } ?: 0} px, cœur ${plan?.core?.count { it } ?: 0} px dont ${plan?.letterCore?.count { it } ?: 0} fermés, bulle=${bubble != null} cadre=${container != null} forme=${plan?.shape != null})")
         val drop = if (tiltDeg == 0f) 0f else lineBoxes.map { it.width }.sorted().let { it[it.size / 2] } * abs(Math.tan(Math.toRadians(tiltDeg.toDouble()))).toFloat()
@@ -88,22 +94,21 @@ object BlockLayout {
         val text = if (target == "fr") Typography.french(cased) else cased
         val obstacles = blocksAll.filter { it !== b && (it.id < EditApplier.MANUAL_ID_BASE || it.translated.isNotBlank()) }.map { o -> o.lineBoxes.ifEmpty { listOf(o.box) }.reduce { x, y -> x.union(y) } }
         // peinture de la traduction (couleur, contour) d'après les pixels d'origine
-        val paint = if (plan != null && src != null && plan.ink != null) try { paintOf(plan, src, boxesPlan, if (inkH > 0f) inkH * s else lineH * s * 0.7f) } catch (e: Throwable) { null } else null
+        val paint = if (plan != null && src != null && plan.ink != null) try { paintOf(plan, planPx ?: src.pixels(plan.x0, plan.y0, plan.w, plan.h), boxesPlan, if (inkH > 0f) inkH * s else lineH * s * 0.7f, lettering) } catch (e: Throwable) { null } else null
         return BlockPrep(b, plan, style, text, bubble, obstacles, neighborBubbles, emptyList(), (if (ovalZone != null) false else (bubble ?: container)?.let { isRect(it) } ?: false), container, paint = paint, tilt = tiltDeg, format = fmt, look = edit?.look ?: TextLook())
     }
 
     /** Peinture de la traduction d'après les pixels d'origine : couleur du corps des traits, contour coloré mesuré (voir TextPaint). [letterPx] : hauteur des lettres d'origine en pixels échantillonnés. */
-    private fun paintOf(plan: Erasure.Plan, src: PixelSource, boxes: List<IntArray>, letterPx: Float): TextPaint.Spec? {
+    private fun paintOf(plan: Erasure.Plan, px: IntArray, boxes: List<IntArray>, letterPx: Float, lettering: Lettering.Result?): TextPaint.Spec? {
         val ink = plan.ink ?: return null
         val core = plan.core
         var nInk = 0; for (v in ink) if (v) nInk++
         var nCore = 0; if (core != null) for (v in core) if (v) nCore++
         val mask = if (core != null && nCore >= 0.4f * nInk) core else ink
-        val px = src.pixels(plan.x0, plan.y0, plan.w, plan.h)
         val bgText = if (plan.fillMean != 0) plan.fillMean else plan.bg
         val dark = ColorMath.luminance(plan.textColor) < ColorMath.luminance(bgText)
         val lines = TextPaint.measure(px, plan.w, plan.h, mask, boxes, dark)
-        return TextPaint.decide(plan.mode, plan.bg, plan.fillMean, plan.textColor, plan.outlined, plan.haloColor, plan.haloPx, letterPx, lines)
+        return TextPaint.decide(plan.mode, plan.bg, plan.fillMean, plan.textColor, plan.outlined, plan.haloColor, plan.haloPx, letterPx, lines, lettering)
     }
 
 
