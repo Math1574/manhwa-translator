@@ -23,10 +23,10 @@ w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kot
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Render.kt:118:48 'fun computeBounds(p0: RectF, p1: Boolean): Unit' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Render.kt:475:77 Unnecessary non-null assertion (!!) on a non-null receiver of type 'TextPaint.Spec'.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/SeamWindow.kt:33:92 Elvis operator (?:) always returns the left operand of non-nullable type 'BitmapRegionDecoder'.
-BUILD SUCCESSFUL in 1m 18s
-BUILD SUCCESSFUL in 9s
+BUILD SUCCESSFUL in 1m 40s
+BUILD SUCCESSFUL in 11s
 total 159888
-drwxr-xr-x 2 runner runner      4096 Dec  9 01:29 .
-drwxr-xr-x 3 runner runner      4096 Dec  9 01:29 ..
--rw-r--r-- 1 runner runner 163709150 Dec  9 01:29 app-debug.apk
--rw-r--r-- 1 runner runner       405 Dec  9 01:29 output-metadata.json
+drwxr-xr-x 2 runner runner      4096 Dec  9 02:33 .
+drwxr-xr-x 3 runner runner      4096 Dec  9 02:33 ..
+-rw-r--r-- 1 runner runner 163709150 Dec  9 02:33 app-debug.apk
+-rw-r--r-- 1 runner runner       405 Dec  9 02:33 output-metadata.json
