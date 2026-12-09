@@ -24,8 +24,19 @@ object TextPaint {
     /**
      * Peinture retenue. [fill] : remplissage (RVB opaque). [outline] : contour (RVB opaque), 0 = noir ou blanc selon le remplissage. [outlineRel] : épaisseur totale du contour rapportée à la
      * hauteur de capitale (0 = valeur par défaut). [info] : résumé pour le journal.
+     * Lettrage décomposé (voir [Lettering]) : [gradient] dégradé du remplissage (null : uni) ; [glow] couleur de la lueur (0 : aucune) et [glowRel] son flou (écart type) rapporté
+     * à la hauteur des lettres ; [outlineAlways] : contour mesuré à dessiner même hors dessin ; [measured] : le lettrage a été analysé (la lueur du plan ne compte plus).
      */
-    class Spec(val fill: Int, val outline: Int, val outlineRel: Float, val info: String)
+    class Spec(
+        val fill: Int, val outline: Int, val outlineRel: Float, val info: String,
+        val gradient: Lettering.Gradient? = null, val glow: Int = 0, val glowRel: Float = 0f, val outlineAlways: Boolean = false, val measured: Boolean = false,
+    )
+
+    /**
+     * Écart type du flou de la lueur pour une portée [reachPx] (distance aux lettres où la lueur d'origine n'a plus qu'un cinquième de son éclat). La traduction est dessinée avec une
+     * lueur floue passée deux fois (voir Render) : son éclat tombe au cinquième de celui du bord à environ 1,45 écart type des lettres.
+     */
+    fun glowSigma(reachPx: Float): Float = reachPx / 1.45f
 
     /** Contraste minimal de luminance avec le fond (hors dessin). */
     const val MIN_CONTRAST = 0.45f
@@ -148,10 +159,13 @@ object TextPaint {
      * couleur extrême mesurée. [haloColor], [haloPx] : halo mesuré (0 : aucun), [letterHeightPx] : hauteur des lettres d'origine, dans la même unité que [haloPx]. [lines] : couleur du corps des
      * traits de chaque ligne d'origine (null : ligne non mesurable).
      */
-    fun decide(mode: Erasure.Mode?, bg: Int, fillMean: Int, textColor: Int, outlined: Boolean, haloColor: Int, haloPx: Float, letterHeightPx: Float, lines: List<Int?>): Spec {
+    fun decide(mode: Erasure.Mode?, bg: Int, fillMean: Int, textColor: Int, outlined: Boolean, haloColor: Int, haloPx: Float, letterHeightPx: Float, lines: List<Int?>,
+               lt: Lettering.Result? = null): Spec {
         val art = mode == Erasure.Mode.ART
         val bgText = (if (fillMean != 0) fillMean else bg) and 0xFFFFFF
-        var fill = textColor and 0xFFFFFF
+        var fill = (if (lt?.inverse == true) lt.fill else textColor) and 0xFFFFFF
+        // lueur mesurée : c'est elle qui détache le texte de son fond (des lettres blanches sur fond blanc ne se voient que par elle)
+        val glowOn = lt != null && lt.glow != 0 && lt.glowPx >= 2f && letterHeightPx > 4f
         var outline = 0; var outlineRel = 0f
         val notes = ArrayList<String>()
         val halo = haloColor and 0xFFFFFF
@@ -166,8 +180,8 @@ object TextPaint {
             val sameSide = (lum(rep) - lum(bgText)) * (lum(fill) - lum(bgText)) >= 0f
             if (!isNeutral(rep) || !isNeutral(fill)) if (sameSide && abs(lum(rep) - lum(fill)) <= 0.5f && dist(rep, fill) > 12f) { fill = rep; notes.add("corps des traits") }
         }
-        // contraste avec le fond (hors dessin : le contour porte la lisibilité sur un dessin)
-        if (!art) {
+        // contraste avec le fond (hors dessin : le contour porte la lisibilité sur un dessin ; avec une lueur, c'est elle)
+        if (!art && !glowOn) {
             val adj = withContrast(fill, bgText, MIN_CONTRAST)
             if (adj != fill) { notes.add("contraste"); fill = adj }
         }
@@ -178,6 +192,22 @@ object TextPaint {
             if (letterHeightPx > 4f) outlineRel = (2f * haloPx / letterHeightPx).coerceIn(0.12f, 0.22f)
             notes.add("contour coloré")
         }
-        return Spec(fill, outline, outlineRel, notes.joinToString(", "))
+        if (lt == null) return Spec(fill, outline, outlineRel, notes.joinToString(", "))
+        // lettrage décomposé : dégradé, contour net hors dessin, lueur
+        var grad = lt.gradient
+        if (grad != null && !art && !glowOn) {
+            // chaque bout du dégradé reste lisible sur le fond (un contraste plus faible que pour une couleur unie : l'autre bout porte la lecture)
+            grad = Lettering.Gradient(withContrast(grad.from, bgText, 0.22f), withContrast(grad.to, bgText, 0.22f), grad.dx, grad.dy, grad.fit)
+        }
+        if (grad != null) notes.add("dégradé")
+        var always = false
+        if (outline == 0 && lt.outline != 0 && letterHeightPx > 4f && dist(lt.outline, bgText) >= 60f && dist(lt.outline, fill) >= 60f) {
+            outline = lt.outline and 0xFFFFFF; outlineRel = (2f * lt.outlinePx / letterHeightPx).coerceIn(0.06f, 0.30f); always = true; notes.add("contour mesuré")
+        }
+        val glow = if (glowOn) lt.glow and 0xFFFFFF else 0
+        val glowRel = if (glowOn) (glowSigma(lt.glowPx) / letterHeightPx).coerceIn(0.03f, 0.6f) else 0f
+        if (glowOn) notes.add("lueur")
+        if (lt.inverse) notes.add("lettres révélées par leur lueur")
+        return Spec(fill, outline, outlineRel, notes.joinToString(", "), grad, glow, glowRel, always, true)
     }
 }

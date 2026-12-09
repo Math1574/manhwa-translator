@@ -167,6 +167,8 @@ EXTRA=(--es mt_enhanced false)
 run synth_en_fancy_mlkitonly synth_en_fancy.html MLKIT EN FR "fr" 250
 EXTRA=()
 run synth_en_fancy_combined  synth_en_fancy.html MLKIT EN FR "fr" 300
+# lettrages de couleur (lueur, lettres blanches révélées par leur lueur, dégradé, témoin noir) : la traduction reprend l'effet de l'original (voir Lettering)
+run synth_en_styles_mlkit    synth_en_styles.html MLKIT EN FR "fr" 250
 run pc_en_ref_mlkit      pc_en_ref.html      MLKIT EN FR "fr"      300
 # textes coupés entre deux images collées : avec la jonction (lecture entière de la bulle, posée sur les deux images), puis sans (témoin : fragments)
 run seam_mlkit           seam_cut.html       MLKIT EN FR "fr"      300

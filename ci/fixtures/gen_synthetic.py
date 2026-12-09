@@ -201,3 +201,40 @@ for ln in lines:
     wd = d.textlength(ln, font=cf); d.text((W / 2 - wd / 2, y), ln, font=cf, fill="black"); bb = d.textbbox((W / 2 - wd / 2, y), ln, font=cf); lb.append([int(v) for v in bb]); y += 54
 gt.append({"kind": "free-white", "lang": "en", "text": " ".join(lines), "box": [min(b[0] for b in lb), lb[0][1], max(b[2] for b in lb), lb[-1][3]], "lines": lb})
 img.save(f"{OUT}/en_variety.jpg", quality=55, subsampling=2); json.dump(gt, open(f"{OUT}/en_variety.json", "w"), ensure_ascii=False, indent=1)
+
+
+# ---------- page « lettrages de couleur » : lettres blanches révélées par une lueur colorée (sur fond blanc, sur fond crème), lettres blanches à lueur sur fond sombre,
+# remplissage en dégradé, et un texte noir ordinaire (témoin) ; la traduction doit reprendre lueur et dégradé, et rien ajouter au témoin ----------
+def styled_lines(img, lines, font, cy, gt, kind, fill=(255, 255, 255), glow=None, sigma=8, gradient=None, step=1.18):
+    """Lignes centrées sur y = cy : remplissage uni (fill) ou dégradé vertical (gradient = (haut, bas)), lueur (glow) floutée d'écart type sigma autour des lettres épaissies."""
+    d = ImageDraw.Draw(img); lh = font.size * step; y0 = cy - lh * len(lines) / 2; lb = []
+    for k, ln in enumerate(lines):
+        wd = d.textlength(ln, font=font); x = W / 2 - wd / 2; y = y0 + k * lh
+        bb = d.textbbox((x, y), ln, font=font); lb.append([int(v) for v in bb])
+    mask = Image.new("L", img.size, 0); md = ImageDraw.Draw(mask)
+    for k, ln in enumerate(lines): md.text((lb[k][0] - (d.textbbox((0, 0), ln, font=font)[0]), y0 + k * lh), ln, font=font, fill=255)
+    if glow is not None:
+        fat = Image.new("L", img.size, 0); fd = ImageDraw.Draw(fat)
+        for k, ln in enumerate(lines): fd.text((lb[k][0] - (d.textbbox((0, 0), ln, font=font)[0]), y0 + k * lh), ln, font=font, fill=255, stroke_width=3, stroke_fill=255)
+        a = fat.filter(ImageFilter.GaussianBlur(sigma)).point(lambda v: min(255, int(v * 1.3)))
+        img.paste(Image.new("RGB", img.size, glow), (0, 0), a)
+    if gradient is not None:
+        top, bot = gradient; ys0 = min(b[1] for b in lb); ys1 = max(b[3] for b in lb)
+        layer = Image.new("RGB", img.size, top); ld = ImageDraw.Draw(layer)
+        for yy in range(ys0, ys1 + 1):
+            t = (yy - ys0) / max(1, ys1 - ys0); ld.line([(0, yy), (W, yy)], fill=tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3)))
+        img.paste(layer, (0, 0), mask)
+    else:
+        img.paste(Image.new("RGB", img.size, fill), (0, 0), mask)
+    gt.append({"kind": kind, "lang": "en", "text": " ".join(lines), "box": [min(b[0] for b in lb), min(b[1] for b in lb), max(b[2] for b in lb), max(b[3] for b in lb)], "lines": lb})
+
+img = Image.new("RGB", (W, 1650), "white"); d = ImageDraw.Draw(img); gt = []
+# fond crème (deuxième texte) et fond nuit (quatrième texte)
+for yy in range(450, 880): t = (yy - 450) / 430; d.line([(0, yy), (W, yy)], fill=(int(252 - 6 * t), int(247 - 10 * t), int(236 - 14 * t)))
+for yy in range(1120, 1400): t = (yy - 1120) / 280; d.line([(0, yy), (W, yy)], fill=(int(22 + 18 * t), int(26 + 14 * t), int(64 + 30 * t)))
+styled_lines(img, ["WE SHALL POUR THE", "HEAVENLY PEACH WINE, AND", "GREET OUR NEW IMMORTAL."], F(COND, 46), 220, gt, "glow-inverse", glow=(232, 96, 150), sigma=8)
+styled_lines(img, ["THE FIVE MASTER", "SWORDS FORGED BY", "HEAVEN AND MAN."], F(COND, 50), 665, gt, "glow-inverse", glow=(170, 94, 44), sigma=9)
+styled_lines(img, ["EVERY MAN HAS", "DREAMED OF BEING", "A MARTIAL MASTER."], F(DEJAVU, 40), 1000, gt, "gradient", gradient=((79, 160, 140), (6, 28, 24)))
+styled_lines(img, ["ALL OUGHT TO", "PRAISE THEIR GLORY."], F(COND, 50), 1260, gt, "glow", glow=(235, 140, 60), sigma=7)
+styled_lines(img, ["LET ME BREW", "SOME MEDICINE."], F(COMIC, 38), 1530, gt, "plain", fill=(12, 12, 12))
+img.save(f"{OUT}/en_styles.png"); json.dump(gt, open(f"{OUT}/en_styles.json", "w"), ensure_ascii=False, indent=1)

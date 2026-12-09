@@ -249,6 +249,23 @@ for path in sorted(glob.glob(f"{OUT}/reports/*.json")):
         P(f"\n**Lecture OCR correcte : {okc}/{len(gt)} · éléments traités comme attendu (traduits, onomatopées laissées) : {trc}/{len(gt)}**")
         if okc < len(gt): problems.append(f"{name}: OCR {okc}/{len(gt)}")
         if trc < len(gt): problems.append(f"{name}: traduits {trc}/{len(gt)}")
+        if gtname == "en_styles":
+            # lettrages de couleur (voir gen_synthetic.py) : la peinture de chaque traduction (champ « paint » du rendu) reprend la lueur, les lettres révélées par leur lueur
+            # et le dégradé de l'original ; le texte noir ordinaire n'en reçoit aucun
+            want = {"glow-inverse": ("lueur", "révélées"), "glow": ("lueur",), "gradient": ("dégradé",), "plain": ()}
+            ovb = (im.get("overlay") or {}).get("blocks", [])
+            P("\n| lettrage d'origine | peinture de la traduction | attendu |\n|---|---|---|")
+            okp = 0
+            for g in gt:
+                gb = g["box"]
+                paints = [b.get("paint", "") for b in ovb if b.get("orig") and inter(tuple(b["orig"]), gb, 8)]
+                exp = want.get(g["kind"], ())
+                good = bool(paints) and all(all(k in pt for k in exp) for pt in paints) and (bool(exp) or not any(k in pt for pt in paints for k in ("lueur", "dégradé", "révélées")))
+                okp += good
+                shown = ' / '.join(pt or '(rien de particulier)' for pt in paints) if paints else '(aucune traduction)'
+                P(f"| {g['kind']}: {g['text'][:40]} | {shown} | {', '.join(exp) or 'rien'}{'' if good else ' — **NON**'} |")
+            P(f"\n**Lettrages de couleur repris : {okp}/{len(gt)}**")
+            if okp < len(gt): problems.append(f"{name}: lettrages de couleur repris {okp}/{len(gt)}")
     else:
         # pages réelles : échantillon de traductions à lire
         P("\n| original | traduction |\n|---|---|")
