@@ -151,6 +151,8 @@ class AppGraph(ctx: Context) {
     val gemmaBatch = TranslationBatcher(gemma)
     /** Police du texte traduit : famille choisie une fois par page, mémorisée par série pour rester la même d'une page à l'autre. */
     val fontMemory = app.manhwa.core.StyleMatcher.Memory()
+    /** Polices choisies à la main pour un style de lettrage d'une œuvre (éditeur, onglet « Police »). */
+    val seriesFonts = app.manhwa.core.SeriesFonts(File(ctx.filesDir, "series-fonts.tsv"))
     /** Tests automatiques seulement : ML Kit passe aussi par un regroupeur, pour exercer la file parallèle sur l'émulateur. */
     val mlkitBatch by lazy { TranslationBatcher(MlKitTranslation(models)) }
     init {

@@ -3,6 +3,9 @@ Polices du texte traduit (bibliothèque FontLibrary).
 Toutes sont libres : SIL Open Font License 1.1 (https://openfontlicense.org) ou Apache License 2.0 (Chewy, Luckiest Guy, Permanent Marker, Rock Salt, Special Elite).
 Elles viennent du dépôt Google Fonts (https://github.com/google/fonts). Les droits d'auteur de chaque fichier sont ceux de ses auteurs, reproduits ci-dessous d'après le fichier lui-même.
 
+AmaticSC-Bold.ttf — Amatic SC
+    Copyright 2015 The Amatic SC Project Authors (https://github.com/googlefonts/AmaticSC)
+    Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
 Anton-Regular.ttf — Anton
     Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
@@ -144,12 +147,18 @@ RobotoCondensed-VF.ttf — Roboto Condensed
 RockSalt-Regular.ttf — Rock Salt
     Copyright (c) 2010 by Font Diner, Inc DBA Sideshow. All rights reserved.
     Licence : Licensed under the Apache License, Version 2.0
+SedgwickAveDisplay-Regular.ttf — Sedgwick Ave Display
+    Copyright 2017 The Sedgwick Ave Project Authors (https://github.com/googlefonts/sedgwickave)
+    Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
 ShadowsIntoLightTwo-Regular.ttf — Shadows Into Light Two
     Copyright (c) 2012, Kimberly Geswein.
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/
 ShortStack-Regular.ttf — Short Stack
     Copyright (c) 2011, Sorkin Type Co (www.sorkintype.com) with Reserved Font Names "Short Stack" and "Short Stack One".
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1.
+Smythe-Regular.ttf — Smythe
+    Copyright (c) 2011 by Vernon Adams. All rights reserved.
+    Licence : Copyright (c) 2011, vern (<URL|email>), with Reserved Font Name Smythe. This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL ---------------------------------------------------------
 Sniglet-ExtraBold.ttf — Sniglet
     Copyright (c) 2008, Haley Fiege (haley@kingdomofawesome.com),  Copyright (c) 2012, Brenda Gallo (gbrenda1987@gmail.com) Copyright (c) 2013, Pablo Impallari (www.impallari.com|impallari@gmail.com),  with no Reserved Font Name.
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
@@ -174,6 +183,9 @@ Oxanium-VF.ttf — Oxanium
 PirataOne-Regular.ttf — Pirata One
     Copyright (c) 2012, Rodrigo Fuenzalida, Nicolas Massi (www.taip.com.ar / abc.taip.com.ar), with Reserved Font Name 'Pirata'
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
+Mansalva-Regular.ttf — Mansalva
+    Copyright 2022 The Mansalva Project Authors (https://github.com/carolinashort/mansalva)
+    Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
 MedievalSharp.ttf — MedievalSharp
     Copyright (c) 2011, wmk69 (wmk69@o2.pl), with Reserved Font Name NovaRound.
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
@@ -193,7 +205,9 @@ DancingScript-VF.ttf — Dancing Script
     Copyright 2016 The Dancing Script Project Authors (https://github.com/googlefonts/DancingScript), with Reserved Font Name "Dancing Script".
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
 KaushanScript-Regular.ttf — Kaushan Script
-    Copyright (c) 2011, Pablo Impallari (www.impallari.com|impallari@gmail.com),Copyright (c) 2011, Igino Marini. (www.ikern.com|mail@iginomarini.com),with Reserved Font Name Kaushan Script.
+    Copyright (c) 2011, Pablo Impallari (www.impallari.com|impallari@gmail.com),
+Copyright (c) 2011, Igino Marini. (www.ikern.com|mail@iginomarini.com),
+with Reserved Font Name Kaushan Script.
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
 BlackOpsOne-Regular.ttf — Black Ops One
     Copyright 2022 The PinyonScript Project Authors (https://github.com/SorkinType/Black-Ops)

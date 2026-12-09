@@ -152,6 +152,10 @@ object FontLibrary {
         Spec("courierprime", "lib/CourierPrime-Regular.ttf", "", "mono"),
         Spec("courierprime-bold", "lib/CourierPrime-Bold.ttf", "", "mono"),
         Spec("specialelite", "lib/SpecialElite-Regular.ttf", "", "mono"),
+        Spec("sedgwick", "lib/SedgwickAveDisplay-Regular.ttf", "", "brush", false, 0.2f, true),
+        Spec("smythe", "lib/Smythe-Regular.ttf", "", "condensed"),
+        Spec("mansalva", "lib/Mansalva-Regular.ttf", "", "hand"),
+        Spec("amaticsc-bold", "lib/AmaticSC-Bold.ttf", "", "hand"),
     )
 
     /** Polices stylisées (classes tech, gothic, horror, script, stencil, impact) : hors du modèle de style appris, jamais choisies par StyleMatcher ; voir [StyledFonts] et l'éditeur de correction. */

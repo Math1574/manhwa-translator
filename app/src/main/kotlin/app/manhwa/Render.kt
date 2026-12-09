@@ -28,6 +28,7 @@ import app.manhwa.core.RectF
 import app.manhwa.core.RenderGate
 import app.manhwa.core.ShapeFit
 import app.manhwa.core.ScriptDetector
+import app.manhwa.core.SeriesFonts
 import app.manhwa.core.TextMeasurer
 import app.manhwa.core.TextNormalizer
 import app.manhwa.core.TextPaint
@@ -150,7 +151,7 @@ object PageRenderer {
     private const val SUPERSAMPLE = 2f
 
     fun render(fonts: Typefaces, imageBytes: ByteArray, result: PageResult, settings: AppSettings, debug: DebugInfo?, fontMemory: StyleMatcher.Memory? = null, series: String? = null,
-               edits: Map<Int, RenderEdit> = emptyMap(), only: Int? = null, sink: LayerSink? = null): JSONObject {
+               edits: Map<Int, RenderEdit> = emptyMap(), only: Int? = null, sink: LayerSink? = null, seriesFonts: SeriesFonts? = null): JSONObject {
         val bmp = decodeForErase(imageBytes, result.imageWidth, result.imageHeight)
         val s = if (bmp == null) 1f else bmp.width.toFloat() / result.imageWidth
         // densité des patches : celle d'avant le décodage à pleine résolution (pages de plus de 4 millions de pixels réduites par 2) ; le texte traduit garde le même dessin et les patches le
@@ -201,7 +202,7 @@ object PageRenderer {
                 preps.add(prep)
             }
             // police : celle de la bibliothèque qui copie le mieux le lettrage d'origine de chaque bloc, de façon cohérente d'un bloc à l'autre (voir StyleMatcher), puis mise en page
-            val picks: List<FontPick?> = try { chooseFonts(fonts, preps, s, fontMemory, series) } catch (e: Throwable) { emptyList() }
+            val picks: List<FontPick?> = try { chooseFonts(fonts, preps, s, fontMemory, series, seriesFonts) } catch (e: Throwable) { emptyList() }
             // taille : les blocs dont le texte d'origine a la même hauteur de lettre (à 18 % près) reçoivent la même hauteur de référence : la mesure de chacun est bruitée, la taille du texte
             // d'origine ne l'est pas ; deux bulles de même taille d'origine ne doivent pas recevoir des tailles de traduction différentes à cause d'une mesure
             val sizes: FloatArray = try { BlockLayout.harmonizedHeights(preps, s) } catch (e: Throwable) { FloatArray(preps.size) }
@@ -245,6 +246,7 @@ object PageRenderer {
                 val neighbours: List<Pair<Prep, Laid>> = if (sink != null) emptyList() else preps.indices.filter { it != i }.mapNotNull { j -> laids[j]?.let { preps[j] to it } }
                 val rendered = try { paintBlock(s, preps[i], laid, iw, ih, neighbours, sink, sPatch) } catch (e: Throwable) { null } ?: continue
                 editNotes[preps[i].block.id]?.let { rendered.second.put("edit", it) }
+                picks.getOrNull(i)?.z?.let { z -> rendered.second.put("style", JSONArray(z.map { it.toDouble() })) }       // style mesuré (police à retenir pour l'œuvre, voir SeriesFonts)
                 patches.put(rendered.first); report.put(rendered.second)
             }
             val json = JSONObject().put("w", result.imageWidth).put("h", result.imageHeight).put("patches", patches).put("blocks", report).put("skipped", skipped)
@@ -276,7 +278,7 @@ object PageRenderer {
     }
 
     /** Police retenue pour un bloc par l'appariement de style : identifiant dans la bibliothèque, inclinaison mesurée, résumé pour le journal. */
-    private class FontPick(val id: String, val slant: Float, val info: String)
+    private class FontPick(val id: String, val slant: Float, val info: String, val z: FloatArray? = null)
 
     /** Police de la bibliothèque utilisée quand rien ne peut être mesuré. */
     private const val DEFAULT_FONT = StyleMatcher.DEFAULT
@@ -286,7 +288,7 @@ object PageRenderer {
      * contraste, orientation des contours), départagée sur le texte réel (forme, largeur), jamais plus grasse que l'original (texte lisible). Les blocs de style semblable reçoivent la même
      * police, ceux d'un autre style (autre personnage, texte hors bulle, lettrage particulier) peuvent en recevoir une autre ; la mémoire de la série garde la police d'un style déjà vu.
      */
-    private fun chooseFonts(fonts: Typefaces, preps: List<Prep>, s: Float, memory: StyleMatcher.Memory?, series: String?): List<FontPick?> {
+    private fun chooseFonts(fonts: Typefaces, preps: List<Prep>, s: Float, memory: StyleMatcher.Memory?, series: String?, seriesFonts: SeriesFonts?): List<FontPick?> {
         val blocks = preps.map { p ->
             if (ScriptDetector.dominant(p.block.source) != "en") null            // source CJK : pas de lettrage latin à imiter
             else {
@@ -302,13 +304,17 @@ object PageRenderer {
         return dec.mapIndexed { i, d ->
             if (d == null || ScriptDetector.dominant(preps[i].block.source) != "en") null
             else {
+                val z = blocks[i]?.zAll
+                // police choisie à la main pour ce style de lettrage dans l'œuvre : elle passe avant le choix automatique
+                val rule = try { seriesFonts?.find(series, z) } catch (e: Throwable) { null }
+                if (rule != null && FontLibrary.spec(rule.font) != null) return@mapIndexed FontPick(rule.font, 0f, "police de l'œuvre (choisie à la main) · automatique ${d.id}", z)
                 val sp = styled.getOrNull(i)
-                if (sp != null) return@mapIndexed FontPick(sp.id, 0f, "stylisée : ${sp.reason} · ordinaire ${d.id}")           // une police stylisée n'est pas inclinée : son dessin est celui voulu
+                if (sp != null) return@mapIndexed FontPick(sp.id, 0f, "stylisée : ${sp.reason} · ordinaire ${d.id}", z)           // une police stylisée n'est pas inclinée : son dessin est celui voulu
                 val b = blocks[i]; val top = d.ranking.firstOrNull()
                 val info = if (b == null) "non mesuré (voisin) · famille ${d.family}" else "famille %s · poids %.3f · dist %.1f · forme %.2f · pén %.2f%s · alt %s".format(
                     d.family, kotlin.math.exp(b.raw[0]), top?.dist ?: 0f, top?.shape ?: 0f, top?.penalty ?: 0f, if (d.fromMemory) " · série" else "",
                     d.ranking.drop(1).take(2).joinToString(",") { it.id })
-                FontPick(d.id, b?.slant ?: 0f, info)
+                FontPick(d.id, b?.slant ?: 0f, info, z)
             }
         }
     }
