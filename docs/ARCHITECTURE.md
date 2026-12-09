@@ -27,7 +27,7 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
    `TextPaint` en tire la peinture ; `Render.kt` redessine la lueur (texte épaissi, flouté, deux passes) et le dégradé (`LinearGradient` sur tout le texte placé).
    Polices ajoutées au choix (builds 323-324) : Mansalva et Amatic SC (écriture à la main, dans le modèle de style sans le réapprendre :
    `tools/fontlib/add_to_style_model.py`), Allura (script) et Road Rage (titres) parmi les polices stylisées. `SeriesFonts` : la police choisie à la main dans l'éditeur vaut, si on le demande, pour tous les textes de même style
-   de l'œuvre (point de l'espace de style commun à moins de `MEMORY_RADIUS`), avant le choix automatique ; ses règles entrent dans la clé du dessin mis de côté.
+   de l'œuvre ou de toutes les œuvres (clé `SeriesFonts.ALL`, la règle de l'œuvre passe avant ; point de l'espace de style commun à moins de `MEMORY_RADIUS`), avant le choix automatique ; ses règles entrent dans la clé du dessin mis de côté.
 7. **Affichage** : les morceaux dessinés sont envoyés à la page (`window.__mt.apply`) et posés en positionnement absolu dans le document :
    ils suivent défilement et zoom, sans permission de superposition.
 8. **Caches** : résultat de lecture et de traduction (`ResultCache`) et dessin final (`RenderCache`, 200 Mo, clé : page, corrections, réglages qui touchent

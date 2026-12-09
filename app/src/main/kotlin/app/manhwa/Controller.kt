@@ -53,6 +53,7 @@ import app.manhwa.core.HomeView
 import app.manhwa.core.CacheKey
 import app.manhwa.core.EditsCodec
 import app.manhwa.core.RenderCache
+import app.manhwa.core.SeriesFonts
 import app.manhwa.core.RenderEdit
 import app.manhwa.core.ResultCache
 import app.manhwa.core.DebugInfo
@@ -2438,18 +2439,18 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     fun autoFont(info: WorkInfo, blockId: Int): String? = fontByBlock[info.imageId]?.get(blockId)
 
     /** Vrai si la police de ce texte peut être retenue pour tous les textes de même style de l'œuvre : œuvre connue et style du texte mesuré. */
-    fun canSetSeriesFont(sn: EditSession): Boolean = sn.info.series != null && styleByBlock[sn.info.imageId]?.get(sn.block.id) != null
+    fun canSetSeriesFont(sn: EditSession): Boolean = styleByBlock[sn.info.imageId]?.get(sn.block.id) != null
 
     /**
      * Police [fontId] (null : automatique) pour tous les textes de l'œuvre dont le lettrage a le style de ce texte (voir SeriesFonts) ; les autres pages ouvertes de l'œuvre sont redessinées
      * (celle de l'éditeur l'est par l'enregistrement de la correction).
      */
-    private fun setSeriesFont(sn: EditSession, fontId: String?) {
-        val series = sn.info.series ?: return
+    private fun setSeriesFont(sn: EditSession, fontId: String?, allSeries: Boolean) {
+        val series = if (allSeries) SeriesFonts.ALL else sn.info.series ?: return
         val z = styleByBlock[sn.info.imageId]?.get(sn.block.id) ?: return
         graph.seriesFonts.set(series, z, fontId)
         graph.journal.add(JSONObject().put("t", System.currentTimeMillis()).put("type", "policeoeuvre").put("series", series).put("font", fontId ?: "auto").put("src", sn.block.source.take(40)))
-        for (id in workIds()) if (id != sn.info.imageId && workInfo(id)?.series == series) reprocess(id)
+        for (id in workIds()) if (id != sn.info.imageId && (allSeries || workInfo(id)?.series == series)) reprocess(id)
     }
 
     private fun imageRect(r: CRect, ctxH: Int) = r.offset(0f, -ctxH.toFloat())
@@ -2554,9 +2555,9 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
      * « Enregistrer » de l'éditeur : la correction et les termes du glossaire sont enregistrés. Si des termes sont ajoutés et que des textes de pages ouvertes en dépendent, un aperçu
      * (avant → après) est d'abord proposé : l'éditeur reste ouvert dessous, et rien n'est enregistré avant la confirmation.
      */
-    fun saveEdit(sn: EditSession, edit: BlockEdit, terms: List<GlossaryEntry>, termsForSeries: Boolean, fontForSeries: Boolean = false) {
-        // [fontForSeries] : la police a été choisie dans l'éditeur avec « pour tous les textes de ce style dans l'œuvre » ; police à retenir pour ce style dans toute l'œuvre (réglée avant le redessin de la page, qui la reprend)
-        if (fontForSeries) try { setSeriesFont(sn, edit.fontId) } catch (e: Throwable) { android.util.Log.w("MT", "police de l'œuvre : $e") }
+    fun saveEdit(sn: EditSession, edit: BlockEdit, terms: List<GlossaryEntry>, termsForSeries: Boolean, fontScope: Int = 0) {
+        // [fontScope] : police choisie dans l'éditeur pour tout ce style (0 : ce texte seulement, 1 : cette œuvre, 2 : toutes les œuvres ; la police seule, ni couleur ni effet) ; police à retenir pour ce style dans toute l'œuvre (réglée avant le redessin de la page, qui la reprend)
+        if (fontScope > 0) try { setSeriesFont(sn, edit.fontId, fontScope == 2) } catch (e: Throwable) { android.util.Log.w("MT", "police de l'œuvre : $e") }
         // un texte ajouté sans traduction n'a rien à afficher : on n'enregistre pas de zone vide (sauf une zone à effacer, qui n'a pas de traduction)
         if (sn.isNew && edit.translation.isNullOrBlank() && !edit.wipe) { editTarget = null; return }
         val series = if (termsForSeries) sn.info.series else null

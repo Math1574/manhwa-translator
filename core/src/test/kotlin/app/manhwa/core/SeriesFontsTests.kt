@@ -40,6 +40,17 @@ fun seriesFontsTests() {
         } finally { f.delete() }
     }
 
+    T.test("police pour toutes les œuvres : vaut partout, une règle de l'œuvre passe avant, entre dans la signature de chaque œuvre") {
+        val sf = SeriesFonts(null)
+        sf.set(SeriesFonts.ALL, z(1f), "allura", now = 1)
+        T.ok(sf.find("a", z(1.2f))?.font == "allura" && sf.find(null, z(1.2f))?.font == "allura", "toutes les œuvres, et sans œuvre connue")
+        sf.set("a", z(1f), "mansalva", now = 2)
+        T.ok(sf.find("a", z(1f))?.font == "mansalva" && sf.find("b", z(1f))?.font == "allura", "l'œuvre d'abord, les autres gardent la règle commune")
+        T.ok(sf.signature("b") == "*allura@1" && sf.signature("a").contains("mansalva@2"), "signature")
+        sf.set(SeriesFonts.ALL, z(1f), null, now = 3)
+        T.ok(sf.find("b", z(1f)) == null && sf.find("a", z(1f))?.font == "mansalva", "règle commune retirée seule")
+    }
+
     T.test("police de l'œuvre : au plus ${SeriesFonts.PER_SERIES} règles par œuvre, les plus anciennes partent") {
         val sf = SeriesFonts(null)
         for (i in 0 until SeriesFonts.PER_SERIES + 5) sf.set("s", z(i * 20f), "smythe", now = i.toLong())

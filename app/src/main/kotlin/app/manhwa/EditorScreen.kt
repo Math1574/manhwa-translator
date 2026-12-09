@@ -177,8 +177,8 @@ private class EditorState(val sn: TranslationController.EditSession) {
     var fontId by mutableStateOf(existing?.fontId)
     /** Police choisie dans cette session de l'éditeur (et non reprise d'une correction précédente). */
     var fontTouched by mutableStateOf(false)
-    /** La police choisie vaut pour tous les textes de même style de l'œuvre (voir SeriesFonts). */
-    var fontForSeries by mutableStateOf(true)
+    /** Portée de la police choisie pour les textes de même style (voir SeriesFonts) : 0 ce texte seulement, 1 cette œuvre, 2 toutes les œuvres. */
+    var fontScope by mutableIntStateOf(if (sn.info.series != null) 1 else 0)
 
     // glossaire
     val terms = mutableStateListOf(TermRow())
@@ -525,7 +525,7 @@ fun BlockEditor(graph: AppGraph, target: EditTarget, onClose: () -> Unit) {
                     if (st.isNew) (if (sn.startWipe) "Effacer une zone" else "Ajouter une traduction") else "Corriger la traduction", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                PrimaryButton("Enregistrer", { c.saveEdit(sn, c.makeEdit(sn, st.fields(false)), st.termList(), st.termsForSeries && sn.info.series != null, st.fontTouched && st.fontForSeries && c.canSetSeriesFont(sn)) }, enabled = st.canSave, compact = true)
+                PrimaryButton("Enregistrer", { c.saveEdit(sn, c.makeEdit(sn, st.fields(false)), st.termList(), st.termsForSeries && sn.info.series != null, if (st.fontTouched && c.canSetSeriesFont(sn)) st.fontScope else 0) }, enabled = st.canSave, compact = true)
             }
             EditCanvas(st, base, Modifier.weight(1f).fillMaxWidth())
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1145,13 +1145,15 @@ private fun FontTab(c: TranslationController, st: EditorState, modifier: Modifie
         items(rows) { row ->
             when (row) {
                 is FontRow.Header -> Text(row.text, Modifier.padding(top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                is FontRow.Series -> Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).clickable { st.fontForSeries = !st.fontForSeries }, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Pour tout ce style dans l'œuvre", style = MaterialTheme.typography.bodyLarge)
-                        Text("Les textes de même lettrage (narration, cris…) de toute l'œuvre prennent la police choisie ici ; « Automatique » revient au choix automatique",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                is FontRow.Series -> Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    Text("Police pour ce lettrage", style = MaterialTheme.typography.bodyLarge)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MochiChip("Ce texte seulement", st.fontScope == 0, { st.fontScope = 0 })
+                        MochiChip("Cette œuvre", st.fontScope == 1, { st.fontScope = 1 }, enabled = st.sn.info.series != null)
+                        MochiChip("Toutes les œuvres", st.fontScope == 2, { st.fontScope = 2 })
                     }
-                    MochiSwitch(st.fontForSeries, { st.fontForSeries = it })
+                    Text("Les textes de même lettrage prennent la police choisie (la police seule : couleurs et effets restent ceux de chaque texte) ; « Automatique » retire ce choix",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 is FontRow.Auto -> Row(Modifier.fillMaxWidth().clickable { st.fontId = null; st.fontTouched = true }, verticalAlignment = Alignment.CenterVertically) {
                     MochiRadio(st.fontId == null)
