@@ -175,8 +175,10 @@ object Lettering {
 
         // couleur du fond autour du bloc (pixels non effacés de la lisière du voisinage) : des lettres « couleur du fond » s'y comparent, pas au fond reconstruit sous elles
         // (sur un dessin, l'effacement y peint une teinte voisine qui les rendait plus sombres que le fond). Sans objet quand ce fond est trop varié (dessin chargé).
+        // Une bulle effacée en entier (aplat de tout son intérieur) n'a pas de pixel non effacé près des lignes : on y prend les pixels que l'effacement n'a pas changés
+        // (l'original y est déjà le fond reconstruit), jamais la lueur ni les lettres.
         val rim = ArrayList<Int>()
-        for (i in 0 until w * h) if (!plan.mask[i] && nearD[i] >= 3 * rmax / 2 && nearD[i] <= 3 * rmax) rim.add(px[i] and 0xFFFFFF)
+        for (i in 0 until w * h) if ((!plan.mask[i] || dmap[i] <= 12f) && nearD[i] >= 3 * rmax / 2 && nearD[i] <= 3 * rmax) rim.add(px[i] and 0xFFFFFF)
         val rimC = if (rim.size >= 50) medianColor(rim.toIntArray(), rim.indices.toList()) else 0
         val rimSpread = if (rim.size >= 50) rim.map { dist(it, rimC) }.sorted().let { it[it.size / 2] } else Float.MAX_VALUE
         val dOut: FloatArray? = if (rimSpread <= 30f) FloatArray(w * h) { dist(px[it] and 0xFFFFFF, rimC) } else null

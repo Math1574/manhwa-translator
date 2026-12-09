@@ -260,9 +260,10 @@ for path in sorted(glob.glob(f"{OUT}/reports/*.json")):
                 gb = g["box"]
                 paints = [b.get("paint", "") for b in ovb if b.get("orig") and inter(tuple(b["orig"]), gb, 8)]
                 exp = want.get(g["kind"], ())
-                good = bool(paints) and all(all(k in pt for k in exp) for pt in paints) and (exp or not any(k in pt for pt in paints for k in ("lueur", "dégradé", "révélées")))
+                good = bool(paints) and all(all(k in pt for k in exp) for pt in paints) and (bool(exp) or not any(k in pt for pt in paints for k in ("lueur", "dégradé", "révélées")))
                 okp += good
-                P(f"| {g['kind']}: {g['text'][:40]} | {' / '.join(paints) or '(aucune traduction)'} | {', '.join(exp) or 'rien'}{'' if good else ' — **NON**'} |")
+                shown = ' / '.join(pt or '(rien de particulier)' for pt in paints) if paints else '(aucune traduction)'
+                P(f"| {g['kind']}: {g['text'][:40]} | {shown} | {', '.join(exp) or 'rien'}{'' if good else ' — **NON**'} |")
             P(f"\n**Lettrages de couleur repris : {okp}/{len(gt)}**")
             if okp < len(gt): problems.append(f"{name}: lettrages de couleur repris {okp}/{len(gt)}")
     else:

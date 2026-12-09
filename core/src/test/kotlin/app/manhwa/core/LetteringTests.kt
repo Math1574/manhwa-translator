@@ -81,6 +81,14 @@ fun letteringTests() {
         T.ok(plain != null && Lettering.apply(p, plain) === p, "plan inchangé pour un lettrage ordinaire")
     }
 
+    T.test("lettrage : bulle effacée en entier (aucun pixel non effacé autour des lignes) → lettres révélées par leur lueur reconnues quand même") {
+        val pink = rgb(232, 96, 150)
+        val px = glowing(0xFFFFFF, 0xFFFFFF, pink)
+        val ink = BooleanArray(w * h) { dist(px[it] and 0xFFFFFF, 0xFFFFFF) > 40f }
+        val r = Lettering.analyze(plan(Erasure.Mode.FLAT, 0xFFFFFF, BooleanArray(w * h) { true }, ink, ink, 0xE86096), px, boxes, letterPx, 5)
+        T.ok(r != null && r.inverse && r.glow != 0 && dist(r.fill, 0xFFFFFF) < 12f, "lettres blanches et lueur : ${r?.info}")
+    }
+
     T.test("lettrage : lettres blanches sur fond crème, révélées par une lueur brune → lettres blanches (plus claires que le fond) et lueur brune") {
         val cream = rgb(247, 238, 224); val brown = rgb(170, 94, 44)
         val px = glowing(cream, 0xFFFFFF, brown)
