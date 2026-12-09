@@ -33,9 +33,9 @@ FILES = {
  "Playfair-VF.ttf": "playfairdisplay/PlayfairDisplay[wght].ttf", "Cinzel-VF.ttf": "cinzel/Cinzel[wght].ttf",
  "CourierPrime-Regular.ttf": "courierprime/CourierPrime-Regular.ttf", "CourierPrime-Bold.ttf": "courierprime/CourierPrime-Bold.ttf", "SpecialElite-Regular.ttf": "specialelite/SpecialElite-Regular.ttf",
  # lettrages de manhwa (ajoutés au build 322) : pinceau sec condensé, narration étroite à empattements évasés, écriture à la main haute ou mêlée de minuscules
- "SedgwickAveDisplay-Regular.ttf": "sedgwickavedisplay/SedgwickAveDisplay-Regular.ttf", "Smythe-Regular.ttf": "smythe/Smythe-Regular.ttf",
  "Mansalva-Regular.ttf": "mansalva/Mansalva-Regular.ttf", "AmaticSC-Bold.ttf": "amaticsc/AmaticSC-Bold.ttf",
  # polices stylisées (voir STYLED plus bas)
+ "RoadRage-Regular.ttf": "roadrage/RoadRage-Regular.ttf", "Allura-Regular.ttf": "allura/Allura-Regular.ttf",
  "Rajdhani-Bold.ttf": "rajdhani/Rajdhani-Bold.ttf", "Exo2-VF.ttf": "exo2/Exo2[wght].ttf", "Oxanium-VF.ttf": "oxanium/Oxanium[wght].ttf",
  "PirataOne-Regular.ttf": "pirataone/PirataOne-Regular.ttf", "MedievalSharp.ttf": "medievalsharp/MedievalSharp.ttf", "Almendra-Regular.ttf": "almendra/Almendra-Regular.ttf", "Almendra-Bold.ttf": "almendra/Almendra-Bold.ttf",
  "Creepster-Regular.ttf": "creepster/Creepster-Regular.ttf", "Butcherman-Regular.ttf": "butcherman/Butcherman-Regular.ttf",
@@ -50,12 +50,12 @@ specs = []   # (id, fichier, axes dict, classe, inclinaison native)
 # polices choisies automatiquement : robustes, lisibles en français à toute taille, jamais fines ni décoratives (Rock Salt, Covered By Your Grace, Caveat fin, Patrick Hand, Kalam léger,
 # Comic Neue léger, Sniglet léger, machine à écrire, Cinzel… restent dans la bibliothèque mais ne sont jamais retenues : retour d'usage sur le build 110, qui les choisissait pour des bulles
 # au lettrage gras, avec des polices différentes d'une bulle à l'autre alors que l'original a la même)
-AUTO = {"comicneue-bold", "caveatbrush", "sedgwick", "boogaloo", "chewy", "baloo2-w700", "fredoka-w600-d100", "recursive-c1-w800",    # script, comic, brush : lettrage de bulle
+AUTO = {"comicneue-bold", "caveatbrush", "boogaloo", "chewy", "baloo2-w700", "fredoka-w600-d100", "recursive-c1-w800",    # script, comic, brush : lettrage de bulle
         "anton", "oswald-w700", "oswald-w600", "archivo-w900-d62", "archivo-w700-d62", "bebasneue", "bangers",             # condensés numériques et cris
         "notosans-w700-d100", "notosans-w600-d100", "archivo-w700-d100",                                                  # sans empattement neutres
         "lora-w700", "notoserif-w700-d100"}                                                                               # empattement (narration, si les montants sont nettement plus épais que les barres)
 # pénalités douces (points de score) pour les polices qui plaisent moins quand une autre convient aussi
-PENALTY = {"bangers": 0.05, "recursive-c1-w800": 0.03, "sedgwick": 0.2}   # Sedgwick (pinceau sec, quelques lettres de graffiti) : seulement quand le lettrage est nettement du pinceau
+PENALTY = {"bangers": 0.05, "recursive-c1-w800": 0.03}
 def S(i, f, cls, axes=None, italic=False): specs.append((i, f, axes or {}, cls, italic))
 def fmt(d): return str(d).rstrip('0').rstrip('.') if isinstance(d, float) else str(d)
 
@@ -106,7 +106,6 @@ S("courierprime", "CourierPrime-Regular.ttf", "mono"); S("courierprime-bold", "C
 # (fenêtre « système » : technique ; lettrage nettement gothique, d'horreur, script, pochoir ou percutant : par la forme des lettres) ; on peut aussi les choisir à la main dans l'éditeur.
 # Toutes couvrent le français (é è ê à ç œ « » ’ …) ; Orbitron, qui n'a pas « » , est écartée.
 # --- lettrages de manhwa (en fin de liste : échantillons du modèle de style ajoutés sans réapprentissage, voir add_to_style_model.py)
-S("sedgwick", "SedgwickAveDisplay-Regular.ttf", "brush"); S("smythe", "Smythe-Regular.ttf", "condensed")
 S("mansalva", "Mansalva-Regular.ttf", "hand"); S("amaticsc-bold", "AmaticSC-Bold.ttf", "hand")
 
 styled = []   # (id, fichier, axes dict, classe)
@@ -118,6 +117,7 @@ X("pirataone", "PirataOne-Regular.ttf", "gothic"); X("medievalsharp", "MedievalS
 X("creepster", "Creepster-Regular.ttf", "horror"); X("butcherman", "Butcherman-Regular.ttf", "horror")
 for w in (600, 700): X(f"dancingscript-w{w}", "DancingScript-VF.ttf", "script", {"wght": w})
 X("kaushanscript", "KaushanScript-Regular.ttf", "script")
+X("allura", "Allura-Regular.ttf", "script"); X("roadrage", "RoadRage-Regular.ttf", "impact")   # au choix de l'utilisateur (build 324)
 X("blackopsone", "BlackOpsOne-Regular.ttf", "stencil"); X("stardosstencil-bold", "StardosStencil-Bold.ttf", "stencil")
 X("titanone", "TitanOne-Regular.ttf", "impact"); X("knewave", "Knewave-Regular.ttf", "impact")
 

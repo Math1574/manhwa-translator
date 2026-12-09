@@ -25,9 +25,8 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
    (contour net, lueur douce et cohérente — un fond texturé mal reconstruit s'écarte dans tous les sens, une lueur dans un seul), lettres de la couleur
    du fond révélées par leur lueur (trous unis entourés d'une lueur qui s'éteint peu à peu), dégradé du remplissage (ajustement linéaire au cœur des traits).
    `TextPaint` en tire la peinture ; `Render.kt` redessine la lueur (texte épaissi, flouté, deux passes) et le dégradé (`LinearGradient` sur tout le texte placé).
-   Polices de lettrage de manhwa ajoutées au build 322 : Sedgwick Ave Display (pinceau sec, automatique quand le lettrage est nettement du pinceau, pénalité douce 0,2),
-   Smythe (narration étroite à empattements évasés), Mansalva et Amatic SC (écriture à la main) au choix ; ajoutées au modèle de style sans le réapprendre
-   (`tools/fontlib/add_to_style_model.py`). `SeriesFonts` : la police choisie à la main dans l'éditeur vaut, si on le demande, pour tous les textes de même style
+   Polices ajoutées au choix (builds 323-324) : Mansalva et Amatic SC (écriture à la main, dans le modèle de style sans le réapprendre :
+   `tools/fontlib/add_to_style_model.py`), Allura (script) et Road Rage (titres) parmi les polices stylisées. `SeriesFonts` : la police choisie à la main dans l'éditeur vaut, si on le demande, pour tous les textes de même style
    de l'œuvre (point de l'espace de style commun à moins de `MEMORY_RADIUS`), avant le choix automatique ; ses règles entrent dans la clé du dessin mis de côté.
 7. **Affichage** : les morceaux dessinés sont envoyés à la page (`window.__mt.apply`) et posés en positionnement absolu dans le document :
    ils suivent défilement et zoom, sans permission de superposition.

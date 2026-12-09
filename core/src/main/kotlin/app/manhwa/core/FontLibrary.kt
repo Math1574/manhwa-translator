@@ -152,8 +152,6 @@ object FontLibrary {
         Spec("courierprime", "lib/CourierPrime-Regular.ttf", "", "mono"),
         Spec("courierprime-bold", "lib/CourierPrime-Bold.ttf", "", "mono"),
         Spec("specialelite", "lib/SpecialElite-Regular.ttf", "", "mono"),
-        Spec("sedgwick", "lib/SedgwickAveDisplay-Regular.ttf", "", "brush", false, 0.2f, true),
-        Spec("smythe", "lib/Smythe-Regular.ttf", "", "condensed"),
         Spec("mansalva", "lib/Mansalva-Regular.ttf", "", "hand"),
         Spec("amaticsc-bold", "lib/AmaticSC-Bold.ttf", "", "hand"),
     )
@@ -173,6 +171,8 @@ object FontLibrary {
         Spec("dancingscript-w600", "lib/DancingScript-VF.ttf", "'wght' 600", "script"),
         Spec("dancingscript-w700", "lib/DancingScript-VF.ttf", "'wght' 700", "script"),
         Spec("kaushanscript", "lib/KaushanScript-Regular.ttf", "", "script"),
+        Spec("allura", "lib/Allura-Regular.ttf", "", "script"),
+        Spec("roadrage", "lib/RoadRage-Regular.ttf", "", "impact"),
         Spec("blackopsone", "lib/BlackOpsOne-Regular.ttf", "", "stencil"),
         Spec("stardosstencil-bold", "lib/StardosStencil-Bold.ttf", "", "stencil"),
         Spec("titanone", "lib/TitanOne-Regular.ttf", "", "impact"),

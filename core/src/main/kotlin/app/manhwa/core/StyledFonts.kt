@@ -47,7 +47,9 @@ object StyledFonts {
     const val FLAT_SHARE = 0.6f
 
     /** Polices stylisées que le cas B peut choisir : les classes distinctives et Knewave (brush) ; le reste de [FontLibrary.styled] est réservé au choix manuel (et au cas A). */
-    val candidates: List<FontLibrary.Spec> by lazy { FontLibrary.styled.filter { it.cls in setOf("gothic", "horror", "script") || it.id == "knewave" } }
+    val candidates: List<FontLibrary.Spec> by lazy { FontLibrary.styled.filter { (it.cls in setOf("gothic", "horror", "script") || it.id == "knewave") && it.id !in MANUAL_ONLY } }
+    /** Polices stylisées ajoutées à la demande de l'utilisateur (build 324), jamais passées au banc des fausses décisions : au choix seulement. */
+    val MANUAL_ONLY = setOf("allura", "roadrage")
 
     private val SYSTEM_HEAD = Regex("^\\s*[\\[【][^\\]\\[】]{2,}[\\]】]")
 

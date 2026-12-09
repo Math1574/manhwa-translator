@@ -46,9 +46,10 @@ fun seriesFontsTests() {
         T.ok(sf.count("s") == SeriesFonts.PER_SERIES && sf.find("s", z(0f)) == null && sf.find("s", z((SeriesFonts.PER_SERIES + 4) * 20f)) != null, "plafond")
     }
 
-    T.test("bibliothèque : nouvelles polices de lettrage de manhwa dans le modèle de style, Sedgwick choisie automatiquement") {
-        for (id in listOf("sedgwick", "smythe", "mansalva", "amaticsc-bold")) T.ok(FontLibrary.spec(id) != null && id in StyleModel.ids, "$id dans la bibliothèque et le modèle")
-        T.ok(FontLibrary.spec("sedgwick")?.auto == true && FontLibrary.spec("smythe")?.auto == false, "Sedgwick automatique, Smythe au choix")
+    T.test("bibliothèque : écritures à la main dans le modèle de style, Allura et Road Rage au choix, Smythe et Sedgwick retirées") {
+        for (id in listOf("mansalva", "amaticsc-bold")) T.ok(FontLibrary.spec(id) != null && id in StyleModel.ids && FontLibrary.spec(id)?.auto == false, "$id dans la bibliothèque et le modèle, au choix")
+        for (id in listOf("allura", "roadrage")) T.ok(FontLibrary.styled.any { it.id == id } && id !in StyleModel.ids, "$id parmi les polices stylisées")
+        for (id in listOf("smythe", "sedgwick")) T.ok(FontLibrary.spec(id) == null && id !in StyleModel.ids, "$id retirée")
         T.ok(StyleModel.ids.size * StyleModel.DIM_OUT == StyleModel.flat.protos.size && StyleModel.ids.size * StyleModel.DIM_IN == StyleModel.all.raw.size, "centres et mesures brutes pour chaque police")
         T.ok(StyleModel.ids == StyleModel.ids.sorted(), "identifiants triés")
     }

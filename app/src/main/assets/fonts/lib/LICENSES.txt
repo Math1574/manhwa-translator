@@ -141,24 +141,21 @@ Playfair-VF.ttf — Playfair Display
 Recursive-VF.ttf — Recursive Sans Linear Light
     Copyright 2019 The Recursive Project Authors (github.com/arrowtype/recursive)
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
+RoadRage-Regular.ttf — Road Rage
+    Copyright 2010 The Road Rage Project Authors (https://github.com/googlefonts/road-rage)
+    Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
 RobotoCondensed-VF.ttf — Roboto Condensed
     Copyright 2011 Google Inc. All Rights Reserved.
     Licence : Licensed under the Apache License, Version 2.0
 RockSalt-Regular.ttf — Rock Salt
     Copyright (c) 2010 by Font Diner, Inc DBA Sideshow. All rights reserved.
     Licence : Licensed under the Apache License, Version 2.0
-SedgwickAveDisplay-Regular.ttf — Sedgwick Ave Display
-    Copyright 2017 The Sedgwick Ave Project Authors (https://github.com/googlefonts/sedgwickave)
-    Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
 ShadowsIntoLightTwo-Regular.ttf — Shadows Into Light Two
     Copyright (c) 2012, Kimberly Geswein.
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/
 ShortStack-Regular.ttf — Short Stack
     Copyright (c) 2011, Sorkin Type Co (www.sorkintype.com) with Reserved Font Names "Short Stack" and "Short Stack One".
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1.
-Smythe-Regular.ttf — Smythe
-    Copyright (c) 2011 by Vernon Adams. All rights reserved.
-    Licence : Copyright (c) 2011, vern (<URL|email>), with Reserved Font Name Smythe. This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL ---------------------------------------------------------
 Sniglet-ExtraBold.ttf — Sniglet
     Copyright (c) 2008, Haley Fiege (haley@kingdomofawesome.com),  Copyright (c) 2012, Brenda Gallo (gbrenda1987@gmail.com) Copyright (c) 2013, Pablo Impallari (www.impallari.com|impallari@gmail.com),  with no Reserved Font Name.
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
@@ -192,6 +189,9 @@ MedievalSharp.ttf — MedievalSharp
 Almendra-Regular.ttf — Almendra
     Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
+Allura-Regular.ttf — Allura
+    Copyright 2010 The Allura Project Authors (https://github.com/googlefonts/allura)
+    Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL
 Almendra-Bold.ttf — Almendra Bold
     Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
     Licence : This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://openfontlicense.org
