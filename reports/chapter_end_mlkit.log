@@ -1,0 +1,121 @@
+12-09 12:30:51.456  8693  8693 I MT      : page : début http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html (translateOn=true active=false total=0)
+12-09 12:30:52.477  8693  8728 I MTTEST  : compteurs total/traitées/échecs/chargement 0/0/0/true à 2 s
+12-09 12:30:52.526  8693  8693 I MT      : page : fin http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html (affichée : idem) (translateOn=true active=false total=0)
+12-09 12:30:52.856  8693  8693 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=0
+12-09 12:30:53.083  8693  8693 I MT      : ordre : repérage i1(n=0,haut=75) i2(n=1,haut=796) ; vue 0/703 ; ajoutées 2
+12-09 12:30:53.095  8693  8718 I MT      : ordre : i1 démarre
+12-09 12:30:53.101  8693  8719 I MT      : ordre : i2 démarre
+12-09 12:30:54.479  8693  8728 I MTTEST  : compteurs total/traitées/échecs/chargement 2/0/0/false à 4 s
+12-09 12:30:55.386  8693  8718 I MT      : ordre : i1 arrive à la lecture du texte (priorité 50000)
+12-09 12:30:55.387  8693  8719 I MT      : ordre : i2 arrive à la lecture du texte (priorité 200001)
+12-09 12:30:55.387  8693  8718 I MT      : ordre : lecture (priorité 50000) passe ; en route : i1=attente de la lecture du texte/50000 i2=attente de la lecture du texte/200001
+12-09 12:30:55.387  8693  8718 I MT      : ordre : i1 lit le texte (attente 0 ms)
+12-09 12:31:07.688  8693  8719 I MT      : ordre : lecture (priorité 200001) passe ; en route : i1=lecture du texte/50000 i2=attente de la lecture du texte/200001
+12-09 12:31:07.689  8693  8719 I MT      : ordre : i2 lit le texte (attente 12302 ms)
+12-09 12:31:07.727  8693  8718 I MT      : écarté « Boom! » (onomatopée laissée telle quelle)
+12-09 12:31:10.672  8693  8718 I MT      : ordre : i1 arrive à l'affichage (priorité 50000)
+12-09 12:31:10.673  8693  8718 I MT      : ordre : i1 s'affiche (attente 6 ms)
+12-09 12:31:13.885  8693  8719 I MT      : écarté « anyone today. » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-09 12:31:13.886  8693  8719 I MT      : écarté « Do I have no choice but to kill him? » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-09 12:31:13.886  8693  8719 I MT      : écarté « You will regret this. » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-09 12:31:13.886  8693  8719 I MT      : écarté « Boom! » (onomatopée laissée telle quelle)
+12-09 12:31:14.407  8693  8719 I MT      : ordre : i2 arrive à l'affichage (priorité 200001)
+12-09 12:31:20.693  8693  8719 I MT      : ordre : i2 s'affiche (attente 6286 ms)
+12-09 12:31:21.482  8693  8693 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=2
+12-09 12:31:22.497  8693  8728 I MTTEST  : compteurs total/traitées/échecs/chargement 2/1/0/false à 32 s
+12-09 12:31:26.123  8693  8693 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=2
+12-09 12:31:26.498  8693  8728 I MTTEST  : compteurs total/traitées/échecs/chargement 2/2/0/false à 36 s
+12-09 12:31:36.818  8693  8693 I MT      : chapitre terminé : plus de reprise automatique (total=2)
+12-09 12:31:38.138  8693  8693 I MT      : fin de chapitre : page du chapitre arrivée en retard, traduite
+12-09 12:31:38.138  8693  8693 I MT      : ordre : repérage i8(n=2,haut=1518) ; vue 3288/703 ; ajoutées 1
+12-09 12:31:38.139  8693  8719 I MT      : ordre : i8 démarre
+12-09 12:31:38.323  8693  8719 I MT      : ordre : i8 arrive à la lecture du texte (priorité 2099997)
+12-09 12:31:38.323  8693  8719 I MT      : ordre : lecture (priorité 2099997) passe ; en route : i8=attente de la lecture du texte/2099997
+12-09 12:31:38.323  8693  8719 I MT      : ordre : i8 lit le texte (attente 0 ms)
+12-09 12:31:44.671  8693  8719 I MT      : écarté « anyone today. » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-09 12:31:44.671  8693  8719 I MT      : écarté « Do I have no choice but to kill him? » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-09 12:31:44.671  8693  8719 I MT      : écarté « You will regret this. » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-09 12:31:44.671  8693  8719 I MT      : écarté « Boom! » (onomatopée laissée telle quelle)
+12-09 12:31:45.074  8693  8719 I MT      : ordre : i8 arrive à l'affichage (priorité 2099997)
+12-09 12:31:45.075  8693  8719 I MT      : ordre : i8 s'affiche (attente 0 ms)
+12-09 12:31:59.518  8693  8693 I MT      : départ : force=false all=true url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=3
+12-09 12:31:59.524  8693  8693 I MT      : ordre : repérage i3(n=3,haut=2415) i4(n=4,haut=2415) i5(n=5,haut=2720) i6(n=6,haut=2720) i7(n=7,haut=3403) i9(n=8,haut=3992) ; vue 3289/703 ; ajoutées 6
+12-09 12:31:59.525  8693  8719 I MT      : ordre : i7 démarre
+12-09 12:31:59.526  8693  8720 I MT      : ordre : i9 démarre
+12-09 12:31:59.526  8693  8721 I MT      : ordre : i5 démarre
+12-09 12:31:59.526  8693  8718 I MT      : ordre : i6 démarre
+12-09 12:31:59.895  8693  8720 I MT      : ordre : i9 arrive à la lecture du texte (priorité 200008)
+12-09 12:31:59.895  8693  8720 I MT      : ordre : lecture (priorité 200008) attend i7 ; en route : i9=attente de la lecture du texte/200008 i5=téléchargement/2099994 i6=téléchargement/2099993 i7=téléchargement/50007
+12-09 12:31:59.903  8693  8719 I MT      : ordre : i7 arrive à la lecture du texte (priorité 50007)
+12-09 12:31:59.904  8693  8719 I MT      : ordre : lecture (priorité 50007) passe ; en route : i9=attente de la lecture du texte/200008 i5=téléchargement/2099994 i6=téléchargement/2099993 i7=attente de la lecture du texte/50007
+12-09 12:31:59.907  8693  8721 I MT      : ordre : i5 arrive à la lecture du texte (priorité 2099994)
+12-09 12:31:59.922  8693  8718 I MT      : ordre : i6 arrive à la lecture du texte (priorité 2099993)
+12-09 12:31:59.925  8693  8719 I MT      : ordre : i7 lit le texte (attente 22 ms)
+12-09 12:32:05.455  8693  8720 I MT      : ordre : lecture (priorité 200008) passe ; en route : i9=attente de la lecture du texte/200008 i5=attente de la lecture du texte/2099994 i6=attente de la lecture du texte/2099993 i7=lecture du texte/50007
+12-09 12:32:05.455  8693  8720 I MT      : ordre : i9 lit le texte (attente 5561 ms)
+12-09 12:32:05.501  8693  8719 I MT      : écarté « THUD! » (onomatopée laissée telle quelle)
+12-09 12:32:06.722  8693  8719 I MT      : ordre : i7 arrive à l'affichage (priorité 50007)
+12-09 12:32:06.725  8693  8719 I MT      : ordre : i7 s'affiche (attente 3 ms)
+12-09 12:32:10.897  8693  8718 I MT      : ordre : lecture (priorité 2099993) passe ; en route : i9=lecture du texte/200008 i5=attente de la lecture du texte/2099994 i6=attente de la lecture du texte/2099993 i7=affichage/50007
+12-09 12:32:10.897  8693  8718 I MT      : ordre : i6 lit le texte (attente 10974 ms)
+12-09 12:32:10.952  8693  8720 I MT      : écarté « Boom! » (onomatopée laissée telle quelle)
+12-09 12:32:12.936  8693  8720 I MT      : ordre : i9 arrive à l'affichage (priorité 200008)
+12-09 12:32:15.173  8693  8720 I MT      : ordre : i9 s'affiche (attente 2238 ms)
+12-09 12:32:15.220  8693  8719 I MT      : ordre : i4 démarre
+12-09 12:32:15.303  8693  8719 I MT      : ordre : i4 arrive à la lecture du texte (priorité 2099995)
+12-09 12:32:15.882  8693  8693 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=9
+12-09 12:32:17.216  8693  8721 I MT      : ordre : lecture (priorité 2099994) passe ; en route : i9=affichage/200008 i4=attente de la lecture du texte/2099995 i5=attente de la lecture du texte/2099994 i6=lecture du texte/2099993
+12-09 12:32:17.217  8693  8721 I MT      : ordre : i5 lit le texte (attente 17310 ms)
+12-09 12:32:17.236  8693  8718 I MT      : écarté « THUD! » (onomatopée laissée telle quelle)
+12-09 12:32:18.899  8693  8718 I MT      : ordre : i6 arrive à l'affichage (priorité 2099993)
+12-09 12:32:22.921  8693  8719 I MT      : ordre : lecture (priorité 2099995) passe ; en route : i9=affichage/200008 i4=attente de la lecture du texte/2099995 i5=lecture du texte/2099994 i6=affichage/2099993
+12-09 12:32:22.921  8693  8719 I MT      : ordre : i4 lit le texte (attente 7619 ms)
+12-09 12:32:22.941  8693  8721 I MT      : écarté « THUD! » (onomatopée laissée telle quelle)
+12-09 12:32:25.034  8693  8721 I MT      : ordre : i5 arrive à l'affichage (priorité 2099994)
+12-09 12:32:26.141  8693  8718 I MT      : ordre : i6 s'affiche (attente 7243 ms)
+12-09 12:32:26.219  8693  8720 I MT      : ordre : i3 démarre
+12-09 12:32:26.608  8693  8720 I MT      : ordre : i3 arrive à la lecture du texte (priorité 2099996)
+12-09 12:32:26.692  8693  8693 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=9
+12-09 12:32:29.401  8693  8720 I MT      : ordre : lecture (priorité 2099996) passe ; en route : i3=attente de la lecture du texte/2099996 i4=lecture du texte/2099995 i5=affichage/2099994 i6=affichage/2099993
+12-09 12:32:29.401  8693  8720 I MT      : ordre : i3 lit le texte (attente 2793 ms)
+12-09 12:32:29.432  8693  8719 I MT      : écarté « THUD! » (onomatopée laissée telle quelle)
+12-09 12:32:31.159  8693  8719 I MT      : ordre : i4 arrive à l'affichage (priorité 2099995)
+12-09 12:32:34.279  8693  8721 I MT      : ordre : i5 s'affiche (attente 9246 ms)
+12-09 12:32:34.842  8693  8693 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=9
+12-09 12:32:36.297  8693  8720 I MT      : écarté « THUD! » (onomatopée laissée telle quelle)
+12-09 12:32:36.850  8693  8720 I MT      : ordre : i3 arrive à l'affichage (priorité 2099996)
+12-09 12:32:37.738  8693  8719 I MT      : ordre : i4 s'affiche (attente 6579 ms)
+12-09 12:32:38.327  8693  8693 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=9
+12-09 12:32:40.193  8693  8720 I MT      : ordre : i3 s'affiche (attente 3344 ms)
+12-09 12:32:40.737  8693  8693 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/comics/test-series-1a2b3c/chapter/4.html total=9
+12-09 12:32:42.935  8693  8728 I MTTEST  : REPORT_READY report.json
+12-09 12:30:51.833  8693  8814 I tflite  : Initialized TensorFlow Lite runtime.
+12-09 12:30:51.863  8693  8814 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-09 12:30:51.864  8693  8814 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:51.864  8693  8815 I native  : I0000 00:00:1796819451.864651    8815 tflite_lstm_client_base.cc:371] Resizing interpreter pool to 4
+12-09 12:30:51.866  8693  8814 I native  : I0000 00:00:1796819451.866208    8814 tflite_detector_client_with_shape_cache.cc:105] Caching size: 10
+12-09 12:30:51.867  8693  8814 I native  : I0000 00:00:1796819451.867297    8814 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-09 12:30:51.867  8693  8825 I native  : I0000 00:00:1796819451.867362    8825 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-09 12:30:51.867  8693  8814 I native  : I0000 00:00:1796819451.867712    8814 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-09 12:30:51.868  8693  8825 I native  : I0000 00:00:1796819451.868001    8825 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-09 12:30:51.868  8693  8814 I native  : I0000 00:00:1796819451.868030    8814 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-09 12:30:51.868  8693  8814 I native  : I0000 00:00:1796819451.868363    8814 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-09 12:30:51.870  8693  8825 I native  : I0000 00:00:1796819451.870888    8825 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 4
+12-09 12:30:51.905  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:54.055  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:54.185  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:54.264  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:55.505  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:55.775  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:55.801  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:55.877  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:30:56.165  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:31:07.749  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:31:07.829  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:31:07.868  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:31:08.005  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:31:08.190  8693  8815 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:31:08.440  8693  8905 I tflite  : Initialized TensorFlow Lite runtime.
+12-09 12:31:08.441  8693  8905 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-09 12:31:59.553  8693  8814 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-09 12:31:59.922  8693  8814 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.

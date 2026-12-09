@@ -1,0 +1,109 @@
+===== partie trad =====
+Performing Streamed Install
+Success
+Physical size: 1080x2400
+[e2e 12:24:11] === prep (index.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 8135 Mo ; émulateur 6918 Mo
+[e2e 12:27:29] terminé : prep (197 s)
+[e2e 12:27:29] === pc_en_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 7176 Mo ; émulateur 7840 Mo
+[e2e 12:28:36] terminé : pc_en_mlkit (66 s)
+[e2e 12:28:36] === synth_en_caps_mlkit (synth_en_caps.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6243 Mo ; émulateur 8729 Mo
+[e2e 12:29:39] terminé : synth_en_caps_mlkit (62 s)
+[e2e 12:29:39] === synth_en_mixed_mlkit (synth_en_mixed.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6240 Mo ; émulateur 8774 Mo
+[e2e 12:30:43] terminé : synth_en_mixed_mlkit (63 s)
+[e2e 12:30:43] === chapter_end_mlkit (comics/test-series-1a2b3c/chapter/4.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6244 Mo ; émulateur 8780 Mo
+[e2e 12:33:00] terminé : chapter_end_mlkit (137 s)
+[e2e 12:33:00] === synth_en_variety_combined (synth_en_variety.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6073 Mo ; émulateur 8902 Mo
+[e2e 12:34:03] terminé : synth_en_variety_combined (63 s)
+[e2e 12:34:03] === adblock_mlkit (adtest.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6031 Mo ; émulateur 8948 Mo
+[e2e 12:35:05] terminé : adblock_mlkit (62 s)
+[e2e 12:35:05] === synth_layouts_combined (synth_layouts.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 6021 Mo ; émulateur 8951 Mo
+[e2e 12:36:44] terminé : synth_layouts_combined (98 s)
+[e2e 12:36:44] === synth_atypical_combined (synth_atypical.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5953 Mo ; émulateur 9015 Mo
+[e2e 12:38:10] terminé : synth_atypical_combined (85 s)
+[e2e 12:38:10] === synth_en_fancy_mlkitonly (synth_en_fancy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5938 Mo ; émulateur 9045 Mo
+[e2e 12:39:07] terminé : synth_en_fancy_mlkitonly (56 s)
+[e2e 12:39:07] === synth_en_fancy_combined (synth_en_fancy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5919 Mo ; émulateur 9055 Mo
+[e2e 12:40:16] terminé : synth_en_fancy_combined (68 s)
+[e2e 12:40:16] === synth_en_styles_mlkit (synth_en_styles.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5859 Mo ; émulateur 9109 Mo
+[e2e 12:41:26] terminé : synth_en_styles_mlkit (69 s)
+[e2e 12:41:26] === pc_en_ref_mlkit (pc_en_ref.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5838 Mo ; émulateur 9168 Mo
+[e2e 12:42:31] terminé : pc_en_ref_mlkit (65 s)
+[e2e 12:42:31] === seam_mlkit (seam_cut.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5760 Mo ; émulateur 9188 Mo
+[e2e 12:43:51] terminé : seam_mlkit (80 s)
+[e2e 12:43:51] === seam_off_mlkit (seam_cut.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5761 Mo ; émulateur 9191 Mo
+[e2e 12:45:05] terminé : seam_off_mlkit (74 s)
+[e2e 12:45:05] === pc_en_batch_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5768 Mo ; émulateur 9217 Mo
+[e2e 12:46:12] terminé : pc_en_batch_mlkit (66 s)
+[e2e 12:46:12] === pc_en_long_mlkit (pc_en_long.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5684 Mo ; émulateur 9287 Mo
+[e2e 12:49:56] terminé : pc_en_long_mlkit (223 s)
+[e2e 12:49:56] === pc_en_toggle_mlkit (pc_en_toggle.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5654 Mo ; émulateur 9327 Mo
+[e2e 12:52:15] terminé : pc_en_toggle_mlkit (138 s)
+[e2e 12:52:15] === pc_en_once_mlkit (pc_en_once.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5489 Mo ; émulateur 9484 Mo
+[e2e 12:53:20] terminé : pc_en_once_mlkit (65 s)
+[e2e 12:53:20] === pc_en_strict_mlkit (pc_en_strict.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5498 Mo ; émulateur 9491 Mo
+[e2e 12:54:27] terminé : pc_en_strict_mlkit (66 s)
+[e2e 12:54:27] === pc_en_lazy_mlkit (pc_en_lazy.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5479 Mo ; émulateur 9498 Mo
+[e2e 12:55:40] terminé : pc_en_lazy_mlkit (73 s)
+[e2e 12:55:40] === synth_ko_mlkit (synth_ko.html, MLKIT, KO→FR)
+  [machine] mémoire disponible 5474 Mo ; émulateur 9497 Mo
+[e2e 12:56:36] terminé : synth_ko_mlkit (56 s)
+[e2e 12:56:36] === synth_ja_vert_mlkit (synth_ja_vertical.html, MLKIT, JA→FR)
+  [machine] mémoire disponible 5471 Mo ; émulateur 9497 Mo
+[e2e 12:57:38] terminé : synth_ja_vert_mlkit (62 s)
+[e2e 12:57:38] === synth_zh_mlkit (synth_zh.html, MLKIT, ZH_HANS→FR)
+  [machine] mémoire disponible 5444 Mo ; émulateur 9528 Mo
+[e2e 12:58:35] terminé : synth_zh_mlkit (56 s)
+[e2e 12:58:35] === pc_ja_mlkit (pc_ja.html, MLKIT, JA→FR)
+  [machine] mémoire disponible 5377 Mo ; émulateur 9572 Mo
+[e2e 12:59:59] terminé : pc_ja_mlkit (83 s)
+[e2e 12:59:59] === bloqueur de publicités
+  [machine] mémoire disponible 5409 Mo ; émulateur 9593 Mo
+[e2e 13:00:34] bloqueur terminé (6067 octets de rapport)
+[e2e 13:00:34] === effacement par IA
+  [machine] mémoire disponible 5375 Mo ; émulateur 9593 Mo
+total 201488
+drwx------ 2 u0_a192 u0_a192      4096 2026-12-09 13:00 .
+drwx------ 4 u0_a192 u0_a192      4096 2026-12-09 12:24 ..
+-rw-rw-rw- 1 u0_a192 u0_a192 206291843 2026-12-09 13:00 lama-manga-dynamic.onnx
+-rw-rw-rw- 1 u0_a192 u0_a192        64 2026-12-09 13:00 lama-manga-dynamic.onnx.ok
+[e2e 13:00:35] === pc_en_aierase_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 5307 Mo ; émulateur 9708 Mo
+[e2e 13:01:54] terminé : pc_en_aierase_mlkit (78 s)
+[e2e 13:01:54] === synth_layouts_aierase_combined (synth_layouts.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 4799 Mo ; émulateur 10193 Mo
+[e2e 13:03:40] terminé : synth_layouts_aierase_combined (105 s)
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":"1 texte(s), 5249 ms"
+  [effacement par IA] "aiErase":"1 texte(s), 5249 ms"
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":""
+  [effacement par IA] "aiErase":"2 texte(s), 5509 ms"
+  [effacement par IA] "aiErase":"3 texte(s), 5840 ms"
+[e2e 13:03:40] effacement par IA : 4 page(s) avec des textes reconstruits par le modèle, 0 avec un échec
+[e2e 13:03:40] === pc_en_batch_anim_mlkit (pc_en.html, MLKIT, EN→FR)
+  [machine] mémoire disponible 4764 Mo ; émulateur 10195 Mo
+[e2e 13:04:53] terminé : pc_en_batch_anim_mlkit (73 s)
+[e2e 13:04:53] toutes les scènes sont terminées

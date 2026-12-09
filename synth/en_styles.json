@@ -1,0 +1,145 @@
+[
+ {
+  "kind": "glow-inverse",
+  "lang": "en",
+  "text": "WE SHALL POUR THE HEAVENLY PEACH WINE, AND GREET OUR NEW IMMORTAL.",
+  "box": [
+   62,
+   146,
+   738,
+   291
+  ],
+  "lines": [
+   [
+    155,
+    146,
+    643,
+    182
+   ],
+   [
+    62,
+    200,
+    738,
+    242
+   ],
+   [
+    67,
+    255,
+    732,
+    291
+   ]
+  ]
+ },
+ {
+  "kind": "glow-inverse",
+  "lang": "en",
+  "text": "THE FIVE MASTER SWORDS FORGED BY HEAVEN AND MAN.",
+  "box": [
+   135,
+   585,
+   665,
+   741
+  ],
+  "lines": [
+   [
+    174,
+    585,
+    625,
+    624
+   ],
+   [
+    135,
+    644,
+    665,
+    683
+   ],
+   [
+    160,
+    704,
+    638,
+    741
+   ]
+  ]
+ },
+ {
+  "kind": "gradient",
+  "lang": "en",
+  "text": "EVERY MAN HAS DREAMED OF BEING A MARTIAL MASTER.",
+  "box": [
+   170,
+   937,
+   628,
+   1061
+  ],
+  "lines": [
+   [
+    215,
+    937,
+    584,
+    967
+   ],
+   [
+    174,
+    984,
+    625,
+    1014
+   ],
+   [
+    170,
+    1031,
+    628,
+    1061
+   ]
+  ]
+ },
+ {
+  "kind": "glow",
+  "lang": "en",
+  "text": "ALL OUGHT TO PRAISE THEIR GLORY.",
+  "box": [
+   130,
+   1210,
+   669,
+   1308
+  ],
+  "lines": [
+   [
+    213,
+    1210,
+    585,
+    1249
+   ],
+   [
+    130,
+    1269,
+    669,
+    1308
+   ]
+  ]
+ },
+ {
+  "kind": "plain",
+  "lang": "en",
+  "text": "LET ME BREW SOME MEDICINE.",
+  "box": [
+   219,
+   1493,
+   579,
+   1566
+  ],
+  "lines": [
+   [
+    253,
+    1493,
+    545,
+    1521
+   ],
+   [
+    219,
+    1537,
+    579,
+    1566
+   ]
+  ]
+ }
+]
