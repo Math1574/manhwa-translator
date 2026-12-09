@@ -2214,7 +2214,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 }
                 if (testing && parts != null) renderMissDiag(keysById[c.id], parts, c.id)
                 val fails0 = graph.lama.fails.get()
-                val (j, tape) = graph.fontMemory.recording { PageRenderer.render(fonts, workBytes, page, s, debug, graph.fontMemory, pageSeries, map) }
+                val (j, tape) = graph.fontMemory.recording { PageRenderer.render(fonts, workBytes, page, s, debug, graph.fontMemory, pageSeries, map, seriesFonts = graph.seriesFonts) }
                 // un effacement par IA qui a échoué (mémoire, modèle) n'est pas gardé : la prochaine fois, la page sera redessinée, peut-être avec lui
                 val kept = key != null && graph.lama.fails.get() == fails0
                 if (kept) graph.renderCache.put(key!!, RenderCache.Entry(j.toString(), tape))
@@ -2255,8 +2255,13 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
             }
             json?.optJSONArray("blocks")?.let { arr ->
                 val m = HashMap<Int, String>()
-                for (i in 0 until arr.length()) { val r = arr.getJSONObject(i); if (r.has("bid")) m[r.getInt("bid")] = r.optString("family") }
-                fontByBlock[c.id] = m
+                val st = HashMap<Int, FloatArray>()
+                for (i in 0 until arr.length()) {
+                    val r = arr.getJSONObject(i); if (!r.has("bid")) continue
+                    m[r.getInt("bid")] = r.optString("family")
+                    r.optJSONArray("style")?.let { a -> st[r.getInt("bid")] = FloatArray(a.length()) { a.optDouble(it).toFloat() } }
+                }
+                fontByBlock[c.id] = m; styleByBlock[c.id] = st
             }
             var own = json; var up: JSONObject? = null
             if (json != null && window != null && (out is PageOutcome.Done || out is PageOutcome.NoText)) {
@@ -2288,7 +2293,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         val ai = if (s.aiErase) (graph.inpaintPack.modelIfReady()?.length() ?: 0L) else -1L
         return listOf(
             "rc1", BuildConfig.BUILD_NUMBER.toString(), k.id, ResultCache.encode(page), edits.joinToString("\u0001") { EditsCodec.encode(it) },
-            s.renderSignature(), series ?: "", "ai=$ai", "lex=${Lexicon.peek() != null}",
+            s.renderSignature(), (series ?: "") + "|" + graph.seriesFonts.signature(series), "ai=$ai", "lex=${Lexicon.peek() != null}",
         )
     }
 
@@ -2403,6 +2408,8 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
     /** Police retenue par le dernier rendu de chaque bloc (page → bloc → police) : l'aperçu de l'éditeur montre la même que la page. */
     private val fontByBlock = ConcurrentHashMap<String, Map<Int, String>>()
+    /** Style de lettrage mesuré de chaque bloc au dernier dessin (point de l'espace de style commun) : la police choisie à la main peut valoir pour tout ce style dans l'œuvre. */
+    private val styleByBlock = ConcurrentHashMap<String, Map<Int, FloatArray>>()
 
     /** Ouvre l'éditeur sur un texte ; si la page n'est plus en mémoire, elle est d'abord retraitée (résultat en cache : quelques secondes). */
     fun openEdit(t: EditTarget) {
@@ -2429,6 +2436,21 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
 
     /** Police automatique du bloc, telle que le dernier rendu de la page l'a choisie. */
     fun autoFont(info: WorkInfo, blockId: Int): String? = fontByBlock[info.imageId]?.get(blockId)
+
+    /** Vrai si la police de ce texte peut être retenue pour tous les textes de même style de l'œuvre : œuvre connue et style du texte mesuré. */
+    fun canSetSeriesFont(sn: EditSession): Boolean = sn.info.series != null && styleByBlock[sn.info.imageId]?.get(sn.block.id) != null
+
+    /**
+     * Police [fontId] (null : automatique) pour tous les textes de l'œuvre dont le lettrage a le style de ce texte (voir SeriesFonts) ; les autres pages ouvertes de l'œuvre sont redessinées
+     * (celle de l'éditeur l'est par l'enregistrement de la correction).
+     */
+    private fun setSeriesFont(sn: EditSession, fontId: String?) {
+        val series = sn.info.series ?: return
+        val z = styleByBlock[sn.info.imageId]?.get(sn.block.id) ?: return
+        graph.seriesFonts.set(series, z, fontId)
+        graph.journal.add(JSONObject().put("t", System.currentTimeMillis()).put("type", "policeoeuvre").put("series", series).put("font", fontId ?: "auto").put("src", sn.block.source.take(40)))
+        for (id in workIds()) if (id != sn.info.imageId && workInfo(id)?.series == series) reprocess(id)
+    }
 
     private fun imageRect(r: CRect, ctxH: Int) = r.offset(0f, -ctxH.toFloat())
 
@@ -2532,7 +2554,9 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
      * « Enregistrer » de l'éditeur : la correction et les termes du glossaire sont enregistrés. Si des termes sont ajoutés et que des textes de pages ouvertes en dépendent, un aperçu
      * (avant → après) est d'abord proposé : l'éditeur reste ouvert dessous, et rien n'est enregistré avant la confirmation.
      */
-    fun saveEdit(sn: EditSession, edit: BlockEdit, terms: List<GlossaryEntry>, termsForSeries: Boolean) {
+    fun saveEdit(sn: EditSession, edit: BlockEdit, terms: List<GlossaryEntry>, termsForSeries: Boolean, fontForSeries: Boolean = false) {
+        // [fontForSeries] : la police a été choisie dans l'éditeur avec « pour tous les textes de ce style dans l'œuvre » ; police à retenir pour ce style dans toute l'œuvre (réglée avant le redessin de la page, qui la reprend)
+        if (fontForSeries) try { setSeriesFont(sn, edit.fontId) } catch (e: Throwable) { android.util.Log.w("MT", "police de l'œuvre : $e") }
         // un texte ajouté sans traduction n'a rien à afficher : on n'enregistre pas de zone vide (sauf une zone à effacer, qui n'a pas de traduction)
         if (sn.isNew && edit.translation.isNullOrBlank() && !edit.wipe) { editTarget = null; return }
         val series = if (termsForSeries) sn.info.series else null

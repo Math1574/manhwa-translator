@@ -175,6 +175,10 @@ private class EditorState(val sn: TranslationController.EditSession) {
     var dy by mutableFloatStateOf(existing?.dy ?: 0f)
     var scale by mutableFloatStateOf(existing?.scale ?: 1f)
     var fontId by mutableStateOf(existing?.fontId)
+    /** Police choisie dans cette session de l'éditeur (et non reprise d'une correction précédente). */
+    var fontTouched by mutableStateOf(false)
+    /** La police choisie vaut pour tous les textes de même style de l'œuvre (voir SeriesFonts). */
+    var fontForSeries by mutableStateOf(true)
 
     // glossaire
     val terms = mutableStateListOf(TermRow())
@@ -521,7 +525,7 @@ fun BlockEditor(graph: AppGraph, target: EditTarget, onClose: () -> Unit) {
                     if (st.isNew) (if (sn.startWipe) "Effacer une zone" else "Ajouter une traduction") else "Corriger la traduction", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
                     textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                PrimaryButton("Enregistrer", { c.saveEdit(sn, c.makeEdit(sn, st.fields(false)), st.termList(), st.termsForSeries && sn.info.series != null) }, enabled = st.canSave, compact = true)
+                PrimaryButton("Enregistrer", { c.saveEdit(sn, c.makeEdit(sn, st.fields(false)), st.termList(), st.termsForSeries && sn.info.series != null, st.fontTouched && st.fontForSeries && c.canSetSeriesFont(sn)) }, enabled = st.canSave, compact = true)
             }
             EditCanvas(st, base, Modifier.weight(1f).fillMaxWidth())
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1117,13 +1121,16 @@ private fun fontLabel(sp: FontLibrary.Spec): String {
 private sealed class FontRow {
     class Header(val text: String) : FontRow()
     class Auto : FontRow()
+    class Series : FontRow()
     class Item(val spec: FontLibrary.Spec) : FontRow()
 }
 
 @Composable
 private fun FontTab(c: TranslationController, st: EditorState, modifier: Modifier) {
+    val forSeries = remember { c.canSetSeriesFont(st.sn) }
     val rows = remember {
         val l = ArrayList<FontRow>()
+        if (forSeries) l.add(FontRow.Series())
         l.add(FontRow.Auto())
         l.add(FontRow.Header("Recommandées"))
         FontLibrary.specs.filter { it.auto }.forEach { l.add(FontRow.Item(it)) }
@@ -1138,7 +1145,15 @@ private fun FontTab(c: TranslationController, st: EditorState, modifier: Modifie
         items(rows) { row ->
             when (row) {
                 is FontRow.Header -> Text(row.text, Modifier.padding(top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                is FontRow.Auto -> Row(Modifier.fillMaxWidth().clickable { st.fontId = null }, verticalAlignment = Alignment.CenterVertically) {
+                is FontRow.Series -> Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).clickable { st.fontForSeries = !st.fontForSeries }, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Pour tout ce style dans l'œuvre", style = MaterialTheme.typography.bodyLarge)
+                        Text("Les textes de même lettrage (narration, cris…) de toute l'œuvre prennent la police choisie ici ; « Automatique » revient au choix automatique",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    MochiSwitch(st.fontForSeries, { st.fontForSeries = it })
+                }
+                is FontRow.Auto -> Row(Modifier.fillMaxWidth().clickable { st.fontId = null; st.fontTouched = true }, verticalAlignment = Alignment.CenterVertically) {
                     MochiRadio(st.fontId == null)
                     Column {
                         Text("Automatique", style = MaterialTheme.typography.bodyLarge)
@@ -1147,7 +1162,7 @@ private fun FontTab(c: TranslationController, st: EditorState, modifier: Modifie
                 }
                 is FontRow.Item -> {
                     val family = remember(row.spec.id) { try { FontFamily(c.typeface(row.spec.id)) } catch (e: Throwable) { FontFamily.Default } }
-                    Row(Modifier.fillMaxWidth().clickable { st.fontId = row.spec.id }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clickable { st.fontId = row.spec.id; st.fontTouched = true }, verticalAlignment = Alignment.CenterVertically) {
                         MochiRadio(st.fontId == row.spec.id)
                         Column {
                             Text(sample, fontFamily = family, fontSize = 19.sp, maxLines = 1)

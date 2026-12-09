@@ -3,13 +3,15 @@ import java.io.File
 import kotlin.math.*
 import kotlin.random.Random
 
-/** Écrit un CSV d'échantillons dégradés : id, classe, puis le descripteur. Usage : -Dk=nb d'échantillons par police, -Dseed=graine, -Dout=fichier */
+/** Écrit un CSV d'échantillons dégradés : id, classe, puis le descripteur. Usage : -Dk=nb d'échantillons par police, -Dseed=graine, -Dout=fichier, -Dfrom/-Dto=plage de polices */
 fun main() {
     val k = (System.getProperty("k") ?: "40").toInt(); val seed = (System.getProperty("seed") ?: "5").toInt(); val out = File(System.getProperty("out") ?: "/tmp/demo/samples.csv")
     val rnd = Random(seed)
     val sb = StringBuilder()
     val halo = (System.getProperty("halo") ?: "0").toInt()
-    for (s in FontLibrary.specs) {
+    val from = (System.getProperty("from") ?: "0").toInt(); val to = (System.getProperty("to") ?: "${FontLibrary.specs.size}").toInt()
+    for ((si, s) in FontLibrary.specs.withIndex()) {
+        if (si < from || si >= to) continue
         var got = 0; var tries = 0
         while (got < k && tries < k * 3) {
             tries++

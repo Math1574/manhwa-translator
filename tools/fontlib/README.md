@@ -11,6 +11,11 @@ Le texte traduit prend la police de la bibliothèque qui ressemble le plus au le
 Reconstruire le modèle : générer les échantillons avec `harness/` (voir les propriétés `-Dk`, `-Dseed`, `-Dout` de chaque programme), puis
 `python3 train_style_model.py --pipe-train pipe_train_*.csv --pipe-test pipe_test_*.csv --clean-train samples_train.csv --out ../../core/src/main/kotlin/app/manhwa/core/StyleModel.kt`.
 
+Ajouter des polices sans réapprendre (les décisions entre polices déjà connues ne changent pas) : les déclarer EN FIN de liste dans `build_library.py`, le relancer, produire leurs
+échantillons (`StylePipeDumpKt` et `StyleDumpKt` avec `-Dfrom/-Dto` = leurs indices dans `FontLibrary.specs`), puis
+`python3 add_to_style_model.py --model ../../core/src/main/kotlin/app/manhwa/core/StyleModel.kt --pipe pipe_new.csv --clean clean_new.csv`.
+`harness/DecideBench.kt` compare ensuite la police décidée sur des pages synthétiques de chaque police (`-Dsrc=ids -Dk -Dseed -Dout`), avant et après.
+
 ## Polices stylisées
 
 `build_library.py` déclare aussi `styled` (technique, gothique, horreur, script, pochoir, titres percutants) : elles restent HORS du modèle de style appris (`StyleModel`) et ne sont jamais choisies par `StyleMatcher`.
