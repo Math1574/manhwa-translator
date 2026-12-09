@@ -21,9 +21,11 @@ class SeriesFonts(private val file: File?) {
         try { file?.takeIf { it.exists() }?.readLines()?.forEach { l -> decode(l)?.let { rules.add(it) } } } catch (_: Throwable) {}
     }
 
-    /** Règle de l'œuvre [series] la plus proche du style [z], à moins de [RADIUS] ; null sinon. */
-    @Synchronized fun find(series: String?, z: FloatArray?): Rule? {
-        if (series == null || z == null) return null
+    /** Règle la plus proche du style [z], à moins de [RADIUS] : celle de l'œuvre [series] d'abord, sinon celle de toutes les œuvres ([ALL]) ; null sinon. */
+    @Synchronized fun find(series: String?, z: FloatArray?): Rule? = (if (series != null && series != ALL) findIn(series, z) else null) ?: findIn(ALL, z)
+
+    private fun findIn(series: String, z: FloatArray?): Rule? {
+        if (z == null) return null
         var best: Rule? = null; var bd = RADIUS
         for (r in rules) {
             if (r.series != series || r.model != modelTag || r.z.size != z.size) continue
@@ -49,7 +51,7 @@ class SeriesFonts(private val file: File?) {
 
     /** Résumé des règles de l'œuvre (clé du dessin mis de côté : une règle ajoutée ou retirée fait redessiner les pages de l'œuvre). */
     @Synchronized fun signature(series: String?): String =
-        if (series == null) "" else rules.filter { it.series == series && it.model == modelTag }.joinToString(";") { r -> r.font + "@" + r.time }
+        rules.filter { (it.series == series || it.series == ALL) && it.model == modelTag }.joinToString(";") { r -> (if (r.series == ALL) "*" else "") + r.font + "@" + r.time }
 
     @Synchronized fun count(series: String?): Int = rules.count { it.series == series && it.model == modelTag }
 
@@ -65,6 +67,8 @@ class SeriesFonts(private val file: File?) {
     companion object {
         /** Rayon d'un style : celui de la mémoire de série ([StyleMatcher.MEMORY_RADIUS]), plus strict que le regroupement des blocs d'une page. */
         const val RADIUS = StyleMatcher.MEMORY_RADIUS
+        /** Clé des règles valables pour toutes les œuvres (une règle de l'œuvre passe avant). */
+        const val ALL = "\u0000toutes"
         const val PER_SERIES = 24
         const val MAX_RULES = 600
 

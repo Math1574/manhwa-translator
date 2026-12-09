@@ -307,7 +307,7 @@ object PageRenderer {
                 val z = blocks[i]?.zAll
                 // police choisie à la main pour ce style de lettrage dans l'œuvre : elle passe avant le choix automatique
                 val rule = try { seriesFonts?.find(series, z) } catch (e: Throwable) { null }
-                if (rule != null && FontLibrary.spec(rule.font) != null) return@mapIndexed FontPick(rule.font, 0f, "police de l'œuvre (choisie à la main) · automatique ${d.id}", z)
+                if (rule != null && FontLibrary.spec(rule.font) != null) return@mapIndexed FontPick(rule.font, 0f, (if (rule.series == SeriesFonts.ALL) "police de toutes les œuvres" else "police de l'œuvre") + " (choisie à la main) · automatique ${d.id}", z)
                 val sp = styled.getOrNull(i)
                 if (sp != null) return@mapIndexed FontPick(sp.id, 0f, "stylisée : ${sp.reason} · ordinaire ${d.id}", z)           // une police stylisée n'est pas inclinée : son dessin est celui voulu
                 val b = blocks[i]; val top = d.ranking.firstOrNull()
