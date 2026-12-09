@@ -3,7 +3,7 @@
   accel=0 installé=0 priorité=0x40cb file=2 appels=1 mesures=[]
 ok : accel=0 installé=0 priorité=0x40cb
 — calque introuvable : rien ne change
-  sonde : chargement : /tmp/tmp.WU3ihvoKss/absent.so: cannot open shared object file: No such file or directory
+  sonde : chargement : /tmp/tmp.hmDIfSlLqh/absent.so: cannot open shared object file: No such file or directory
   accel=0 installé=0 priorité=0x40cb file=2 appels=1 mesures=[]
 ok : accel=0 installé=0 priorité=0x40cb
 calque : tout est bon
@@ -17,10 +17,10 @@ tout est bon
 arm64-v8a calque : clCreateCommandQueueWithProperties clCreateContext clCreateContextFromType mtcl_get_stats mtcl_init mtcl_set_low 
 arm64-v8a sonde : Java_app_manhwa_GpuPriorityKt_mtclInstall Java_app_manhwa_GpuPriorityKt_mtclStats 
 total 36
-drwxr-xr-x 2 runner runner  4096 Dec  9 13:09 .
-drwxr-xr-x 3 runner runner  4096 Dec  9 13:09 ..
--rwxr-xr-x 1 runner runner 10072 Dec  9 13:09 libmtcl.so
--rwxr-xr-x 1 runner runner 13480 Dec  9 13:09 libmtclprobe.so
+drwxr-xr-x 2 runner runner  4096 Dec  9 14:43 .
+drwxr-xr-x 3 runner runner  4096 Dec  9 14:43 ..
+-rwxr-xr-x 1 runner runner 10072 Dec  9 14:43 libmtcl.so
+-rwxr-xr-x 1 runner runner 13480 Dec  9 14:43 libmtclprobe.so
   0x0000000000000001 (NEEDED)       Shared library: [/vendor/lib64/libOpenCL.so]
   0x0000000000000001 (NEEDED)       Shared library: [libdl.so]
   0x0000000000000001 (NEEDED)       Shared library: [liblog.so]
@@ -29,10 +29,10 @@ drwxr-xr-x 3 runner runner  4096 Dec  9 13:09 ..
 x86_64 calque : clCreateCommandQueueWithProperties clCreateContext clCreateContextFromType mtcl_get_stats mtcl_init mtcl_set_low 
 x86_64 sonde : Java_app_manhwa_GpuPriorityKt_mtclInstall Java_app_manhwa_GpuPriorityKt_mtclStats 
 total 32
-drwxr-xr-x 2 runner runner  4096 Dec  9 13:09 .
-drwxr-xr-x 4 runner runner  4096 Dec  9 13:09 ..
--rwxr-xr-x 1 runner runner  8120 Dec  9 13:09 libmtcl.so
--rwxr-xr-x 1 runner runner 13408 Dec  9 13:09 libmtclprobe.so
+drwxr-xr-x 2 runner runner  4096 Dec  9 14:43 .
+drwxr-xr-x 4 runner runner  4096 Dec  9 14:43 ..
+-rwxr-xr-x 1 runner runner  8120 Dec  9 14:43 libmtcl.so
+-rwxr-xr-x 1 runner runner 13408 Dec  9 14:43 libmtclprobe.so
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 
@@ -58,21 +58,21 @@ Solution: Please update the Gradle version to at least Gradle 8.14.4.
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
-> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
+> Task :app:mergeDebugResources
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebug
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:processDebugResources
 > Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
 > Task :app:desugarDebugFileDependencies
 > Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugResources
 > Task :app:mergeDebugJniLibFolders
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
@@ -127,9 +127,9 @@ w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kot
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1796821753347.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1796827426119.json
 
-BUILD SUCCESSFUL in 1m 30s
+BUILD SUCCESSFUL in 1m 33s
 39 actionable tasks: 39 executed
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
@@ -175,8 +175,8 @@ Solution: Please update the Gradle version to at least Gradle 8.14.4.
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
-> Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:compressDebugAssets
 > Task :app:dexBuilderDebug UP-TO-DATE
 > Task :app:mergeDebugGlobalSynthetics UP-TO-DATE
 > Task :app:processDebugJavaRes UP-TO-DATE
@@ -194,7 +194,7 @@ Solution: Please update the Gradle version to at least Gradle 8.14.4.
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect UP-TO-DATE
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796821843483.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1796827519571.json
 
 BUILD SUCCESSFUL in 9s
 39 actionable tasks: 3 executed, 36 up-to-date
