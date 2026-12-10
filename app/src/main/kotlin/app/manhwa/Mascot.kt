@@ -562,7 +562,7 @@ class MascotSim {
         if (!held) return
         held = false; dragging = false; jellyTarget = 0f
         if (throwIt) {
-            val sp = hypot(velX, velY); val cap = 110f * unit; val k = if (sp > cap) cap / sp else 1f
+            val sp = hypot(velX, velY); val cap = 450f * unit /* lancer très fort permis (×4 depuis le build 326) */; val k = if (sp > cap) cap / sp else 1f
             vx = velX * k; vy = velY * k
             free = sp > 4f * unit; flightT = 0f; homing = 0f; bounces = 0
         }
@@ -693,7 +693,7 @@ class MascotSim {
                     // vol libre : seul le frottement de l'air la ralentit
                     flightT += h
                     val d = exp(-1.25f * h); vx *= d; vy *= d
-                    if (speed() < 10f * u || flightT > 1.2f) { free = false; homing = 0f }
+                    if (speed() < 10f * u || flightT > 2.4f) { free = false; homing = 0f }
                 }
                 if (!free) {
                     homing = min(1f, homing + h / 0.3f)
