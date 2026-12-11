@@ -27,13 +27,22 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - name: Place sur le disque (gros modèle)
+        if: matrix.model == 'g12b'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h / | tail -1
       - name: Modèle Gemma 4 E4B (cache)
+        if: matrix.model != 'g12b'
         uses: actions/cache@v4
         with: { path: ~/model, key: gemma4-e4b-litertlm-1 }
       - name: Téléchargement du modèle (si absent du cache)
         run: |
           mkdir -p ~/model
-          if [ ! -s ~/model/m.litertlm ]; then curl -sSfL --retry 3 -o ~/model/m.litertlm https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm; fi
+          # « g12b » : Gemma 4 12B (6,9 Go, essai de qualité ; jamais mis en cache, la limite du dépôt est de 10 Go)
+          if [ "${{ matrix.model }}" = "g12b" ]; then URL=https://huggingface.co/litert-community/gemma-4-12B-it-litert-lm/resolve/main/gemma-4-12B-it.litertlm
+          else URL=https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm; fi
+          if [ ! -s ~/model/m.litertlm ]; then curl -sSfL --retry 3 -o ~/model/m.litertlm "$URL"; fi
           ls -la ~/model
       - name: LiteRT-LM (Python)
         run: pip install --quiet litert-lm-api==0.20.0

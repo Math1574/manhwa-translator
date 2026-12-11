@@ -1,10 +1,11 @@
 {
  "variants": {
-  "v7c": {
+  "e4b": {
+   "opts": "variant=7 memory=1"
+  },
+  "g12b": {
    "opts": "variant=7 memory=1",
-   "shards": [
-    "hua-1"
-   ]
+   "model": "g12b"
   }
  },
  "shards": [
