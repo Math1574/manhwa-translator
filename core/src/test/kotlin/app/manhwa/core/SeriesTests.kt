@@ -241,7 +241,7 @@ fun seriesTests() {
                 || it.french.contains("se venger") || it.french.contains("s'avérer") || it.french.contains("toi qui vois") || it.french.contains("draguer") }, "sens ordinaire : $s -> ${fr(s)}")
     }
     T.test("prompt 5 : version courante, notes de l'œuvre et termes d'usage dans le message, version 4 intacte") {
-        T.eq(7, LlmPrompt.CURRENT)
+        T.eq(8, LlmPrompt.CURRENT)
         val v5 = LlmPrompt.system("en", "fr", 5)
         T.ok(v5.contains("published French edition") && v5.contains("Ça le reprend") && v5.contains("Usual French terms") && v5.contains("N| translation"), "règles v5")
         T.ok(LlmPrompt.system("en", "fr", 4).contains("Pas question") && !LlmPrompt.system("en", "fr", 4).contains("published French edition"), "v4 intacte")

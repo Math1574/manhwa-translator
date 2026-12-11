@@ -116,6 +116,8 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
         final = checkAndFix(texts, final, target, source, glossary, outside)
         // retouches sûres sur les lignes finies, refaites comprises (elles ne passaient pas par les retouches du premier jet) : grammaire, « HÉ », « N.d.T. »
         if (target == "fr" && promptVariant >= 7) final = final.mapIndexed { i, t -> TranslationPost.finishLine(texts[i], t) }
+        // prompt 8 : calques sûrs (« MON NOM EST » → « JE M'APPELLE »), équivalents d'une expression mis bout à bout, apostrophe avec article, « SUIVEUR », « COUGH »
+        if (target == "fr" && promptVariant >= 8) final = final.mapIndexed { i, t -> TranslationPost.idiomatic(texts[i], t) }
         if (target == "fr" && promptVariant >= 4) final = final.mapIndexed { i, t -> TranslationPost.rescueStutter(texts[i], TranslationPost.stutter(texts[i], t)) }   // « B-BUT » → « M-MAIS » ; « Y-YOU… » recopié → « T-TOI… »
         // la page a changé pendant la traduction (le contexte a été oublié) : ce dialogue n'appartient plus au chapitre en cours
         // prompt 6 : seules les lignes réussies du premier coup (ni refaites, ni corrigées après contrôle) apprennent à la mémoire du chapitre et à celle de l'œuvre ce qui se lit
@@ -261,7 +263,8 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
             val notes = if (ctx != null) try { mem?.promptNotes(listOf(text), lexicon(), seriesPremise) ?: emptyList() } catch (_: Throwable) { emptyList() } else emptyList()
             val examples = if (ctx != null) try { mem?.termExamples(listOf(text), lexicon(), 2, glossary, agreed = true) ?: emptyList() } catch (_: Throwable) { emptyList() } else emptyList()
             val u = LlmPrompt.fixUser(text, previous, problems, historyFor().takeLast(if (promptVariant >= 5) SHORT_HISTORY else HISTORY_MAX), gloss, names, hints, styleHints,
-                before = ctx?.before ?: emptyList(), after = ctx?.after ?: emptyList(), notes = notes, premise = if (ctx != null) seriesPremise else null, examples = examples, outside = ctx?.outside == true)
+                before = ctx?.before ?: emptyList(), after = ctx?.after ?: emptyList(), notes = notes, premise = if (ctx != null) seriesPremise else null, examples = examples, outside = ctx?.outside == true,
+                v8 = promptVariant >= 8)
             inLen += u.length
             val r = backend.generate(system, u, sampling ?: LlmSampling(20, 0.9, 0.1), LlmPrompt.maxOutputTokens(listOf(text)))
             setup = r.setupMs; outLen = r.text.length
@@ -288,7 +291,7 @@ class LlmTranslator(private val backend: LlmBackend, private val lexicon: () -> 
                 val terms = genreTerms(texts, glossary).let { t -> t + cut.map { it.hit }.filter { h -> t.none { it.source == h.source } } }
                 fit(system, texts, if (kind == "miss" && texts.size == 1) SHORT_HISTORY else HISTORY_MAX) { hist, withNotes ->
                     LlmPrompt.user(texts, hist, glossary, series, namesFor(texts, target), hints, styleNotes(target), page, seriesPremise, if (withNotes) notes else emptyList(), terms, if (withNotes) examples else emptyList(),
-                        outside = outside.map { it + 1 }.sorted(), thoughts = promptVariant >= 6, cutTerms = cut)
+                        outside = outside.map { it + 1 }.sorted(), thoughts = promptVariant >= 6, cutTerms = cut, v8 = promptVariant >= 8)
                 }
             } else LlmPrompt.user(texts, historyFor(), glossary, series, keptNames(), hints, styleNotes(target), page, if (target == "fr") seriesPremise else null)
             inLen += u.length

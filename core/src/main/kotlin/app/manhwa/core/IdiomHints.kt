@@ -38,6 +38,86 @@ object IdiomHints {
         return matches(s).filter { (e, _) -> e.bad != null && e.bad.containsMatchIn(low) }.map { (e, m) -> Hit(1, m, e.french) }
     }
 
+    // ---------- plusieurs équivalents proposés (prompt 8) ----------
+
+    /**
+     * Les équivalents d'une entrée sont séparés par des virgules (« c'est fini, tout est fini ») : le modèle les mettait parfois bout à bout (« MAIS C'EST FINI, TOUT EST FINI. »,
+     * « TAIS-TOI DONC, LA FERME À LA FIN », banc et journal du 12/12 : des mots en trop). Pour le prompt 8 ils sont présentés comme un choix : « « a » or « b » », l'explication
+     * entre parenthèses et ce qui suit le premier « ; » (autres sens, exemples) restent tels quels.
+     */
+    fun choices(french: String): String {
+        val (head, rest) = splitHead(french)
+        val (prefix, body) = senseLead(head)
+        val alts = topLevel(body, ',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (alts.size < 2) return french
+        val notes = ArrayList<String>()
+        val bare = alts.map { a -> val (t, n) = trailingNote(a); if (n != null) notes.add(n); t }
+        if (bare.any { it.isEmpty() }) return french
+        val list = bare.joinToString(" or ") { "« $it »" }
+        return prefix + list + (if (notes.isEmpty()) "" else " " + notes.joinToString(" ")) + (if (rest.isEmpty()) "" else " ; $rest")
+    }
+
+    /** Les équivalents (sans explication ni exemple) d'une entrée : ceux d'avant le premier « ; », séparés par des virgules. */
+    internal fun alternatives(french: String): List<String> {
+        val (head, _) = splitHead(french)
+        val (_, body) = senseLead(head)
+        return topLevel(body, ',').map { trailingNote(it.trim()).first.trim() }.filter { it.isNotEmpty() }
+    }
+
+    /**
+     * Deux équivalents de la même expression mis bout à bout par le modèle (« C'EST FINI, TOUT EST FINI », « rien qu'en regardant, d'un simple coup d'œil ») : le second est retiré.
+     * Seulement des équivalents d'au moins deux mots chacun, côte à côte, séparés par une virgule : « PITIÉ, ÉPARGNE-MOI » (un cri, deux mots différents) reste tel quel.
+     */
+    fun unstack(src: String, tr: String): String {
+        var out = tr
+        for (h in find(listOf(src), maxTotal = 4, maxPerLine = 4)) {
+            val alts = alternatives(h.french).filter { it.split(' ').count { w -> w.isNotBlank() } >= 2 && it.none { c -> c == '«' || c == '…' } }
+            if (alts.size < 2) continue
+            loop@ for (a in alts) for (b in alts) {
+                if (a == b) continue
+                val rx = Regex("(?iu)(?<![\\p{L}])(" + Regex.escape(a) + ")\\s*,\\s*" + Regex.escape(b) + "(?![\\p{L}])")
+                val m = rx.find(out) ?: continue
+                out = out.substring(0, m.range.first) + m.groupValues[1] + out.substring(m.range.last + 1)
+                break@loop
+            }
+        }
+        return out
+    }
+
+    /** Coupe au premier « ; » hors « » et parenthèses : (équivalents, reste). */
+    private fun splitHead(french: String): Pair<String, String> {
+        val parts = topLevel(french, ';')
+        return parts.first().trim() to parts.drop(1).joinToString(";").trim()
+    }
+
+    /** « selon le sens : a, b » → (« selon le sens : », « a, b »). */
+    private fun senseLead(head: String): Pair<String, String> {
+        val m = Regex("^((?:selon [^:,;«»()]{1,24}|\\([^)]{1,40}\\)|en fin de phrase|parlant de soi)\\s*:?\\s*)").find(head) ?: return "" to head
+        return m.value to head.substring(m.value.length)
+    }
+
+    /** « technique (« his skills » = …) » → (« technique », « (« his skills » = …) »). */
+    private fun trailingNote(a: String): Pair<String, String?> {
+        val t = a.trim()
+        if (!t.endsWith(")")) return t to null
+        var depth = 0
+        for (i in t.indices.reversed()) {
+            when (t[i]) { ')' -> depth++; '(' -> { depth--; if (depth == 0) return t.substring(0, i).trim() to t.substring(i) } }
+        }
+        return t to null
+    }
+
+    /** Découpe sur [sep] hors « » et parenthèses. */
+    private fun topLevel(s: String, sep: Char): List<String> {
+        val out = ArrayList<String>(); val cur = StringBuilder(); var guil = 0; var par = 0
+        for (c in s) {
+            when (c) { '«' -> guil++; '»' -> guil = maxOf(0, guil - 1); '(' -> par++; ')' -> par = maxOf(0, par - 1) }
+            if (c == sep && guil == 0 && par == 0) { out.add(cur.toString()); cur.clear() } else cur.append(c)
+        }
+        out.add(cur.toString())
+        return out
+    }
+
     // ---------- mise en correspondance ----------
 
     /** Texte normalisé le plus court qui vaille d'être cherché : « die » seul (" die ") en fait cinq. */
@@ -103,7 +183,7 @@ object IdiomHints {
             when {
                 t == "*" -> sb.append("(?:[a-z0-9']+ ){0,3}?")
                 t == "?" -> sb.append("(?:[a-z0-9']+ )?")
-                t == "@be" -> sb.append("(?:be|is|am|are|was|were|been|being|i'm|you're|he's|she's|we're|they're|it's|that's|i've|you've|we've|they've) ")
+                t == "@be" -> sb.append("(?:be|is|am|are|was|were|been|being|i'm|you're|he's|she's|we're|they're|it's|that's|i've|you've|we've|they've)").append(if (last) "" else " ")
                 t.startsWith("~") -> sb.append("(?:").append(forms(t.substring(1)).joinToString("|") { Regex.escape(it) }).append(")").append(if (last) "" else " ")
                 t.contains('/') -> sb.append("(?:").append(t.split('/').joinToString("|") { Regex.escape(it) }).append(")").append(if (last) "" else " ")
                 else -> sb.append(Regex.escape(t)).append(if (last) "" else " ")
@@ -211,7 +291,8 @@ object IdiomHints {
 ~pass away | décéder, mourir
 ~give birth to | mettre au monde, donner le jour à (« en le mettant au monde », « en lui donnant le jour » ; jamais « en le donnant naissance ») | \b(le|la|les) donn\w+ naissance
 ~show off | frimer, se vanter
-~stand by | rester à disposition, soutenir
+~stand by and watch | rester les bras croisés, regarder sans rien faire (jamais « rester à disposition ») | (à|a) disposition
+~stand by | selon le sens : attendre, se tenir prêt, rester en retrait ; « stand by someone » = soutenir (jamais « rester à disposition » pour quelqu'un qui regarde sans agir) | (à|a) disposition
 ~fall for | tomber amoureux de ; se laisser berner par
 ~back down | céder, battre en retraite
 ~sit * right with | plaire (« it doesn't sit right with me » = ça ne me plaît pas)
@@ -591,6 +672,42 @@ used to | avant, autrefois (imparfait) ; « be used to » = avoir l'habitude de 
 to be honest | pour être honnête, à vrai dire
 what's more | en plus, qui plus est
 in the first place | en fin de question : au juste, de toute façon (« why did you come in the first place? » = pourquoi es-tu venu, au juste ?) ; en tête de phrase : en premier lieu
+# ===== journal du 12/12 (Myst Might Mayhem, Tang Clan, Murim Psychopath) : calques et faux amis relevés =====
+~sweet-talk | baratiner, embobiner (jamais « draguer », qui veut dire séduire) | \bdragu
+sweet talk/talking/talks | baratin, baratiner, embobiner (jamais « draguer ») | \bdragu
+of yours | « that energy of yours » = cette énergie que tu as, ton énergie ; « a friend of yours » = un de tes amis (jamais « de la tienne », « de la vôtre ») | de la (vôtre|tienne)|\bdu (vôtre|tien)\b
+of mine | « a friend of mine » = un de mes amis, un ami à moi (jamais « de la mienne », « du mien ») | de la mienne|\bdu mien\b
+my name @be | je m'appelle (jamais « mon nom est ») | mon nom est
+your name @be | tu t'appelles, vous vous appelez (jamais « ton nom est ») | (ton|votre) nom est
+follower/followers of | adepte de, fidèle de (jamais « suiveur ») | suiveur
+~turn back | faire demi-tour, rebrousser chemin (un ordre : « faites demi-tour ! » ; jamais « retourne » seul)
+~pay * respects to | saluer, présenter ses respects à (« we pay our respects to the Leader » = nous saluons le chef) | rend\w* (nos|vos|ses|mes|leurs) hommages
+more than * can handle | trop fort pour, au-dessus des moyens de (« you are more than he can handle » = il n'est pas de taille face à toi) | plus que ce que .{0,30}(gérer|supporter)
+~throw * into turmoil | mettre sens dessus dessous, bouleverser | en émoi
+skill/skills | selon le contexte : talent, art, maîtrise, technique (« his acupuncture skills are amazing » = son art de l'acupuncture est prodigieux ; « my skills are meager » = mon talent est bien modeste) ; dans une fenêtre de jeu ou de système : compétence
+though $ | en fin de phrase : pourtant, quand même, mais (« my name is Jin, though » = pourtant, je m'appelle Jin ; jamais « cependant » en fin de phrase) | ,\s*cependant\W*$
+it can only be | ça ne peut être que, c'est forcément
+incident site/scene | lieu de l'incident (jamais « site d'incident ») | site d'incident
+turn of events | tournure des événements, retournement de situation | tournant
+^ i must've/must ? been | je devais être, j'ai dû être (passé ; jamais « je dois être ») | ^\W*je dois être
+must have been/gone/done/seen/known | a dû être, a dû…, devait… (passé ; « it must have been forged by a master » = elle a dû être forgée par un maître ; jamais « doit avoir été ») | doi\w* avoir été
+must've been/gone/done/seen/known | a dû être, a dû…, devait… (passé ; jamais « doit avoir été ») | doi\w* avoir été
+significant | important, considérable (jamais « significatif » pour dire important) | significati
+~court death | chercher la mort (« you're courting death! » = tu cherches la mort !) | courtis
+~seek death | chercher la mort
+~know your place | rester à sa place (« know your place! » = reste à ta place !) | conna\w* (ta|votre) place
+what's with | c'est quoi, ce… ? (« what's with that look? » = c'est quoi, ce regard ?) ; « what's with you? » = qu'est-ce qui te prend ? | qu'est-ce qui est avec
+@be done for | être fichu, être perdu (« we're done for » = on est fichus) | (sommes|suis|es|est|êtes|sont) faits? pour
+~screw up | tout gâcher, se planter, faire une bêtise | \bviss
+^ no way | selon le ton : pas possible !, c'est pas vrai ! ; refus : hors de question, pas question
+^ come on | selon le ton : allez !, voyons !, enfin ! | \bviens (sur|dessus)
+~hold out | tenir bon, résister (« you're holding out well » = tu tiens bien le coup)
+@be at work | selon le sens : être à l'œuvre (« the Leader is at work » = le chef est à l'œuvre) ; avoir un emploi : être au travail
+~beat it into * head | faire entrer dans le crâne
+~snap out of it | reprendre ses esprits (« snap out of it! » = reprends-toi !, réveille-toi !)
+~lose face | perdre la face
+save face | sauver la face
+~have a death wish | vouloir mourir (« do you have a death wish? » = tu veux mourir ?)
 # ===== titres, rangs et termes d'arts martiaux =====
 eldest young master | jeune maître aîné (le fils aîné) | plus jeune maître|plus âgé des jeunes
 young lady | jeune demoiselle, mademoiselle

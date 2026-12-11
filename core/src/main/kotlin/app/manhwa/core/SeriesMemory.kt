@@ -167,6 +167,8 @@ class SeriesMemory(val key: String) {
 
     val confusions = LetterConfusions()
     private val names = LinkedHashMap<String, Name>()
+    /** Mots d'adresse (« mortal », « master », « hyung ») et nombre de répliques qui tutoient / vouvoient celui qu'ils désignent (prompt 8 ; jamais des noms à garder tels quels). */
+    private val roles = LinkedHashMap<String, IntArray>()
     private var narratorM = 0
     private var narratorF = 0
     /** Mots qui disent le genre de l'œuvre : nombre de bulles où chacun apparaît (voir [GenrePacks]). */
@@ -264,6 +266,11 @@ class SeriesMemory(val key: String) {
             if (ok && who != null && who !in rejectedNames && (lex == null || !lex.known(who) || names.containsKey(who) || who in present)) {
                 val reg = FrenchAgreement.forms(tr).register
                 if (reg != null) names.getOrPut(who) { Name(display(who, chapterNames)) }.let { if (reg == FrenchAgreement.Register.TU) it.tu++ else it.vous++ }
+            }
+            // mot d'adresse (« MORTAL, … » dit par l'esprit au héros) : son registre, d'un chapitre à l'autre (journal du 12/12 : « vous » au chapitre 127, « tu » au 128)
+            if (ok && who != null && FrenchAgreement.addressRole(src) == who) {
+                val reg = FrenchAgreement.forms(tr).register
+                if (reg != null) roles.getOrPut(who) { IntArray(2) }.let { if (reg == FrenchAgreement.Register.TU) it[0]++ else it[1]++ }
             }
             if (ok && !narratorRejected && (outside == null || outside.getOrNull(i) == true))
                 for ((g, _) in FrenchAgreement.narratorGenders(tr)) if (g == FrenchAgreement.Gender.M) narratorM++ else narratorF++
@@ -367,6 +374,10 @@ class SeriesMemory(val key: String) {
             if (bits.isEmpty()) null else "${n.display} (${bits.joinToString(", ")})"
         }.take(6)
         if (described.isNotEmpty()) out.add("Characters of this series: " + described.joinToString("; ") + ".")
+        // mots d'adresse de la page dont le registre est établi dans l'œuvre (« "mortal" -> tu »)
+        val addressed = roles.entries.mapNotNull { (r, c) -> roleRegister(c)?.let { r to it } }
+            .filter { (r, _) -> Regex("(?<![\\p{L}])" + r.split(' ').joinToString("\\s+") { Regex.escape(it) } + "(?![\\p{L}])").containsMatchIn(page) }.take(4)
+        if (addressed.isNotEmpty()) out.add("Address words of this series (the person called so keeps the same form): " + addressed.joinToString("; ") { (r, reg) -> "\"$r\" -> " + (if (reg == FrenchAgreement.Register.TU) "\"tu\"" else "\"vous\"") } + ".")
         // le synopsis dit le genre du héros ; à défaut, les accords déjà faits dans l'œuvre (s'ils ne le contredisent pas)
         val hero = if (narratorRejected) null else protagonistGender(premise)
         when (hero ?: narratorGender()) {
@@ -379,6 +390,13 @@ class SeriesMemory(val key: String) {
             if (ex.isNotEmpty()) out.add("Reading note: in this series the lettering makes the text recognition read \"${p.second}\" as \"${p.first}\" (" + ex.joinToString(", ") { "${it.first} = ${it.second}" } + "); read through such mistakes.")
         }
         return out
+    }
+
+    /** Registre établi pour un mot d'adresse : mêmes seuils que pour un personnage (au moins trois répliques, quatre fois plus que l'autre forme). */
+    private fun roleRegister(c: IntArray): FrenchAgreement.Register? = when {
+        c[0] >= 3 && c[0] >= 4 * c[1] -> FrenchAgreement.Register.TU
+        c[1] >= 3 && c[1] >= 4 * c[0] -> FrenchAgreement.Register.VOUS
+        else -> null
     }
 
     /** Résumé pour le journal : personnages connus, genre du narrateur, confusions de lettres actives. */
@@ -439,7 +457,7 @@ class SeriesMemory(val key: String) {
 
     /** Oublie tout ce qui a été appris sur l'œuvre ; les éléments effacés un par un le restent. */
     @Synchronized fun clearLearned() {
-        names.clear(); narratorM = 0; narratorF = 0; genreWords.clear(); termCounts.clear(); termExamples.clear(); confusions.clear(); dirty = true
+        names.clear(); roles.clear(); narratorM = 0; narratorF = 0; genreWords.clear(); termCounts.clear(); termExamples.clear(); confusions.clear(); dirty = true
     }
 
     // ---------- enregistrement ----------
@@ -448,6 +466,7 @@ class SeriesMemory(val key: String) {
         append("V\t1\n")
         append("N\t").append(narratorM).append('\t').append(narratorF).append('\n')
         for ((k, n) in names) append("P\t").append(esc(k)).append('\t').append(esc(n.display)).append('\t').append(n.seen).append('\t').append(n.male).append('\t').append(n.female).append('\t').append(n.tu).append('\t').append(n.vous).append('\n')
+        for ((r, c) in roles) append("R\t").append(esc(r)).append('\t').append(c[0]).append('\t').append(c[1]).append('\n')
         for ((w, c) in genreWords.toSortedMap()) append("G\t").append(esc(w)).append('\t').append(c).append('\n')
         for ((t, c) in termCounts.toSortedMap()) if (c >= 2) append("T\t").append(esc(t)).append('\t').append(c).append('\n')
         for ((t, list) in termExamples.toSortedMap()) for (e in list) append("F\t").append(esc(t)).append('\t').append(esc(e.chapter)).append('\t').append(esc(e.src)).append('\t').append(esc(e.tr)).append('\n')
@@ -554,6 +573,7 @@ class SeriesMemory(val key: String) {
                     when (p[0]) {
                         "N" -> { m.narratorM = p[1].toInt(); m.narratorF = p[2].toInt() }
                         "P" -> if (p.size >= 8) m.names[unesc(p[1])] = Name(unesc(p[2])).apply { seen = p[3].toInt(); male = p[4].toInt(); female = p[5].toInt(); tu = p[6].toInt(); vous = p[7].toInt() }
+                        "R" -> if (p.size >= 4) m.roles[unesc(p[1])] = intArrayOf(p[2].toInt(), p[3].toInt())
                         "G" -> if (p.size >= 3) m.genreWords[unesc(p[1])] = p[2].toInt()
                         "T" -> if (p.size >= 3) m.termCounts[unesc(p[1])] = p[2].toInt()
                         // avant le build 269 : un exemple par terme, chapitre inconnu (« ? ») ; il ne fait référence qu'une fois confirmé par un chapitre traduit depuis
