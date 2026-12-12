@@ -1,0 +1,180 @@
+12-12 09:11:33.731 12215 12215 I MT      : page : début http://10.0.2.2:8000/pc_en_long.html (translateOn=true active=false total=0)
+12-12 09:11:34.863 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 0/0/0/true à 2 s
+12-12 09:11:41.137 12215 12215 I MT      : page : fin http://10.0.2.2:8000/pc_en_long.html (affichée : idem) (translateOn=true active=false total=0)
+12-12 09:11:41.153 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=0
+12-12 09:11:41.263 12215 12215 I MT      : ordre : repérage i1(n=0,haut=75) i2(n=1,haut=645) i3(n=2,haut=1215) i4(n=4,haut=1794) i5(n=5,haut=2364) i6(n=6,haut=2934) i7(n=7,haut=3504) i8(n=8,haut=4075) i9(n=9,haut=4645) i10(n=11,haut=5223) i11(n=12,haut=5793) i12(n=13,haut=6364) i13(n=14,haut=6934) i14(n=15,haut=7504) i15(n=16,haut=8074) i16(n=18,haut=8653) i17(n=19,haut=9223) i18(n=20,haut=9793) i19(n=21,haut=10363) i20(n=22,haut=10933) i21(n=23,haut=11504) i22(n=25,haut=12082) i23(n=26,haut=12652) i24(n=27,haut=13222) i25(n=28,haut=13793) i26(n=29,haut=14363) i27(n=30,haut=14933) i28(n=32,haut=15512) i29(n=33,haut=16082) i30(n=34,haut=16652) i31(n=35,haut=17222) ; vue 0/703 ; ajoutées 31
+12-12 09:11:41.268 12215 12238 I MT      : ordre : i1 démarre
+12-12 09:11:41.271 12215 12240 I MT      : ordre : i2 démarre
+12-12 09:11:41.289 12215 12239 I MT      : ordre : i3 démarre
+12-12 09:11:41.311 12215 12241 I MT      : ordre : i4 démarre
+12-12 09:11:41.777 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:11:42.874 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/0/0/false à 10 s
+12-12 09:11:42.878 12215 12238 I MT      : ordre : i1 arrive à la lecture du texte (priorité 50000)
+12-12 09:11:42.878 12215 12238 I MT      : ordre : lecture (priorité 50000) passe ; en route : i1=attente de la lecture du texte/50000 i2=assemblage avec l'image du dessus/50001 i3=assemblage avec l'image du dessus/200002 i4=téléchargement/200004
+12-12 09:11:42.879 12215 12238 I MT      : ordre : i1 lit le texte (attente 1 ms)
+12-12 09:11:42.880 12215 12241 I MT      : ordre : i4 arrive à la lecture du texte (priorité 200004)
+12-12 09:11:42.887 12215 12239 I MT      : ordre : i3 arrive à la lecture du texte (priorité 200002)
+12-12 09:11:43.638 12215 12240 I MT      : ordre : i2 arrive à la lecture du texte (priorité 50001)
+12-12 09:11:52.633 12215 12240 I MT      : ordre : lecture (priorité 50001) passe ; en route : i1=lecture du texte/50000 i2=attente de la lecture du texte/50001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200004
+12-12 09:11:52.633 12215 12240 I MT      : ordre : i2 lit le texte (attente 8995 ms)
+12-12 09:11:52.651 12215 12238 I MT      : écarté « SHHSHH » (bruit, hors zone)
+12-12 09:11:52.651 12215 12238 I MT      : écarté « w » (bruit, hors zone)
+12-12 09:11:52.651 12215 12238 I MT      : écarté « 24 » (bruit, hors zone)
+12-12 09:11:52.651 12215 12238 I MT      : écarté « PLOP » (onomatopée laissée telle quelle, hors zone)
+12-12 09:11:52.651 12215 12238 I MT      : écarté « PLOP » (onomatopée laissée telle quelle, hors zone)
+12-12 09:11:54.542 12215 12238 I MT      : ordre : i1 arrive à l'affichage (priorité 50000)
+12-12 09:11:54.543 12215 12238 I MT      : ordre : i1 s'affiche (attente 1 ms)
+12-12 09:11:58.212 12215 12238 I MT      : ordre : i5 démarre
+12-12 09:11:58.815 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:11:58.876 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/1/0/false à 26 s
+12-12 09:11:59.138 12215 12239 I MT      : ordre : lecture (priorité 200002) passe ; en route : i2=lecture du texte/50001 i3=attente de la lecture du texte/200002 i4=attente de la lecture du texte/200004 i5=assemblage avec l'image du dessus/200005
+12-12 09:11:59.138 12215 12239 I MT      : ordre : i3 lit le texte (attente 16251 ms)
+12-12 09:11:59.150 12215 12240 I MT      : écarté « PLOR » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:11:59.150 12215 12240 I MT      : écarté « PLOP » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:11:59.150 12215 12240 I MT      : écarté « 3 » (bruit, hors zone)
+12-12 09:11:59.151 12215 12240 I MT      : écarté « LASH » (débris, filigrane ou répété, hors zone)
+12-12 09:11:59.801 12215 12240 I MT      : ordre : i2 arrive à l'affichage (priorité 50001)
+12-12 09:11:59.801 12215 12240 I MT      : ordre : i2 s'affiche (attente 1 ms)
+12-12 09:12:00.178 12215 12238 I MT      : ordre : i5 arrive à la lecture du texte (priorité 200005)
+12-12 09:12:02.252 12215 12241 I MT      : ordre : lecture (priorité 200004) passe ; en route : i2=affichage/50001 i3=lecture du texte/200002 i4=attente de la lecture du texte/200004 i5=attente de la lecture du texte/200005
+12-12 09:12:02.252 12215 12241 I MT      : ordre : i4 lit le texte (attente 19372 ms)
+12-12 09:12:02.253 12215 12239 I MT      : écarté « ASH » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:02.253 12215 12239 I MT      : écarté « 18 » (bruit, hors zone)
+12-12 09:12:02.253 12215 12239 I MT      : écarté « 05/2014 » (bruit)
+12-12 09:12:02.787 12215 12239 I MT      : ordre : i3 arrive à l'affichage (priorité 200002)
+12-12 09:12:04.138 12215 12239 I MT      : ordre : i3 s'affiche (attente 1352 ms)
+12-12 09:12:04.251 12215 12240 I MT      : ordre : i6 démarre
+12-12 09:12:04.840 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:04.881 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/2/0/false à 32 s
+12-12 09:12:05.332 12215 12239 I MT      : ordre : i7 démarre
+12-12 09:12:05.827 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:06.362 12215 12240 I MT      : ordre : i6 arrive à la lecture du texte (priorité 200006)
+12-12 09:12:06.848 12215 12239 I MT      : ordre : i7 arrive à la lecture du texte (priorité 200007)
+12-12 09:12:06.881 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/3/0/false à 34 s
+12-12 09:12:07.171 12215 12238 I MT      : ordre : lecture (priorité 200005) passe ; en route : i4=lecture du texte/200004 i5=attente de la lecture du texte/200005 i6=attente de la lecture du texte/200006 i7=attente de la lecture du texte/200007
+12-12 09:12:07.171 12215 12238 I MT      : ordre : i5 lit le texte (attente 6993 ms)
+12-12 09:12:07.191 12215 12241 I MT      : écarté « KOMONA! » (débris, filigrane ou répété)
+12-12 09:12:08.270 12215 12241 I MT      : ordre : i4 arrive à l'affichage (priorité 200004)
+12-12 09:12:08.270 12215 12241 I MT      : ordre : i4 s'affiche (attente 0 ms)
+12-12 09:12:12.196 12215 12240 I MT      : ordre : lecture (priorité 200006) passe ; en route : i4=affichage/200004 i5=lecture du texte/200005 i6=attente de la lecture du texte/200006 i7=attente de la lecture du texte/200007
+12-12 09:12:12.196 12215 12240 I MT      : ordre : i6 lit le texte (attente 5834 ms)
+12-12 09:12:12.211 12215 12238 I MT      : écarté « ...but? » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:12.211 12215 12238 I MT      : écarté « Where am I ?!? » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:12.211 12215 12238 I MT      : écarté « quack? » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:13.345 12215 12238 I MT      : ordre : i5 arrive à l'affichage (priorité 200005)
+12-12 09:12:15.810 12215 12238 I MT      : ordre : i5 s'affiche (attente 2466 ms)
+12-12 09:12:15.924 12215 12241 I MT      : ordre : i8 démarre
+12-12 09:12:16.412 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:16.882 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/4/0/false à 44 s
+12-12 09:12:17.392 12215 12241 I MT      : ordre : i8 arrive à la lecture du texte (priorité 200008)
+12-12 09:12:18.451 12215 12239 I MT      : ordre : lecture (priorité 200007) passe ; en route : i5=affichage/200005 i6=lecture du texte/200006 i7=attente de la lecture du texte/200007 i8=attente de la lecture du texte/200008
+12-12 09:12:18.451 12215 12239 I MT      : ordre : i7 lit le texte (attente 11603 ms)
+12-12 09:12:18.470 12215 12240 I MT      : écarté « Fan-tas-tic! » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:18.470 12215 12240 I MT      : écarté « You even thought of. bringing a potion,  » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:18.470 12215 12240 I MT      : écarté « ...let's see which potion you brought... » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:18.605 12215 12238 I MT      : ordre : i9 démarre
+12-12 09:12:18.885 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/5/0/false à 46 s
+12-12 09:12:19.104 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:19.736 12215 12240 I MT      : ordre : i6 arrive à l'affichage (priorité 200006)
+12-12 09:12:19.742 12215 12240 I MT      : ordre : i6 s'affiche (attente 6 ms)
+12-12 09:12:21.491 12215 12238 I MT      : ordre : i9 arrive à la lecture du texte (priorité 200009)
+12-12 09:12:23.666 12215 12241 I MT      : ordre : lecture (priorité 200008) passe ; en route : i9=attente de la lecture du texte/200009 i6=affichage/200006 i7=lecture du texte/200007 i8=attente de la lecture du texte/200008
+12-12 09:12:23.666 12215 12241 I MT      : ordre : i8 lit le texte (attente 6274 ms)
+12-12 09:12:23.685 12215 12239 I MT      : écarté « Nomon » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:23.685 12215 12239 I MT      : écarté « for this first edition. » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:23.685 12215 12239 I MT      : écarté « Please give a huge round of applause: » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:23.685 12215 12239 I MT      : écarté « 7 » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:23.685 12215 12239 I MT      : écarté « 3 » (bruit, hors zone)
+12-12 09:12:23.685 12215 12239 I MT      : écarté « SHHSHH » (bruit, hors zone)
+12-12 09:12:23.685 12215 12239 I MT      : écarté « PLOP » (onomatopée laissée telle quelle, hors zone)
+12-12 09:12:23.690 12215 12239 I MT      : écarté « PLOP » (onomatopée laissée telle quelle, hors zone)
+12-12 09:12:24.295 12215 12239 I MT      : ordre : i7 arrive à l'affichage (priorité 200007)
+12-12 09:12:27.203 12215 12238 I MT      : ordre : lecture (priorité 200009) passe ; en route : i9=attente de la lecture du texte/200009 i6=affichage/200006 i7=affichage/200007 i8=lecture du texte/200008
+12-12 09:12:27.203 12215 12238 I MT      : ordre : i9 lit le texte (attente 5712 ms)
+12-12 09:12:27.210 12215 12241 I MT      : écarté « PLOR » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:27.210 12215 12241 I MT      : écarté « PLOP » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:27.210 12215 12241 I MT      : écarté « 3 » (bruit, hors zone)
+12-12 09:12:27.211 12215 12241 I MT      : écarté « LASH » (débris, filigrane ou répété, hors zone)
+12-12 09:12:27.774 12215 12241 I MT      : ordre : i8 arrive à l'affichage (priorité 200008)
+12-12 09:12:28.841 12215 12239 I MT      : ordre : i7 s'affiche (attente 4546 ms)
+12-12 09:12:28.891 12215 12240 I MT      : ordre : i10 démarre
+12-12 09:12:29.106 12215 12240 I MT      : ordre : i10 arrive à la lecture du texte (priorité 200011)
+12-12 09:12:29.398 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:29.864 12215 12241 I MT      : ordre : i8 s'affiche (attente 2089 ms)
+12-12 09:12:29.874 12215 12239 I MT      : ordre : i11 démarre
+12-12 09:12:30.249 12215 12240 I MT      : ordre : lecture (priorité 200011) passe ; en route : i9=lecture du texte/200009 i11=assemblage avec l'image du dessus/200012 i10=attente de la lecture du texte/200011 i8=affichage/200008
+12-12 09:12:30.250 12215 12240 I MT      : ordre : i10 lit le texte (attente 1144 ms)
+12-12 09:12:30.251 12215 12238 I MT      : écarté « ASH » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:30.251 12215 12238 I MT      : écarté « 18 » (bruit, hors zone)
+12-12 09:12:30.251 12215 12238 I MT      : écarté « 05/2014 » (bruit)
+12-12 09:12:30.376 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:30.888 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/7/0/false à 58 s
+12-12 09:12:30.933 12215 12238 I MT      : ordre : i9 arrive à l'affichage (priorité 200009)
+12-12 09:12:32.254 12215 12239 I MT      : ordre : i11 arrive à la lecture du texte (priorité 200012)
+12-12 09:12:32.589 12215 12238 I MT      : ordre : i9 s'affiche (attente 1656 ms)
+12-12 09:12:32.618 12215 12241 I MT      : ordre : i12 démarre
+12-12 09:12:32.836 12215 12238 I MT      : ordre : i13 démarre
+12-12 09:12:32.888 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/9/0/false à 60 s
+12-12 09:12:33.112 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:34.068 12215 12241 I MT      : ordre : i12 arrive à la lecture du texte (priorité 200013)
+12-12 09:12:34.160 12215 12238 I MT      : ordre : i13 arrive à la lecture du texte (priorité 200014)
+12-12 09:12:34.648 12215 12239 I MT      : ordre : lecture (priorité 200012) passe ; en route : i11=attente de la lecture du texte/200012 i10=lecture du texte/200011 i13=attente de la lecture du texte/200014 i12=attente de la lecture du texte/200013
+12-12 09:12:34.649 12215 12239 I MT      : ordre : i11 lit le texte (attente 2395 ms)
+12-12 09:12:34.663 12215 12240 I MT      : écarté « KOMONA! » (débris, filigrane ou répété)
+12-12 09:12:35.727 12215 12240 I MT      : ordre : i10 arrive à l'affichage (priorité 200011)
+12-12 09:12:35.727 12215 12240 I MT      : ordre : i10 s'affiche (attente 0 ms)
+12-12 09:12:39.513 12215 12241 I MT      : ordre : lecture (priorité 200013) passe ; en route : i11=lecture du texte/200012 i10=affichage/200011 i13=attente de la lecture du texte/200014 i12=attente de la lecture du texte/200013
+12-12 09:12:39.514 12215 12241 I MT      : ordre : i12 lit le texte (attente 5446 ms)
+12-12 09:12:39.526 12215 12239 I MT      : écarté « ...but? » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:39.526 12215 12239 I MT      : écarté « Where am I ?!? » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:39.526 12215 12239 I MT      : écarté « quack? » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:40.873 12215 12239 I MT      : ordre : i11 arrive à l'affichage (priorité 200012)
+12-12 09:12:42.126 12215 12239 I MT      : ordre : i11 s'affiche (attente 1253 ms)
+12-12 09:12:42.179 12215 12240 I MT      : ordre : i14 démarre
+12-12 09:12:42.669 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:42.890 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/10/0/false à 70 s
+12-12 09:12:44.290 12215 12240 I MT      : ordre : i14 arrive à la lecture du texte (priorité 200015)
+12-12 09:12:45.424 12215 12239 I MT      : ordre : i15 démarre
+12-12 09:12:45.926 12215 12215 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/pc_en_long.html total=31
+12-12 09:12:46.460 12215 12239 I MT      : ordre : i15 arrive à la lecture du texte (priorité 200016)
+12-12 09:12:46.686 12215 12238 I MT      : ordre : lecture (priorité 200014) passe ; en route : i13=attente de la lecture du texte/200014 i12=lecture du texte/200013 i15=attente de la lecture du texte/200016 i14=attente de la lecture du texte/200015
+12-12 09:12:46.686 12215 12238 I MT      : ordre : i13 lit le texte (attente 12526 ms)
+12-12 09:12:46.699 12215 12241 I MT      : écarté « Fan-tas-tic! » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:46.699 12215 12241 I MT      : écarté « You even thought of. bringing a potion,  » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:46.700 12215 12241 I MT      : écarté « ...let's see which potion you brought... » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:12:46.891 12215 12248 I MTTEST  : compteurs total/traitées/échecs/chargement 31/11/0/false à 74 s
+12-12 09:12:47.822 12215 12241 I MT      : ordre : i12 arrive à l'affichage (priorité 200013)
+12-12 09:12:47.822 12215 12241 I MT      : ordre : i12 s'affiche (attente 0 ms)
+12-12 09:12:52.186 12215 12240 I MT      : ordre : lecture (priorité 200015) passe ; en route : i13=lecture du texte/200014 i12=affichage/200013 i15=attente de la lecture du texte/200016 i14=attente de la lecture du texte/200015
+12-12 09:12:52.186 12215 12240 I MT      : ordre : i14 lit le texte (attente 7896 ms)
+12-12 09:12:52.188 12215 12238 I MT      : écarté « Nomon » (traduit par l'image voisine, de l'autre côté de la jonction)
+12-12 09:11:34.195 12215 12338 I tflite  : Initialized TensorFlow Lite runtime.
+12-12 09:11:34.234 12215 12338 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-12 09:11:34.250 12215 12338 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:34.251 12215 12338 I native  : I0000 00:00:1797066694.251055   12338 tflite_detector_client_with_shape_cache.cc:105] Caching size: 10
+12-12 09:11:34.276 12215 12337 I native  : I0000 00:00:1797066694.276463   12337 tflite_lstm_client_base.cc:371] Resizing interpreter pool to 4
+12-12 09:11:34.308 12215 12338 I native  : I0000 00:00:1797066694.308012   12338 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-12 09:11:34.312 12215 12348 I native  : I0000 00:00:1797066694.312594   12348 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-12 09:11:34.314 12215 12348 I native  : I0000 00:00:1797066694.314415   12348 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-12 09:11:34.317 12215 12348 I native  : I0000 00:00:1797066694.317059   12348 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 4
+12-12 09:11:34.319 12215 12338 I native  : I0000 00:00:1797066694.319194   12338 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-12 09:11:34.328 12215 12338 I native  : I0000 00:00:1797066694.328628   12338 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-12 09:11:34.334 12215 12338 I native  : I0000 00:00:1797066694.334079   12338 tflite_model_pooled_runner.cc:836] Resizing interpreter pool to 1
+12-12 09:11:34.442 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:37.382 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:38.634 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:38.944 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:42.942 12215 12338 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:43.029 12215 12338 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:43.098 12215 12338 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:43.386 12215 12338 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:43.875 12215 12338 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:52.806 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:52.910 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:52.985 12215 12418 I tflite  : Initialized TensorFlow Lite runtime.
+12-12 09:11:52.985 12215 12418 I tflite  : Created TensorFlow Lite XNNPACK delegate for CPU.
+12-12 09:11:52.990 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:53.160 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:53.722 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:11:54.159 12215 12337 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.
+12-12 09:12:02.334 12215 12338 I tflite  : Replacing 44 out of 46 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 3 partitions for the whole graph.

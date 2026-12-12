@@ -1,0 +1,36 @@
+12-12 08:55:45.114  4565  4565 I MT      : page : début http://10.0.2.2:8000/index.html (translateOn=true active=false total=0)
+12-12 08:55:45.460  4565  4565 I MT      : page : fin http://10.0.2.2:8000/index.html (affichée : idem) (translateOn=true active=false total=0)
+12-12 08:55:46.038  4565  4678 I MTTEST  : compteurs total/traitées/échecs/chargement 0/0/0/false à 2 s
+12-12 08:55:46.253  4565  4565 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/index.html total=0
+12-12 08:55:46.432  4565  4565 I MT      : départ : force=false all=false url=http://10.0.2.2:8000/index.html total=0
+12-12 08:56:14.096  4565  4678 I MTTEST  : REPORT_READY report.json
+12-12 08:53:29.964  1594  3907 I GmsDebugLogger: [53] +tflite_dynamite:-1
+12-12 08:53:31.257  4837  4837 D nativeloader:   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-12 08:53:31.257  4837  4837 D nativeloader:   com_android_extservices: libtflite_support_classifiers_native.so
+12-12 08:53:39.245  1594  3696 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-12 08:53:39.249  1594  3696 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-12 08:53:39.249  1594  3696 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-12 08:53:39.249  1594  3696 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-12 08:53:39.795  1594  2876 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-12 08:53:39.797  1594  2876 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-12 08:53:39.797  1594  2876 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-12 08:53:39.797  1594  2876 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-12 08:53:48.639  1594  3601 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-12 08:53:48.646  1594  3601 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-12 08:53:48.646  1594  3601 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-12 08:53:48.646  1594  3601 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-12 08:53:49.812  1594  4224 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-12 08:53:49.812  1594  4224 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-12 08:53:49.812  1594  4224 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-12 08:53:49.812  1594  4224 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-12 08:54:20.381  5786  5786 D nativeloader:   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-12 08:54:20.381  5786  5786 D nativeloader:   com_android_extservices: libtflite_support_classifiers_native.so
+12-12 08:54:20.413  5764  5764 D nativeloader:   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-12 08:54:20.413  5764  5764 D nativeloader:   com_android_extservices: libtflite_support_classifiers_native.so
+12-12 08:54:25.163   912   995 I tflite  : Initialized TensorFlow Lite runtime.
+12-12 08:54:48.997  1594  6162 I ModuleSetMgr: Download of container feature tflite_dynamite is disabled.
+12-12 08:54:48.997  1594  6162 I ModuleSetMgr: Download of container feature tflite_delegate_edgetpu is disabled.
+12-12 08:54:48.998  1594  6162 I ModuleSetMgr: Download of container feature tflite_delegate_test is disabled.
+12-12 08:54:48.998  1594  6162 I ModuleSetMgr: Download of container feature tflite_gpu_dynamite is disabled.
+12-12 08:54:52.932  6416  6416 D nativeloader:   com_android_adservices: libhpke_jni.so:libtflite_support_classifiers_native.so
+12-12 08:54:52.932  6416  6416 D nativeloader:   com_android_extservices: libtflite_support_classifiers_native.so
