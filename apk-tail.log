@@ -1,9 +1,10 @@
+ok : accel=0 installé=1 priorité=0x40cb file=4 appels=2 mesures=\[1 0 1 0 16587
 — pilote déjà chargé sous son nom : calque retiré, rien ne change
   sonde : le pilote est déjà chargé sous son nom
   accel=0 installé=0 priorité=0x40cb file=2 appels=1 mesures=[]
 ok : accel=0 installé=0 priorité=0x40cb
 — calque introuvable : rien ne change
-  sonde : chargement : /tmp/tmp.I63FZMiS0X/absent.so: cannot open shared object file: No such file or directory
+  sonde : chargement : /tmp/tmp.VAj3XFVa8P/absent.so: cannot open shared object file: No such file or directory
   accel=0 installé=0 priorité=0x40cb file=2 appels=1 mesures=[]
 ok : accel=0 installé=0 priorité=0x40cb
 calque : tout est bon
@@ -17,10 +18,10 @@ tout est bon
 arm64-v8a calque : clCreateCommandQueueWithProperties clCreateContext clCreateContextFromType mtcl_get_stats mtcl_init mtcl_set_low 
 arm64-v8a sonde : Java_app_manhwa_GpuPriorityKt_mtclInstall Java_app_manhwa_GpuPriorityKt_mtclStats 
 total 36
-drwxr-xr-x 2 runner runner  4096 Dec 12 00:59 .
-drwxr-xr-x 3 runner runner  4096 Dec 12 00:58 ..
--rwxr-xr-x 1 runner runner 10072 Dec 12 00:59 libmtcl.so
--rwxr-xr-x 1 runner runner 13480 Dec 12 00:59 libmtclprobe.so
+drwxr-xr-x 2 runner runner  4096 Dec 12 08:47 .
+drwxr-xr-x 3 runner runner  4096 Dec 12 08:47 ..
+-rwxr-xr-x 1 runner runner 10072 Dec 12 08:47 libmtcl.so
+-rwxr-xr-x 1 runner runner 13480 Dec 12 08:47 libmtclprobe.so
   0x0000000000000001 (NEEDED)       Shared library: [/vendor/lib64/libOpenCL.so]
   0x0000000000000001 (NEEDED)       Shared library: [libdl.so]
   0x0000000000000001 (NEEDED)       Shared library: [liblog.so]
@@ -29,10 +30,10 @@ drwxr-xr-x 3 runner runner  4096 Dec 12 00:58 ..
 x86_64 calque : clCreateCommandQueueWithProperties clCreateContext clCreateContextFromType mtcl_get_stats mtcl_init mtcl_set_low 
 x86_64 sonde : Java_app_manhwa_GpuPriorityKt_mtclInstall Java_app_manhwa_GpuPriorityKt_mtclStats 
 total 32
-drwxr-xr-x 2 runner runner  4096 Dec 12 00:59 .
-drwxr-xr-x 4 runner runner  4096 Dec 12 00:59 ..
--rwxr-xr-x 1 runner runner  8120 Dec 12 00:59 libmtcl.so
--rwxr-xr-x 1 runner runner 13408 Dec 12 00:59 libmtclprobe.so
+drwxr-xr-x 2 runner runner  4096 Dec 12 08:47 .
+drwxr-xr-x 4 runner runner  4096 Dec 12 08:47 ..
+-rwxr-xr-x 1 runner runner  8120 Dec 12 08:47 libmtcl.so
+-rwxr-xr-x 1 runner runner 13408 Dec 12 08:47 libmtclprobe.so
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
 
@@ -75,8 +76,8 @@ Solution: Please update the Gradle version to at least Gradle 8.14.4.
 > Task :app:mergeDebugJniLibFolders
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
-> Task :app:writeDebugSigningConfigVersions
 > Task :app:checkDebugDuplicateClasses
+> Task :app:writeDebugSigningConfigVersions
 > Task :app:compressDebugAssets
 > Task :app:mergeExtDexDebug
 > Task :core:compileKotlin
@@ -99,16 +100,15 @@ w: file:///home/runner/work/manhwa-translator/manhwa-translator/core/src/main/ko
 Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, liblitertlm_jni.so, libmlkit_google_ocr_pipeline.so, libmtcl.so, libmtclprobe.so, libonnxruntime.so, libonnxruntime4j_jni.so, libtranslate_jni.so.
 
 > Task :app:mergeLibDexDebug
-
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/BlockReading.kt:50:94 Elvis operator (?:) always returns the left operand of non-nullable type 'BitmapRegionDecoder'.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/ComicDetector.kt:43:94 Elvis operator (?:) always returns the left operand of non-nullable type 'BitmapRegionDecoder'.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2078:92 Unnecessary safe call on a non-null receiver of type 'String'.
-w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2221:52 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2237:88 Unnecessary non-null assertion (!!) on a non-null receiver of type 'DebugInfo'.
-w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2635:109 Unnecessary non-null assertion (!!) on a non-null receiver of type 'TranslationController.EditSession'.
-w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2802:60 'static fun newInstance(p0: ByteArray, p1: Int, p2: Int, p3: Boolean): BitmapRegionDecoder' is deprecated. Deprecated in Java.
-w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2802:101 Elvis operator (?:) always returns the left operand of non-nullable type 'BitmapRegionDecoder'.
+w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2223:52 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
+w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2239:88 Unnecessary non-null assertion (!!) on a non-null receiver of type 'DebugInfo'.
+w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2640:109 Unnecessary non-null assertion (!!) on a non-null receiver of type 'TranslationController.EditSession'.
+w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2807:60 'static fun newInstance(p0: ByteArray, p1: Int, p2: Int, p3: Boolean): BitmapRegionDecoder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Controller.kt:2807:101 Elvis operator (?:) always returns the left operand of non-nullable type 'BitmapRegionDecoder'.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/Engines.kt:58:13 Elvis operator (?:) always returns the left operand of non-nullable type 'BitmapRegionDecoder'.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/MainActivity.kt:149:48 'var statusBarColor: Int' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kotlin/app/manhwa/MainActivity.kt:149:86 'var navigationBarColor: Int' is deprecated. Deprecated in Java.
@@ -127,9 +127,9 @@ w: file:///home/runner/work/manhwa-translator/manhwa-translator/app/src/main/kot
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1797037151095.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1797065284408.json
 
-BUILD SUCCESSFUL in 1m 40s
+BUILD SUCCESSFUL in 2m 2s
 39 actionable tasks: 39 executed
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.10.2/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
@@ -194,7 +194,7 @@ Solution: Please update the Gradle version to at least Gradle 8.14.4.
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect UP-TO-DATE
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1797037250825.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_7-1797065406301.json
 
-BUILD SUCCESSFUL in 10s
+BUILD SUCCESSFUL in 13s
 39 actionable tasks: 3 executed, 36 up-to-date
