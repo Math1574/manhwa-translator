@@ -1,0 +1,10 @@
+secret présent : True préfixe KGAT_ : True
+Configuration values from /home/runner/.config/kaggle
+- username: eddy10
+- path: None
+- proxy: None
+- competition: None
+Not found
+ref                title             size  lastUpdated                 downloadCount  voteCount  usabilityRating  
+-----------------  ----------  ----------  --------------------------  -------------  ---------  ---------------  
+eddy10/mt-ft-data  mt-ft-data      144999  2026-12-12 08:24:01.240000              0          0  0.25             
