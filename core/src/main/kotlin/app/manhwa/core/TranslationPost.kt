@@ -300,7 +300,7 @@ object TranslationPost {
     /** « CHEF DE SECTE DE LA SECTE CÉLESTE DU NORD » (banc du 12/12) : le titre du terme d'usage (« sect leader » = chef de secte) collé au nom de la secte ; on dit « chef de la Secte… ». */
     private val chefDeSecteDeLaSecte = Regex("(?iu)(?<![\\p{L}])(chef|maître|dirigeant|patriarche)(\\s+)de\\s+(secte|clan|guilde|famille)\\s+(de\\s+la|du)(\\s+)(\\3)(?![\\p{L}])")
     /** « JE, JIN MOOWON, SUIS PATHÉTIQUE. » (calque de « I, Jin Moowon, am… ») → « MOI, JIN MOOWON, JE SUIS PATHÉTIQUE. » */
-    private val iCommaName = Regex("(?i)(?:^|[.!?…]\\s+)\\W*I,\\s+[^,.!?…]{2,40},")
+    private val iWord = Regex("(?<![\\p{L}'’])I(?![\\p{L}'’])")
     private val jeCommaName = Regex("(^|[.!?…]\\s+|\\.\\.\\.\\s*)(JE|Je|je),\\s+([^,.!?…]{2,40}),\\s+(?=\\p{L})")
     private val startsVowel = Regex("^(?i)[aeiouyhéèêàâîôû]")
 
@@ -331,7 +331,7 @@ object TranslationPost {
         if (coughSrc.containsMatchIn(src)) s = coughFr.replace(s) { m -> when (m.value) { "COUGH" -> "KOF"; "Cough" -> "Kof"; else -> "kof" } }
         s = caVerbe.replace(s) { m -> (if (m.groupValues[1] == "C") "ÇA" else "ça") + " " }
         s = chefDeSecteDeLaSecte.replace(s) { m -> m.groupValues[1] + m.groupValues[2] + m.groupValues[4] + m.groupValues[5] + m.groupValues[6] }
-        if (iCommaName.containsMatchIn(src)) s = jeCommaName.replace(s) { m ->
+        if (iWord.containsMatchIn(src)) s = jeCommaName.replace(s) { m ->
             val je = m.groupValues[2]; val upper = je == "JE"
             val rest = s.substring(m.range.last + 1)
             val elide = startsVowel.containsMatchIn(rest)

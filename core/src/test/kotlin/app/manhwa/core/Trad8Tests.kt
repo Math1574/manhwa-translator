@@ -63,6 +63,7 @@ fun trad8Tests() {
         T.eq("LE CHEF DE SECTE EST LÀ.", TranslationPost.idiomatic("THE SECT LEADER IS HERE.", "LE CHEF DE SECTE EST LÀ."), "rien à retirer")
         T.eq("C'EST MOI. MOI, JIN MOOWON, JE SUIS PATHÉTIQUE.", TranslationPost.idiomatic("THIS IS ME. I, JIN MOOWON, AM PATHETIC.", "C'EST MOI. JE, JIN MOOWON, SUIS PATHÉTIQUE."))
         T.eq("Moi, Tang Mujin, j'ai forgé du fer.", TranslationPost.idiomatic("I, Tang Mujin, have hammered iron.", "Je, Tang Mujin, ai forgé du fer."))
+        T.eq("C'EST MOI. MOI, JIN MOOWON, JE SUIS PATHÉTIQUE.", TranslationPost.idiomatic("THIS IS ME. I JIN MOOWON, AM PATHETIC.", "C'EST MOI. JE, JIN MOOWON, SUIS PATHÉTIQUE."), "virgule perdue à la lecture")
         T.eq("MOI, TANG MUJIN, J'AI FORGÉ DU FER.", TranslationPost.idiomatic("I, TANG MUJIN, HAVE HAMMERED IRON.", "MOI, TANG MUJIN, J'AI FORGÉ DU FER."), "déjà juste")
     }
 
