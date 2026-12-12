@@ -1,0 +1,60 @@
+name: Affinage
+on:
+  push:
+    branches: ['ft/**']
+permissions:
+  contents: write
+jobs:
+  kaggle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outil Kaggle
+        run: pip install -q --upgrade kaggle && kaggle --version
+      - name: Identité
+        run: |
+          mkdir -p /tmp/res
+          python3 - <<'PY' | tee /tmp/res/auth.txt
+          import os
+          t = os.environ.get("KAGGLE_API_TOKEN", "")
+          print("secret présent :", bool(t), "préfixe KGAT_ :", t.startswith("KGAT_"))
+          PY
+          kaggle config view 2>&1 | grep -iv "key\|token" | tee -a /tmp/res/auth.txt || true
+          kaggle kernels list --mine 2>&1 | head -5 | tee -a /tmp/res/auth.txt || true
+          kaggle datasets list --mine 2>&1 | head -5 | tee -a /tmp/res/auth.txt || true
+      - name: Entraînement sur Kaggle
+        if: ${{ !contains(fromJSON('["auth"]'), fromJSON(steps.cfg.outputs.mode || '"x"')) }}
+        id: train
+        run: echo skip
+      - name: Lancement
+        run: |
+          MODE=$(python3 -c "import json;print(json.load(open('ci/ft/config.json'))['mode'])")
+          USER=$(python3 -c "import json;print(json.load(open('ci/ft/config.json')).get('user','eddy10'))")
+          echo "mode $MODE utilisateur $USER"
+          if [ "$MODE" = "auth" ]; then exit 0; fi
+          mkdir -p /tmp/ds /tmp/k
+          python3 ci/ft/unpack.py ci/ft/train.bin /tmp/ds/train.jsonl
+          python3 -c "import json;c=json.load(open('ci/ft/config.json'));json.dump(c.get('params',{}),open('/tmp/ds/params.json','w'))"
+          echo "{\"title\": \"mt-ft-data\", \"id\": \"$USER/mt-ft-data\", \"licenses\": [{\"name\": \"other\"}]}" > /tmp/ds/dataset-metadata.json
+          if kaggle datasets status $USER/mt-ft-data >/dev/null 2>&1; then kaggle datasets version -p /tmp/ds -m "run ${{ github.run_number }}" -r zip 2>&1 | tail -2; else kaggle datasets create -p /tmp/ds -r zip 2>&1 | tail -2; fi
+          for i in $(seq 1 30); do s=$(kaggle datasets status $USER/mt-ft-data 2>&1); echo "$s"; case "$s" in *ready*) break;; esac; sleep 20; done
+          cp ci/ft/train.py /tmp/k/train.py
+          echo "{\"id\": \"$USER/mt-ft\", \"title\": \"mt-ft\", \"code_file\": \"train.py\", \"language\": \"python\", \"kernel_type\": \"script\", \"is_private\": true, \"enable_gpu\": true, \"enable_internet\": true, \"dataset_sources\": [\"$USER/mt-ft-data\"], \"competition_sources\": [], \"kernel_sources\": []}" > /tmp/k/kernel-metadata.json
+          kaggle kernels push -p /tmp/k 2>&1 | tee -a /tmp/res/push.txt
+          sleep 60
+          for i in $(seq 1 320); do s=$(kaggle kernels status $USER/mt-ft 2>&1); echo "$(date +%H:%M) $s"; case "$s" in *complete*|*error*|*cancel*) break;; esac; sleep 60; done
+          echo "$s" > /tmp/res/status.txt
+          mkdir -p /tmp/out && kaggle kernels output $USER/mt-ft -p /tmp/out 2>&1 | tail -3
+          cp /tmp/out/log.txt /tmp/res/ 2>/dev/null || true; cp /tmp/out/*.log /tmp/res/ 2>/dev/null || true
+          ls -laR /tmp/out | head -40 > /tmp/res/files.txt
+      - name: Publication (branche ft-res-N)
+        if: always()
+        run: |
+          git config user.name ci; git config user.email ci@example.invalid
+          git checkout --orphan ft-res-${{ github.run_number }}
+          git rm -rf . >/dev/null 2>&1 || true
+          cp -r /tmp/res/* . 2>/dev/null || echo vide > vide.txt
+          git add -A; git commit -q -m "affinage run ${{ github.run_number }}"; git push origin ft-res-${{ github.run_number }} --force
