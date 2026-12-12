@@ -36,11 +36,13 @@ jobs:
           USER=$(python3 -c "import json;print(json.load(open('ci/ft/config.json')).get('user','eddy10'))")
           echo "mode $MODE utilisateur $USER"
           if [ "$MODE" = "auth" ]; then exit 0; fi
-          if [ "$MODE" = "ping" ]; then
-            mkdir -p /tmp/p && echo 'print("ping ok")' > /tmp/p/ping.py
-            echo "{\"id\": \"$USER/mt-ping\", \"title\": \"mt-ping\", \"code_file\": \"ping.py\", \"language\": \"python\", \"kernel_type\": \"script\", \"is_private\": true, \"enable_gpu\": false, \"enable_internet\": false, \"dataset_sources\": [], \"competition_sources\": [], \"kernel_sources\": []}" > /tmp/p/kernel-metadata.json
-            kaggle kernels push -p /tmp/p 2>&1 | tee /tmp/res/ping.txt
-            for i in $(seq 1 15); do sleep 60; s=$(kaggle kernels status $USER/mt-ping 2>&1); echo "$(date +%H:%M) $s" | tee -a /tmp/res/ping.txt; case "${s,,}" in *complete*|*error*) break;; esac; done
+          if [ "$MODE" = "ping" ] || [ "$MODE" = "gpuping" ]; then
+            G=false; K=mt-ping; ACC=""
+            if [ "$MODE" = "gpuping" ]; then G=true; K=mt-gpuping; ACC="--accelerator NvidiaTeslaT4"; fi
+            mkdir -p /tmp/p && echo 'import subprocess;print("ping ok");print(subprocess.run("nvidia-smi",shell=True,capture_output=True,text=True).stdout)' > /tmp/p/ping.py
+            echo "{\"id\": \"$USER/$K\", \"title\": \"$K\", \"code_file\": \"ping.py\", \"language\": \"python\", \"kernel_type\": \"script\", \"is_private\": true, \"enable_gpu\": $G, \"enable_internet\": false, \"dataset_sources\": [], \"competition_sources\": [], \"kernel_sources\": []}" > /tmp/p/kernel-metadata.json
+            kaggle kernels push -p /tmp/p $ACC 2>&1 | tee /tmp/res/ping.txt
+            for i in $(seq 1 15); do sleep 60; s=$(kaggle kernels status $USER/$K 2>&1); echo "$(date +%H:%M) $s" | tee -a /tmp/res/ping.txt; case "${s,,}" in *complete*|*error*) break;; esac; done
             kaggle kernels status $USER/mt-ft 2>&1 | tee /tmp/res/status.txt; exit 0
           fi
           if [ "$MODE" = "status" ]; then kaggle kernels status $USER/mt-ft 2>&1 | tee /tmp/res/status.txt; kaggle kernels list --mine 2>&1 | head -5 >> /tmp/res/status.txt; exit 0; fi
