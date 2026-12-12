@@ -2086,8 +2086,10 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         val workBytes = window?.bytes ?: bytes
         val ctxH = window?.ctxH ?: 0
         val seamTag = if (ctxH > 0 || nextTakes) "+sm$ctxH" + (if (nextTakes) "n" else "") else ""
-        val spec = LlmModels.specFor(s.engine)
-        val translator: TranslationEngine = if (spec == null) (if (testBatch) graph.mlkitBatch.also { it.holdBack = { p, ignore -> earlierPageComing(p, ignore) } } else MlKitTranslation(graph.models))
+        // mode collecte « texte seulement » : la lecture se fait comme d'habitude, mais rien n'est traduit (le texte lu est recopié tel quel) ; Gemma ne sert pas du tout
+        val ocrOnly = s.collectOnly && s.collectOcrOnly
+        val spec = if (ocrOnly) null else LlmModels.specFor(s.engine)
+        val translator: TranslationEngine = if (ocrOnly) TranslationEngine { texts, _, _ -> texts } else if (spec == null) (if (testBatch) graph.mlkitBatch.also { it.holdBack = { p, ignore -> earlierPageComing(p, ignore) } } else MlKitTranslation(graph.models))
         else graph.gemmaBatch.also { it.holdBack = { p, ignore -> earlierPageComing(p, ignore) } }
         val enhanced = s.enhancedOcr && graph.paddleModels.available
         val ocrEngine = CombinedOcr(s.source, MlKitOcr(s.source), if (enhanced) graph.paddle else null, Lexicon.get(ctx), parallel = !thermalHot, names = { graph.gemma.chapterNames() })
@@ -2101,7 +2103,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
         // « al2 » : réponses de Gemma relues dans l'ordre (dizaine perdue, ligne sautée replacée), phrases coupées signalées (23/11) : clé distincte, pour ne pas reprendre d'anciennes
         // traductions décalées d'une bulle
         val alignTag = if (spec != null) "+al2" else ""
-        val engineId = (if (spec == null) MlKitTranslation.ID else GemmaTranslator.engineId(spec)) + (if (enhanced) "+pp6" else "") + (if (rereadOn) "+rr1" else "") + (if (skipSfx) "+sfx0" else "") + refineTag + alignTag + seamTag
+        val engineId = (if (ocrOnly) "ocr-seul" else if (spec == null) MlKitTranslation.ID else GemmaTranslator.engineId(spec)) + (if (enhanced) "+pp6" else "") + (if (rereadOn) "+rr1" else "") + (if (skipSfx) "+sfx0" else "") + refineTag + alignTag + seamTag
         var debug: DebugInfo? = null
         val lexicon = Lexicon.get(ctx)
         candidatesById[c.id] = c
@@ -2349,7 +2351,10 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
     /** Ajoute la page au journal de traduction : texte lu, traduction et problèmes détectés par les contrôles automatiques. */
     private fun journalPage(c: Candidate, pageUrl: String, engineId: String, target: String, out: PageOutcome.Done, ms: Long) {
         val blocks = JSONArray()
+        val ocrOnly = engineId.startsWith("ocr-seul")
         out.result.blocks.forEach { b ->
+            // texte seulement : pas de traduction à noter ni à contrôler
+            if (ocrOnly) { blocks.put(JSONObject().put("src", b.source).put("rep", b.repaired).put("k", b.kind)); return@forEach }
             blocks.put(
                 JSONObject().put("src", b.source).put("rep", b.repaired).put("tr", b.translated).put("k", b.kind)
                     .put("p", JSONArray(TranslationChecks.problems(b.repaired.ifEmpty { b.source }, b.translated, target).map { it.code })),
@@ -3384,7 +3389,7 @@ class TranslationController(private val ctx: Context, private val graph: AppGrap
                 val st = graph.settingsStore.settings
                 try { Recognizers.warmUp(st.source) } catch (_: Throwable) {}
                 if (st.enhancedOcr && graph.paddleModels.available) try { graph.paddleModels.warmUp(when (st.source) { SourceLang.JA -> "ja"; SourceLang.KO -> "ko"; SourceLang.ZH_HANS, SourceLang.ZH_HANT -> "zh"; else -> "en" }) } catch (_: Throwable) {}
-                if (LlmModels.specFor(st.engine) != null) try { graph.gemma.warmUp() } catch (_: Throwable) {}
+                if (LlmModels.specFor(st.engine) != null && !(st.collectOnly && st.collectOcrOnly)) try { graph.gemma.warmUp() } catch (_: Throwable) {}
             } finally { warming.set(false) }
         }, "warm-up")).also { it.isDaemon = true }.start()
     }

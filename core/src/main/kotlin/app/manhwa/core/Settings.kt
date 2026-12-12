@@ -65,6 +65,8 @@ data class AppSettings(
     val aiErase: Boolean = true,
     /** Mode collecte (provisoire) : les chapitres sont traduits sans rien afficher ni effacer, pour remplir le journal de traduction (voir TranslationController). */
     val collectOnly: Boolean = false,
+    /** Mode collecte, texte seulement : seul le texte anglais lu sur les images est noté au journal, sans traduction (plus rapide, moins de chauffe). */
+    val collectOcrOnly: Boolean = false,
     /** Mascotte de la barre d'onglets : énergie gardée à chaque rebond contre les bords de l'écran quand on la lance (0,2 souple … 0,9 élastique). */
     val mascotBounce: Float = 0.62f,
     /**
@@ -112,7 +114,7 @@ data class AppSettings(
         it["maxPrefetchPages"] = maxPrefetchPages.toString()
         it["schema"] = "2"; it["engine"] = engine.name; it["useGpu"] = useGpu.toString(); it["diagnostic"] = diagnostic.toString(); it["enhancedOcr"] = enhancedOcr.toString(); it["refinePass"] = refinePass.toString(); it["blockAds"] = blockAds.toString(); it["autoReread"] = autoReread.toString(); it["translateSfx"] = translateSfx.toString()
         it["themeAccent"] = themeAccent; it["themeBackground"] = themeBackground; it["motion"] = motion; it["reducedMotion"] = reducedMotion.toString(); it["showMascot"] = showMascot.toString(); it["themeMascot"] = themeMascot; it["adAllowSites"] = adAllowSites; it["adAllowTargets"] = adAllowTargets
-        it["readTranslate"] = readTranslate.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString(); it["mascotBounce"] = mascotBounce.toString()
+        it["readTranslate"] = readTranslate.toString(); it["hideBarsWhileReading"] = hideBarsWhileReading.toString(); it["librarySort"] = librarySort; it["homeSites"] = homeSites; it["homeHidden"] = homeHidden; it["coversOnline"] = coversOnline.toString(); it["synopsisFr"] = synopsisFr.toString(); it["aiErase"] = aiErase.toString(); it["collectOnly"] = collectOnly.toString(); it["collectOcrOnly"] = collectOcrOnly.toString(); it["mascotBounce"] = mascotBounce.toString()
         it["vfSites"] = vfSites; it["notVfSites"] = notVfSites; it["bugJournal"] = bugJournal.toString()
     }.let { p -> java.io.StringWriter().also { w -> p.store(w, null) }.toString() }
 
@@ -129,7 +131,7 @@ data class AppSettings(
         private val UI_ONLY = setOf(
             "autoTranslate", "maxPrefetchPages", "blockAds", "themeAccent", "themeBackground", "motion", "reducedMotion", "showMascot", "themeMascot",
             "adAllowSites", "adAllowTargets", "readTranslate", "hideBarsWhileReading", "librarySort", "homeSites", "homeHidden", "coversOnline", "synopsisFr",
-            "collectOnly", "mascotBounce", "vfSites", "notVfSites", "bugJournal",
+            "collectOnly", "collectOcrOnly", "mascotBounce", "vfSites", "notVfSites", "bugJournal",
         )
 
         /** Tolérant : une valeur absente ou invalide retombe sur la valeur par défaut. */
@@ -169,6 +171,7 @@ data class AppSettings(
                 p.getProperty("synopsisFr")?.toBooleanStrictOrNull() ?: d.synopsisFr,
                 p.getProperty("aiErase")?.toBooleanStrictOrNull() ?: d.aiErase,
                 p.getProperty("collectOnly")?.toBooleanStrictOrNull() ?: d.collectOnly,
+                p.getProperty("collectOcrOnly")?.toBooleanStrictOrNull() ?: d.collectOcrOnly,
                 p.getProperty("mascotBounce")?.toFloatOrNull()?.takeIf { !it.isNaN() } ?: d.mascotBounce,
                 p.getProperty("vfSites") ?: d.vfSites,
                 p.getProperty("notVfSites") ?: d.notVfSites,
