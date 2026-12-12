@@ -53,10 +53,10 @@ jobs:
           for i in $(seq 1 30); do s=$(kaggle datasets status $USER/mt-ft-data 2>&1); echo "$s"; case "${s,,}" in *ready*) break;; esac; sleep 20; done
           cp ci/ft/train.py /tmp/k/train.py
           echo "{\"id\": \"$USER/mt-ft\", \"title\": \"mt-ft\", \"code_file\": \"train.py\", \"language\": \"python\", \"kernel_type\": \"script\", \"is_private\": true, \"enable_gpu\": true, \"enable_internet\": true, \"dataset_sources\": [\"$USER/mt-ft-data\"], \"competition_sources\": [], \"kernel_sources\": []}" > /tmp/k/kernel-metadata.json
-          kaggle kernels push -p /tmp/k --accelerator NvidiaTeslaT4 2>&1 | tee -a /tmp/res/push.txt
+          kaggle kernels push -p /tmp/k --accelerator NvidiaTeslaP100 2>&1 | tee -a /tmp/res/push.txt
           sleep 60
           fi
-          for i in $(seq 1 320); do s=$(kaggle kernels status $USER/mt-ft 2>&1); echo "$(date +%H:%M) $s"; echo "$(date +%H:%M) $s" >> /tmp/res/suivi.txt; case "${s,,}" in *queued*) [ $i -ge 40 ] && break;; esac; case "${s,,}" in *complete*|*error*|*cancel*) break;; esac; sleep 60; done
+          for i in $(seq 1 320); do s=$(kaggle kernels status $USER/mt-ft 2>&1); echo "$(date +%H:%M) $s"; echo "$(date +%H:%M) $s" >> /tmp/res/suivi.txt; case "${s,,}" in *queued*) [ $i -ge 15 ] && break;; esac; case "${s,,}" in *complete*|*error*|*cancel*) break;; esac; sleep 60; done
           echo "$s" > /tmp/res/status.txt
           mkdir -p /tmp/out && kaggle kernels output $USER/mt-ft -p /tmp/out 2>&1 | tail -3
           cp /tmp/out/log.txt /tmp/res/ 2>/dev/null || true; cp /tmp/out/*.log /tmp/res/ 2>/dev/null || true
