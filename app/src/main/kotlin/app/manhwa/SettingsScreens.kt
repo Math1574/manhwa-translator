@@ -1092,6 +1092,11 @@ private fun AdvancedSettings(graph: AppGraph, focus: String?) {
                 "Traduit les chapitres sans rien afficher ni effacer, uniquement pour remplir le journal : ouvrez un chapitre, la traduction démarre seule, une jauge montre l'avancement et le chapitre suivant s'ouvre tout seul jusqu'à « Arrêter » ou la fin de la série. Le cache est ignoré (chaque page est retraduite et notée) et le journal peut grossir jusqu'à 40 Mo. Exportez-le ensuite avec le bouton ci-dessous.",
                 s.collectOnly,
             ) { v -> store.update { it.copy(collectOnly = v) }; graph.controller.resetCollect() }
+            if (s.collectOnly) SwitchRow(
+                "Texte anglais seulement",
+                "La collecte note uniquement le texte lu sur les images, sans le traduire : bien plus rapide et sans la chauffe de la traduction. Sert à réunir des répliques pour améliorer la traduction et à vérifier la lecture du texte.",
+                s.collectOcrOnly,
+            ) { v -> store.update { it.copy(collectOcrOnly = v) }; graph.controller.resetCollect() }
             SoftDivider()
             Text("Journal de traduction", style = MaterialTheme.typography.titleMedium)
             Hint("$entries entrée(s), $kb Ko : texte lu, traduction et problèmes repérés, page par page. Il reste sur le téléphone ; exportez-le pour signaler des erreurs.")
