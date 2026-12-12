@@ -16,6 +16,8 @@ Deux modules : `core/` (Kotlin pur, testable sur ordinateur, sans Android) et `a
    contexte du chapitre, mémoire de l'œuvre (`SeriesMemory`), glossaire, vocabulaire du genre ; contrôles ligne par ligne (`TranslationChecks`) et reprise
    des lignes fautives avec leur contexte ; expressions toutes faites (`IdiomHints`), termes du genre et titres coupés entre deux bulles (`GenrePacks`),
    retouches de français sans ambiguïté (`TranslationPost`), accords et typographie française (`FrenchAgreement`, `TextFormat`, `Typography`).
+   Le registre (tu / vous) est suivi par nom et par mot d'adresse (« mortal », « master »…), dans le chapitre (contrôle et rappel) et d'un chapitre
+   à l'autre (`SeriesMemory`, lignes « R »). Le banc d'essai (`.github/workflows/tbench.yml`) peut comparer des modèles (variante « model »).
    Les motifs s'écrivent avec des classes Unicode explicites : le drapeau en ligne « U » de la JVM n'existe pas sur Android.
 5. **Effacement** (`TextErase`, `Erasure`, `ArtFill`) : aplat exact sur fond uni, reconstruction multi-échelle sur fond lisse, lettres seules sur dessin ;
    module facultatif d'effacement par IA (`AiEraser`, LaMa manga en ONNX, pleine résolution).

@@ -67,6 +67,34 @@ object FrenchAgreement {
             val rx = Regex("(?i)(?:^\\s*(?:\\p{L}-){0,2}$q(?![\\p{L}'’])\\s*[,!?.…]|[,!?.…]\\s*(?:\\p{L}-)?$q\\s*[!?.…]*\\s*$|,\\s*$q\\s*[,!?.…])")
             if (rx.containsMatchIn(s)) return name
         }
+        return addressRole(s)
+    }
+
+    /**
+     * Mots d'adresse qui désignent toujours le même interlocuteur dans une œuvre (« MORTAL, … » dit par l'esprit au héros, « MASTER, … », « HYUNG! ») : suivis comme les noms
+     * pour le tutoiement (journal du 12/12 : « MORTEL, VOUS… » au chapitre 127, « MORTEL, IGNORE… » au 128). Les plus longs d'abord (« young master » avant « master »).
+     */
+    private val roleWords = listOf(
+        "association leader", "alliance leader", "sect leader", "sect master", "clan head", "clan leader", "young master", "young miss", "young lady", "old man", "old geezer",
+        "big brother", "little brother", "senior brother", "junior brother", "big sister", "little sister", "senior sister", "junior sister", "your highness", "your majesty", "my lord",
+        "mortal", "human", "brat", "kid", "punk", "boy", "girl", "geezer", "master", "teacher", "elder", "senior", "junior", "hyung", "hyungnim", "noona", "oppa", "unni", "sunbae",
+        "sahyung", "sajae", "sasuk", "sajeo", "samae", "father", "mother", "dad", "mom", "papa", "mama", "grandpa", "grandma", "grandfather", "grandmother", "uncle", "auntie",
+        "brother", "sister", "son", "leader", "patriarch", "captain", "boss", "chief", "doctor", "physician", "dude", "bro", "buddy", "sir", "madam", "lady", "miss",
+    )
+    /** Motif de chaque mot d'adresse, dans l'ordre de [roleWords] (une table plutôt que des paires : l'inventaire des motifs vérifiés par ICU la parcourt). */
+    private val roleRx: LinkedHashMap<String, Regex> by lazy {
+        val m = LinkedHashMap<String, Regex>()
+        for (r in roleWords) {
+            val q = r.split(' ').joinToString("\\s+") { Regex.escape(it) }
+            m[r] = Regex("(?i)(?:^\\s*(?:\\p{L}-){0,2}$q(?![\\p{L}'’])\\s*[,!?.…~]|[,!?.…]\\s*(?:\\p{L}-)?$q\\s*[!?.…~]*\\s*$|,\\s*$q\\s*[,!?.…~])")
+        }
+        m
+    }
+
+    /** Le mot d'adresse (minuscules, parmi [roleWords]) par lequel la ligne interpelle quelqu'un, ou null. */
+    fun addressRole(src: String): String? {
+        val s = src.trim()
+        for ((r, rx) in roleRx) if (rx.containsMatchIn(s)) return r
         return null
     }
 
@@ -123,7 +151,7 @@ object FrenchAgreement {
             val known = who?.let { style.registerWith(it) }
             if (reg != null && known != null && reg != known) {
                 out.add(TranslationChecks.Problem("accord", "dans ce chapitre on ${if (known == Register.TU) "tutoie" else "vouvoie"} « ${who!!.replaceFirstChar { it.uppercase() }} » : ${if (known == Register.TU) "« tu », « ton », « te »" else "« vous », « votre »"}"))
-            } else if (reg == Register.VOUS && who == null && !honorificCue(src) && style.usualRegister() == Register.TU && style.strongTu()) {
+            } else if (reg == Register.VOUS && (who == null || known == null) && !honorificCue(src) && style.usualRegister() == Register.TU && style.strongTu()) {
                 out.add(TranslationChecks.Problem("accord", "ce chapitre tutoie et personne de respecté n'est interpellé : « tu », « ton », « te » pour une seule personne"))
             }
         }

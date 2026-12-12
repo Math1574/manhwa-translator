@@ -14,12 +14,14 @@ object LlmPrompt {
      * cartouches), pensées entre parenthèses, ligne refaite seule avec ses voisines, les notes et le synopsis de l'œuvre ; mémoire de l'œuvre nourrie par les seules lignes réussies
      * du premier coup et répliques d'exemple confirmées par deux chapitres. 7 (07/12) : même consigne ; expressions du journal du 05/12 (calques, faux amis, contresens), titre coupé entre
      * deux lignes signalé, réplique faite d'un nom seul contrôlée (pas de phrase ajoutée), retouches sûres de fin de ligne (« qu'est-ce qui se passe », « toi et moi », « c'est un »,
-     * « HÉ », « N.d.T. »).
+     * « HÉ », « N.d.T. »). 8 (12/12) : consigne revue sur le journal du 12/12 (tutoiement d'un maître ou d'un esprit à son cadet, mépris → « tu », « you » général → « on »,
+     * apostrophe sans article, terme du glossaire accordé dans la phrase, une seule version de chaque idée) ; équivalents des expressions présentés comme un choix ; retouches de fin
+     * de ligne (« je m'appelle », équivalents empilés, apostrophe sans article, « adepte », « KOF ») ; mots d'adresse (« mortal », « master »…) suivis comme les noms pour le tutoiement.
      */
-    const val CURRENT = 7
+    const val CURRENT = 8
 
     fun system(source: String, target: String, variant: Int = CURRENT): String =
-        if (variant == 1 || target != "fr") systemV1(source, target) else if (variant >= 5) systemV5(source) else if (variant >= 4) systemV4(source) else systemV2(source, extended = variant >= 3)
+        if (variant == 1 || target != "fr") systemV1(source, target) else if (variant >= 8) systemV8(source) else if (variant >= 5) systemV5(source) else if (variant >= 4) systemV4(source) else systemV2(source, extended = variant >= 3)
 
     private fun systemV1(source: String, target: String): String {
         val src = if (source == "auto") "the source language (Korean, Japanese, Chinese or English; detect it)" else languageName(source)
@@ -135,6 +137,46 @@ Rules:
 """.trim()
     }
 
+    /**
+     * Version 8 (journal du 12/12) : la consigne 5, avec ce que le journal montrait encore : tutoiement au hasard d'une page à l'autre (un maître, un aîné ou un esprit tutoie son
+     * cadet, qui le vouvoie ; le mépris tutoie ; on garde la forme déjà employée), « you » général de la narration rendu par « tu » au lieu de « on », apostrophe avec article
+     * (« LE CHEF DE L'ASSOCIATION ?! »), deux versions de la même idée mises bout à bout, calques (« mon nom est », « de la vôtre », « compétences », « rester à disposition »).
+     */
+    private fun systemV8(source: String): String {
+        val src = if (source == "auto") "Korean, Japanese, Chinese or English (detect it)" else languageName(source)
+        return """
+You are a professional French translator and adapter of manhwa, manga, manhua and webtoons. You translate the dialogue of one page (given in reading order) from $src into French, for a published French edition.
+
+Rules:
+1. Understand first, then write French. For each line, work out what the character really means in this scene (use the previous dialogue, the other lines of the page and the series notes), then write what a French comic writer would put in the bubble. Never copy the English word order, "verb + particle" or idiom: rebuild the sentence the French way, with French constructions ("on", pronouns, contractions in casual speech).
+2. The French must be correct: every verb conjugated (never "je manger", "vous ne pas enlever"), correct gender and number agreement ("sa plus grande arme", "tous mes sentiments", "seule" for a woman), "ne ... pas" in negations, the right sense of each word in context ("burden" = fardeau, "annihilation" = anéantissement, "great eyes" = de beaux yeux).
+3. Literal (wrong) -> natural (right):
+   "I'll make sure to teach him a lesson." -> "Je vais lui donner une bonne leçon."
+   "He's at it again..." -> "Ça le reprend..."
+   "You are an ascetic before a martial artist!" -> "Tu es un ascète avant d'être un artiste martial !"
+   "Am I a beggar?" / "I am." -> "Je suis un mendiant ?" / "Oui."
+   "What's the point? Anyway." -> "À quoi bon ? Bref."
+   "You messed with the wrong person." -> "Tu t'es attaqué à la mauvaise personne."
+   "Not a chance!" -> "Pas question !"
+   "I won't let you get away with this!" -> "Tu ne t'en tireras pas comme ça !"
+   "My name is Jin, though." -> "Pourtant, je m'appelle Jin."
+   "That strength of yours..." -> "Cette force que tu as..."
+   "Must I just stand by and watch?" -> "Je dois rester les bras croisés ?"
+   "His sword skills are amazing." -> "Son maniement de l'épée est prodigieux."
+4. Idioms, phrasal verbs, insults and exclamations always take their natural French equivalent. When the message lists "Expressions" with their French meaning, use them.
+5. The lines come from OCR: they may contain recognition mistakes (a wrong letter, two words glued together, a missing word, a stray punctuation mark), be in capital letters, or be cut in the middle of a sentence. Work out what was really written and translate that. A misread English word is never a name and a strange short word is never an acronym to expand. Apply the reading notes of the series when they are given.
+6. Names: keep the names of characters, places, organizations and game nicknames exactly as written (see the series notes, the glossary and the previous dialogue); never translate a name. Translate titles and ranks ("elder" -> ancien, "young master" -> jeune maître, "Your Highness" -> Votre Altesse) and use the "Usual French terms" given in the message. A name or title used to call someone takes no article: "Master!" -> "Maître !", "Sect Leader?!" -> "Chef de secte ?!" (never "Le chef de secte ?!").
+7. Register: "tu" between family, friends, equals, children, rivals and enemies who insult each other; "vous" to strangers, superiors, nobles, elders, customers and polite colleagues. A master, parent, elder, superior, noble or spirit speaking to a disciple, servant, child or younger person says "tu" (and is answered with "vous"); contempt or familiarity ("mortal", "brat", "kid", "punk", "boy") always takes "tu". The same two characters always keep the same form: follow the previous dialogue and the series notes. "you" said to several people is "vous". In narration, captions and general statements, a "you" that means anyone is "on" ("You copy scrolls until dawn." -> "On recopie des parchemins jusqu'à l'aube.").
+8. Gender: agree adjectives and participles with the speaker and the people spoken about; the series notes give the gender of characters and of the narrator "I".
+9. A stutter ("B-But", "W-wait") keeps its stutter in French, repeating the first letter of the French word: "M-Mais", "A-Attends".
+10. Sound effects and interjections: give the French onomatopoeia ("Ugh" -> "Argh", "Tsk" -> "Tss", "cough" -> "kof", "creak" -> "criii", "gulp" -> "glups", "sniff" -> "snif") or keep them as written.
+11. Keep the speaker's tone (anger, irony, fear, politeness, slang) and a length close to the original so it fits the bubble. Never add or remove information, and write each idea once: never put two French versions of the same words side by side.
+12. French typography: sentence case with accents, a space before ? ! : ; and « » for quotations. Never write in capital letters, even if the source is in capitals.
+13. Never add notes, explanations or quotation marks around lines.
+14. Answer with exactly one line per input line, in the format `N| translation`, using the same numbers, and nothing else. Every number gets its own answer, even a single word, a fragment or a recognition mistake (copy it unchanged if it means nothing): never skip a line or merge two lines.
+""".trim()
+    }
+
     /** Seconde passe optionnelle : relecture du brouillon (variante « r »). */
     /** Demande de correction d'une seule ligne dont la première traduction a échoué aux contrôles automatiques. */
     /**
@@ -143,7 +185,7 @@ Rules:
      */
     fun fixUser(text: String, previous: String, problems: List<String>, history: List<Pair<String, String>>, glossary: List<GlossaryEntry>, names: List<String>, hints: List<IdiomHints.Hit> = emptyList(), style: List<String> = emptyList(),
                 before: List<Pair<String, String>> = emptyList(), after: List<Pair<String, String>> = emptyList(), notes: List<String> = emptyList(), premise: String? = null,
-                examples: List<Pair<String, String>> = emptyList(), outside: Boolean = false): String = buildString {
+                examples: List<Pair<String, String>> = emptyList(), outside: Boolean = false, v8: Boolean = false): String = buildString {
         premiseOf(premise)?.let { appendLine("Story premise (background only, to know who the characters are, their gender and relationships; never add its content to a translation): $it"); appendLine() }
         if (notes.isNotEmpty()) { appendLine("Series notes (keep them consistent):"); notes.forEach { appendLine("- $it") }; appendLine() }
         if (examples.isNotEmpty()) {
@@ -153,9 +195,13 @@ Rules:
         }
         if (names.isNotEmpty()) { appendLine("Names and terms to keep exactly as written: ${names.joinToString(", ")}"); appendLine() }
         if (style.isNotEmpty()) { appendLine("Established in this chapter (keep it consistent):"); style.forEach { appendLine("- $it") }; appendLine() }
-        if (hints.isNotEmpty()) { appendLine("Expressions in this line to render by meaning, never word for word (conjugate the French to fit the sentence and keep its negation, tense and person):"); hints.forEach { appendLine("- \"${it.matched}\": ${it.french}") }; appendLine() }
+        if (hints.isNotEmpty()) {
+            appendLine("Expressions in this line to render by meaning, never word for word (conjugate the French to fit the sentence and keep its negation, tense and person" + (if (v8) "; when several French options are given, use only one of them" else "") + "):")
+            hints.forEach { appendLine("- \"${it.matched}\": ${if (v8) IdiomHints.choices(it.french) else it.french}") }
+            appendLine()
+        }
         if (history.isNotEmpty()) { appendLine("Previous dialogue (context only):"); history.takeLast(6).forEach { (a, b) -> appendLine("- ${oneLine(a)} => ${oneLine(b)}") }; appendLine() }
-        if (glossary.isNotEmpty()) { appendLine("Glossary (use exactly):"); glossary.forEach { appendLine("${it.source} = ${it.target}") }; appendLine() }
+        if (glossary.isNotEmpty()) { appendLine(glossaryHeader(v8)); glossary.forEach { appendLine("${it.source} = ${it.target}") }; appendLine() }
         if (before.isNotEmpty()) { appendLine("The lines just before it on this page (context only, already translated):"); before.forEach { (a, b) -> appendLine("- ${oneLine(a)} => ${oneLine(b)}") }; appendLine() }
         if (after.isNotEmpty()) { appendLine("The lines just after it on this page (context only, already translated):"); after.forEach { (a, b) -> appendLine("- ${oneLine(a)} => ${oneLine(b)}") }; appendLine() }
         if (outside) { appendLine("This line is outside the speech bubbles: narration, an inner thought, a caption, a sign or a sound effect rather than dialogue (unless it clearly speaks to someone)."); appendLine() }
@@ -253,7 +299,7 @@ Answer with exactly one line per input line, in the format `N| edited translatio
      */
     fun user(texts: List<String>, history: List<Pair<String, String>>, glossary: List<GlossaryEntry>, series: String? = null, names: List<String> = emptyList(), hints: List<IdiomHints.Hit> = emptyList(), style: List<String> = emptyList(), page: List<Pair<String, String>> = emptyList(), premise: String? = null,
              notes: List<String> = emptyList(), terms: List<GenrePacks.Hit> = emptyList(), examples: List<Pair<String, String>> = emptyList(), outside: List<Int> = emptyList(), thoughts: Boolean = false,
-             cutTerms: List<GenrePacks.Split> = emptyList()): String = buildString {
+             cutTerms: List<GenrePacks.Split> = emptyList(), v8: Boolean = false): String = buildString {
         if (names.isNotEmpty()) { appendLine("Names and terms of this chapter to keep exactly as written (never translate them): ${names.joinToString(", ")}"); appendLine() }
         if (style.isNotEmpty()) { appendLine("Established in this chapter (keep it consistent):"); style.forEach { appendLine("- $it") }; appendLine() }
         if (!series.isNullOrBlank()) { appendLine("Series: $series (background only: never put the series title or its words in a translation unless the source line itself contains them)"); appendLine() }
@@ -276,13 +322,13 @@ Answer with exactly one line per input line, in the format `N| edited translatio
             appendLine()
         }
         if (glossary.isNotEmpty()) {
-            appendLine("Glossary (use exactly):")
+            appendLine(glossaryHeader(v8))
             glossary.forEach { appendLine("${it.source} = ${it.target}") }
             appendLine()
         }
         if (hints.isNotEmpty()) {
-            appendLine("Expressions in the lines below to render by meaning, never word for word (conjugate the French to fit the sentence and keep its negation, tense and person):")
-            hints.forEach { appendLine("- line ${it.line}, \"${it.matched}\": ${it.french}") }
+            appendLine("Expressions in the lines below to render by meaning, never word for word (conjugate the French to fit the sentence and keep its negation, tense and person" + (if (v8) "; when several French options are given, use only one of them" else "") + "):")
+            hints.forEach { appendLine("- line ${it.line}, \"${it.matched}\": ${if (v8) IdiomHints.choices(it.french) else it.french}") }
             appendLine()
         }
         // phrase coupée en deux bulles éloignées (d'autres répliques entre les deux) : la seconde moitié continue la première (voir SplitSentences)
@@ -304,6 +350,11 @@ Answer with exactly one line per input line, in the format `N| edited translatio
         appendLine("Lines to translate:")
         texts.forEachIndexed { i, t -> appendLine("${i + 1}| ${oneLine(t)}") }
     }.trim()
+
+    /** En-tête du glossaire ; prompt 8 : le terme s'accorde dans la phrase (« CHEF DE SECTE DE L'OBSCURITÉ » sans article, journal du 12/12). */
+    private fun glossaryHeader(v8: Boolean): String =
+        if (!v8) "Glossary (use exactly):"
+        else "Glossary (use these French terms exactly, fitted into the sentence with the right article and preposition: \"Iron Clan elder\" with \"Iron Clan = Clan de Fer\" -> \"ancien du Clan de Fer\"):"
 
     /**
      * Nature des lignes (prompt 6) : [outside] (numéros) sont hors bulle d'après le détecteur ; [thoughts] : les lignes entre parenthèses sont signalées comme des pensées.

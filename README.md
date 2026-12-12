@@ -42,8 +42,9 @@ Une fois les modèles téléchargés, tout fonctionne sans connexion (hors charg
 - **Traduction** par **Gemma 4** (LiteRT-LM, sur le GPU du téléphone) : toute la page d'un coup, avec les derniers dialogues du chapitre, la **mémoire de l'œuvre**
   (noms, termes, ton des personnages), le **glossaire**, le vocabulaire du genre et des consignes de traducteur ; narration, pensées et dialogues sont distingués.
   Chaque ligne passe des contrôles (mots anglais restants, contenu perdu, noms modifiés, phrase inventée, négation perdue…) et est refaite avec son contexte
-  si besoin ; les expressions toutes faites relevées dans les journaux sont données au modèle, et les fautes de français sans ambiguïté corrigées
-  (« qu'est-ce qui se passe », élisions, « c'est un… »), avec une typographie française uniforme à l'affichage.
+  si besoin ; les expressions toutes faites relevées dans les journaux sont données au modèle (une seule version par idée), et les fautes de français
+  sans ambiguïté corrigées (« qu'est-ce qui se passe », élisions, « c'est un… », « je m'appelle », apostrophe sans article), avec une typographie
+  française uniforme à l'affichage.
   Les **onomatopées** sont laissées telles quelles (réglage pour les traduire). ML Kit reste disponible comme option légère, de qualité inférieure.
 - **Rendu** : le texte d'origine est effacé (aplat dans les bulles, fond reconstruit sur les dégradés, **effacement par IA** sur les dessins si le module
   est installé), puis la traduction est posée **à la taille et à l'emplacement du texte d'origine**, dans la forme réelle de la bulle, avec sa couleur, son contour
@@ -61,7 +62,8 @@ Une fois les modèles téléchargés, tout fonctionne sans connexion (hors charg
 - La traduction prend environ 5 à 20 s par page sur un téléphone récent ; de longues séances font chauffer le téléphone (la cadence baisse alors).
 - Sur un dessin chargé, le fond reconstruit derrière un texte effacé peut paraître flou.
 - L'anglais vers le français est la combinaison la plus travaillée ; coréen, chinois et japonais sont moins testés.
-- Traduction : le tutoiement et le vouvoiement entre deux personnages peuvent encore changer d'une page à l'autre ; les noms des stades de puissance
+- Traduction : le tutoiement est suivi par personnage et par mot d'adresse (« mortel », « maître »…) d'un chapitre à l'autre, mais sans nom ni mot d'adresse
+  dans la bulle, le modèle ne sait pas qui parle à qui et peut encore changer de forme ; les noms des stades de puissance
   (« Pinnacle Realm »…) ne sont pas encore uniformisés ; une même page peut être traduite un peu différemment d'une fois à l'autre.
 - Pas encore : onglets multiples, NPU.
 

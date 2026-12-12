@@ -120,6 +120,14 @@ object OcrRepair {
         // « P WILL SWALLOW UP… » : le « I » d'un lettrage stylisé lu « P » devant un auxiliaire ou un verbe d'état (la traduction donnait « P VA ENGLOUTIR »). Un « P » isolé n'est pas un mot
         // anglais ; seulement en majuscules, en tête de texte ou de phrase, et jamais si « P » est un nom du chapitre.
         if ("p" !in protect) s = s.replace(Regex("(^|[.!?…] )P (?=(WILL|AM|HAVE|HAD|CAN|CAN'T|COULD|WOULD|SHALL|SHOULD|MUST|DON'T|DIDN'T|WON'T|WAS|WANT|NEED|KNOW|THINK|SWEAR|PROMISE)\\b)"), "$1I ")
+        // « ... OU WOULD WIN THAT BASTARD'S TRUST » : le « Y » d'un « YOU » perdu au bord de la bulle (journal du 12/12 : la traduction donnait « OU GAGNER LA CONFIANCE »).
+        // « OU » n'est pas un mot anglais ; seulement en majuscules, en tête de texte ou de phrase, devant un verbe ou un auxiliaire, et jamais si « OU » est un nom (« OU YEZI »).
+        if ("ou" !in protect) {
+            s = s.replace(Regex("(^|[.!?…] |\\.\\.\\. ?)OU (?=(WOULD|COULD|SHOULD|CAN|CAN'T|WILL|WON'T|ARE|AREN'T|WERE|HAVE|HAD|KNOW|SAID|MUST|NEED|WANT|THINK|DID|DIDN'T|DO|DON'T|MAY|MIGHT|REALLY|JUST|ALWAYS|NEVER|STILL)\\b)"), "$1YOU ")
+            s = s.replace(Regex("(^|[.!?…] |\\.\\.\\. ?)OU(?='(RE|LL|VE|D)\\b)"), "$1YOU")
+        }
+        // « FIND OUT WHETHER:IT IS TRUE » : deux-points collés entre deux mots, un débris lu dans le lettrage (la traduction recopiait « : » au milieu de la phrase)
+        s = s.replace(Regex("(?<=[A-Za-z]{2}):(?=[A-Za-z]{2})"), " ")
         // « 71 LOOKS POSITIVELY DELICIOUS » : le « IT » d'un lettrage au pinceau lu comme un nombre (« 71 », « 17 », « 1T ») devant un verbe qui attend « IT » (la traduction donnait
         // « 71 A L'AIR D'ÊTRE DÉLICIEUX »). Seulement en tête de texte ou de phrase, et seulement des chiffres qui ressemblent à I et T.
         s = itAsDigits.replace(s) { m -> m.groupValues[1] + (if (m.groupValues[2].any { it.isLowerCase() }) "It" else "IT") }

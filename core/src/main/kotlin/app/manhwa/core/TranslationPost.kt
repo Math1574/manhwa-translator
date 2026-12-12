@@ -2,8 +2,8 @@ package app.manhwa.core
 
 /** Retouches sûres d'une traduction, faites après coup sur chaque ligne (le modèle se trompe de façon régulière sur ces points). */
 object TranslationPost {
-    /** Bégaiement de l'original : « B-BUT », « W-wait », « Th-the », « WH- WHAT » (une ou deux lettres, répétées). */
-    private val sourceStutter = Regex("(?i)(?<![\\p{L}'’-])(\\p{L}{1,2})-\\s?\\1\\p{L}*")
+    /** Bégaiement de l'original : « B-BUT », « W-wait », « Th-the », « WH- WHAT », ou à virgule (« TH, THE », « D, DID » : une ou deux lettres, répétées). */
+    private val sourceStutter = Regex("(?i)(?<![\\p{L}'’-])(\\p{L}{1,2})(?:-\\s?\\1\\p{L}*|,\\s?\\1\\p{L}+)")
     private val sourceStartStutter = Regex("(?i)^[^\\p{L}]*(\\p{L}{1,2})-\\s?\\1")
     /** Bégaiement déjà présent dans la traduction (« M-MAIS », « DÉ-DÉMON »). */
     private val frenchStutter = Regex("(?i)(?<![\\p{L}'’-])(\\p{L}{1,2})-\\1\\p{L}*")
@@ -283,6 +283,81 @@ object TranslationPost {
         if (open) body = body.substring(1).trimStart()
         tnFrench.find(body)?.let { if (it.range.first == 0) body = body.substring(it.range.last + 1) }
         return (if (paren || open) "(" else "") + "N.d.T. : " + body.trimStart()
+    }
+
+    // ---------- prompt 8 : calques sûrs relevés dans le journal du 12/12 ----------
+
+    private val myNameSrc = Regex("(?i)(?<![\\p{L}])my\\s+name(?:['’]s|\\s+is)(?![\\p{L}])")
+    private val monNomEst = Regex("(?iu)(?<![\\p{L}'’])(mon\\s+nom\\s+est)(?=\\s)")
+    private val yourNameSrc = Regex("(?i)(?<![\\p{L}])your\\s+name(?:['’]s|\\s+is)(?![\\p{L}])")
+    private val tonNomEst = Regex("(?iu)(?<![\\p{L}'’])((ton|votre)\\s+nom\\s+est)(?=\\s)")
+    private val coughSrc = Regex("(?i)(?<![\\p{L}])cough(?![\\p{L}])")
+    private val coughFr = Regex("(?<![\\p{L}'’])(COUGH|Cough|cough)(?![\\p{L}'’])")
+    private val followerSrc = Regex("(?i)(?<![\\p{L}])followers?(?![\\p{L}])")
+    private val suiveur = Regex("(?iu)(?<![\\p{L}'’])suive(?:ur|use)(s?)(?![\\p{L}])")
+    /** « C'ARRIVE », « C'IRA » : « ce » ne s'élide que devant « être » (« c'est », « c'était ») et « en » ; devant un autre verbe, c'est « ça ». */
+    private val caVerbe = Regex("(?iu)(?<![\\p{L}'’])(c)['’](?=(?:arriv\\p{L}*|ira|irait|va|vaut|suffit|suffira|marche|marchera|sert|servira|passe|passera)(?![\\p{L}]))")
+    /** « CHEF DE SECTE DE LA SECTE CÉLESTE DU NORD » (banc du 12/12) : le titre du terme d'usage (« sect leader » = chef de secte) collé au nom de la secte ; on dit « chef de la Secte… ». */
+    private val chefDeSecteDeLaSecte = Regex("(?iu)(?<![\\p{L}])(chef|maître|dirigeant|patriarche)(\\s+)de\\s+(secte|clan|guilde|famille)\\s+(de\\s+la|du)(\\s+)(\\3)(?![\\p{L}])")
+    /** « JE, JIN MOOWON, SUIS PATHÉTIQUE. » (calque de « I, Jin Moowon, am… ») → « MOI, JIN MOOWON, JE SUIS PATHÉTIQUE. » */
+    private val iWord = Regex("(?<![\\p{L}'’])I(?![\\p{L}'’])")
+    private val jeCommaName = Regex("(^|[.!?…]\\s+|\\.\\.\\.\\s*)(JE|Je|je),\\s+([^,.!?…]{2,40}),\\s+(?=\\p{L})")
+    private val startsVowel = Regex("^(?i)[aeiouyhéèêàâîôû]")
+
+    /**
+     * « BIEN QUE JE PENSAIS… » (banc du 12/12, calque de « though ») : « bien que » veut le subjonctif ; devant un indicatif sans ambiguïté (imparfait, ou « suis », « est », « a »…),
+     * « même si » dit la même chose et se construit avec l'indicatif. Jamais devant un conditionnel (« -rais ») ni un subjonctif (« soit », « ait »).
+     */
+    private val bienQueIndicatif = Regex(
+        "(?iu)(?<![\\p{L}])(bien\\s+que|bien\\s+qu['’])(?=\\s*(?:je|j['’]|tu|il|elle|on|nous|vous|ils|elles)\\s*(?:ne\\s+|n['’]\\s*)?(?:\\p{L}*[^r\\s'’]ais|\\p{L}*[^r\\s'’]ait|\\p{L}*[^r\\s'’]aient|suis|es|est|sommes|êtes|sont|ai|as|a|avons|avez|ont|peux|peut|veux|veut|sais|sait|vais|va|fais|fait)(?![\\p{L}]))"
+    )
+
+    /** Titres qui servent à interpeller quelqu'un (« ASSOCIATION LEADER?! », « ELDER… ») : en français, l'apostrophe n'a pas d'article. */
+    private val vocativeSrc = Regex(
+        "(?i)^[\\s.…\\-–—]*(?!(?:the|my|your|his|her|our|their|a|an|this|that|these|those)\\s)((?:[a-z'’-]+\\s+){0,3}(?:leader|master|elder|senior|captain|chief|commander|general|boss|lord|highness|majesty|patriarch|grandmaster|matriarch|instructor|headmaster|guildmaster|chairman|president|director|deputy|vice\\s+leader))\\s*[,?!.…]"
+    )
+    private val articleStart = Regex("^([\\s.…\\-–—]*)(?:(LE|LA|Le|La|le|la)\\s+|(L|l)['’])(?=\\p{L})")
+
+    /**
+     * Retouches du prompt 8 sur une ligne finie : équivalents d'une expression mis bout à bout (voir [IdiomHints.unstack]), « mon nom est » → « je m'appelle », « ton nom est » →
+     * « tu t'appelles », « suiveur » → « adepte », « COUGH » → « KOF », « c'arrive » → « ça arrive », apostrophe d'un titre sans article (« LE CHEF DE L'ASSOCIATION ?! » →
+     * « CHEF DE L'ASSOCIATION ?! »). Chacune ne s'applique que si l'anglais de la ligne contient ce qu'elle traduit.
+     */
+    fun idiomatic(src: String, tr: String): String {
+        var s = try { IdiomHints.unstack(src, tr) } catch (_: Throwable) { tr }
+        if (myNameSrc.containsMatchIn(src)) s = monNomEst.replace(s) { m -> sameCase(m.groupValues[1], "je m'appelle") }
+        if (yourNameSrc.containsMatchIn(src)) s = tonNomEst.replace(s) { m -> sameCase(m.groupValues[1], if (m.groupValues[2].equals("ton", ignoreCase = true)) "tu t'appelles" else "vous vous appelez") }
+        if (followerSrc.containsMatchIn(src)) s = suiveur.replace(s) { m -> sameCase(m.value, "adepte" + m.groupValues[1]) }
+        if (coughSrc.containsMatchIn(src)) s = coughFr.replace(s) { m -> when (m.value) { "COUGH" -> "KOF"; "Cough" -> "Kof"; else -> "kof" } }
+        s = caVerbe.replace(s) { m -> (if (m.groupValues[1] == "C") "ÇA" else "ça") + " " }
+        s = chefDeSecteDeLaSecte.replace(s) { m -> m.groupValues[1] + m.groupValues[2] + m.groupValues[4] + m.groupValues[5] + m.groupValues[6] }
+        if (iWord.containsMatchIn(src)) s = jeCommaName.replace(s) { m ->
+            val je = m.groupValues[2]; val upper = je == "JE"
+            val rest = s.substring(m.range.last + 1)
+            val elide = startsVowel.containsMatchIn(rest)
+            m.groupValues[1] + (if (upper) "MOI" else if (je[0].isUpperCase()) "Moi" else "moi") + ", " + m.groupValues[3] + ", " + (if (upper) (if (elide) "J'" else "JE ") else (if (elide) "j'" else "je "))
+        }
+        s = vocative(src, s)
+        s = bienQueIndicatif.replace(s) { m -> sameCase(m.groupValues[1], if (m.groupValues[1].endsWith("que", ignoreCase = true)) "même si" else "même s'") }
+        return s
+    }
+
+    /** Mots qui font d'un groupe une phrase ou un complément (« MEETING THE GUILDMASTER. », « HE IS OUR LEADER. ») : ce n'est plus une apostrophe. */
+    private val notVocativeWords = setOf("the", "a", "an", "my", "your", "his", "her", "our", "their", "its", "this", "that", "these", "those", "to", "of", "with", "for", "at", "by", "in", "on",
+        "from", "about", "and", "or", "but", "is", "are", "was", "were", "be", "been", "am", "he", "she", "it", "we", "they", "i", "you", "him", "them", "us", "me", "not", "no", "kill", "killed",
+        "save", "saved", "meet", "met", "meeting", "see", "saw", "call", "called", "find", "found", "follow", "protect", "become", "became", "new", "former", "late", "dead", "real", "fake")
+
+    private fun vocative(src: String, tr: String): String {
+        val sm = vocativeSrc.find(src) ?: return tr
+        if (sm.groupValues[1].lowercase().split(Regex("\\s+")).any { it in notVocativeWords }) return tr
+        val m = articleStart.find(tr) ?: return tr
+        val rest = tr.substring(m.range.last + 1)
+        // le groupe nominal va jusqu'au premier signe : court (six mots au plus), sinon c'est une phrase (« LE CHEF EST PARTI. ») et l'article y a sa place
+        val head = rest.takeWhile { it !in ",?!.…" }
+        if (head.length == rest.length || head.trim().split(Regex("\\s+")).size > 6) return tr
+        val first = rest.firstOrNull() ?: return tr
+        val keepCase = if (m.groupValues[2].firstOrNull()?.isUpperCase() == true || m.groupValues[3] == "L") first.uppercaseChar() else first
+        return m.groupValues[1] + keepCase + rest.substring(1)
     }
 
     /** Les retouches de grammaire sûres, dans l'ordre. */
