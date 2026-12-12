@@ -1,0 +1,8 @@
+secret présent : True préfixe KGAT_ : True
+Configuration values from /home/runner/.config/kaggle
+- username: eddy10
+- path: None
+- proxy: None
+- competition: None
+Not found
+No datasets found
