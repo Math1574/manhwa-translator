@@ -17,7 +17,10 @@ try:
     model, tokenizer = FastModel.from_pretrained(P.get("base", "unsloth/gemma-4-E4B-it"), max_seq_length=P.get("seq", 4096), load_in_4bit=True, full_finetuning=False)
     model = FastModel.get_peft_model(model, finetune_vision_layers=False, finetune_language_layers=True, finetune_attention_modules=True,
                                      finetune_mlp_modules=True, r=P.get("r", 16), lora_alpha=P.get("alpha", 16), lora_dropout=0, bias="none", random_state=3407)
-    tokenizer = get_chat_template(tokenizer, chat_template=P.get("template", "gemma-4"))
+    try:
+        tokenizer = get_chat_template(tokenizer, chat_template=P.get("template", "gemma-4"))
+    except Exception as e:
+        log("modèle de conversation natif conservé :", e)
     from datasets import load_dataset
     ds = load_dataset("json", data_files=os.path.join(data_dir, "train.jsonl"), split="train")
     if P.get("limit"): ds = ds.select(range(min(P["limit"], len(ds))))
@@ -31,7 +34,13 @@ try:
         dataset_text_field="text", per_device_train_batch_size=1, gradient_accumulation_steps=P.get("accum", 8), warmup_steps=P.get("warmup", 10),
         num_train_epochs=P.get("epochs", 2), max_steps=P.get("max_steps", -1), learning_rate=P.get("lr", 1e-4), logging_steps=5, optim="adamw_8bit",
         weight_decay=0.01, lr_scheduler_type="linear", seed=3407, output_dir="/kaggle/tmp/outputs", report_to="none", max_seq_length=P.get("seq", 4096)))
-    trainer = train_on_responses_only(trainer, instruction_part="<|turn>user\n", response_part="<|turn>model\n")
+    probe = tokenizer.apply_chat_template([{"role": "user", "content": "QQQ"}, {"role": "assistant", "content": "RRR"}], tokenize=False)
+    log("gabarit :", repr(probe))
+    ui = probe.index("QQQ"); ri = probe.index("RRR")
+    inst = probe[:ui]; inst = inst[inst.rfind("<"):]
+    resp = probe[ui + 3:ri]; resp = resp[resp.rfind("<"):]
+    log("repères :", repr(inst), repr(resp))
+    trainer = train_on_responses_only(trainer, instruction_part=inst, response_part=resp)
     st = trainer.train()
     log("entraînement", st)
     for h in trainer.state.log_history: log("journal", h)
