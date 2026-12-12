@@ -1,0 +1,4 @@
+/tmp/out:
+total 8
+drwxr-xr-x  2 runner runner 4096 Dec 12 12:00 .
+drwxrwxrwt 16 root   root   4096 Dec 12 12:00 ..
