@@ -708,6 +708,7 @@ what's with | c'est quoi, ce… ? (« what's with that look? » = c'est quoi, ce
 ~lose face | perdre la face
 save face | sauver la face
 ~have a death wish | vouloir mourir (« do you have a death wish? » = tu veux mourir ?)
+in the name of keeping/protecting/watching/monitoring/helping/guarding/maintaining/preserving/investigating/training/searching | sous prétexte de, sous couvert de (« in the name of keeping an eye on them » = sous prétexte de les surveiller) | au nom de \w+er\b
 # ===== titres, rangs et termes d'arts martiaux =====
 eldest young master | jeune maître aîné (le fils aîné) | plus jeune maître|plus âgé des jeunes
 young lady | jeune demoiselle, mademoiselle

@@ -58,6 +58,12 @@ fun trad8Tests() {
         T.eq("Même s'il est tard, viens.", TranslationPost.idiomatic("Even though it's late, come.", "Bien qu'il est tard, viens."))
         T.eq("Bien qu'il soit tard, viens.", TranslationPost.idiomatic("Even though it's late, come.", "Bien qu'il soit tard, viens."), "subjonctif : intact")
         T.eq("Bien que je pourrais partir…", TranslationPost.idiomatic("Though I could leave...", "Bien que je pourrais partir…"), "conditionnel : pas touché")
+        T.eq("... MAIS LE DERNIER DESCENDANT DU CHEF DE LA SECTE CÉLESTE DU NORD.", TranslationPost.idiomatic("... BUT THE LAST DESCENDANT OF THE NORTHERN HEAVENLY SECT LEADER.", "... MAIS LE DERNIER DESCENDANT DU CHEF DE SECTE DE LA SECTE CÉLESTE DU NORD."))
+        T.eq("Le chef du clan Tang arrive.", TranslationPost.idiomatic("The Tang Clan head is coming.", "Le chef de clan du clan Tang arrive."))
+        T.eq("LE CHEF DE SECTE EST LÀ.", TranslationPost.idiomatic("THE SECT LEADER IS HERE.", "LE CHEF DE SECTE EST LÀ."), "rien à retirer")
+        T.eq("C'EST MOI. MOI, JIN MOOWON, JE SUIS PATHÉTIQUE.", TranslationPost.idiomatic("THIS IS ME. I, JIN MOOWON, AM PATHETIC.", "C'EST MOI. JE, JIN MOOWON, SUIS PATHÉTIQUE."))
+        T.eq("Moi, Tang Mujin, j'ai forgé du fer.", TranslationPost.idiomatic("I, Tang Mujin, have hammered iron.", "Je, Tang Mujin, ai forgé du fer."))
+        T.eq("MOI, TANG MUJIN, J'AI FORGÉ DU FER.", TranslationPost.idiomatic("I, TANG MUJIN, HAVE HAMMERED IRON.", "MOI, TANG MUJIN, J'AI FORGÉ DU FER."), "déjà juste")
     }
 
     T.test("prompt 8 : apostrophe d'un titre sans article (« LE CHEF DE L'ASSOCIATION ?! » → « CHEF DE L'ASSOCIATION ?! »), jamais une phrase ni un complément") {
@@ -118,6 +124,9 @@ fun trad8Tests() {
         T.ok(fr("HIS ACUPUNCTURE SKILLS ARE AMAZING.").contains("talent"), fr("HIS ACUPUNCTURE SKILLS ARE AMAZING."))
         T.ok(fr("I MUST'VE BEEN TIRED.").contains("je devais être"), fr("I MUST'VE BEEN TIRED."))
         T.ok(fr("I MUST HAVE BEEN DREAMING.").contains("je devais être"), fr("I MUST HAVE BEEN DREAMING."))
+        T.ok(fr("IN THE NAME OF KEEPING AN EYE OUT FOR ANY MOVEMENTS.").contains("sous prétexte"), fr("IN THE NAME OF KEEPING AN EYE OUT"))
+        T.eq("L-LES NEUF CIEUX !!", TranslationPost.stutter("TH, THE NINE SKIE!!", "T-LES NEUF CIEUX !!"), "bégaiement à virgule")
+        T.eq("NON, NON, PAS ÇA.", TranslationPost.stutter("NO, NO, NOT THAT.", "NON, NON, PAS ÇA."), "pas de lettre bégayée en français : rien")
         T.ok(IdiomHints.calques("THAT ENERGY OF YOURS.", "CETTE ÉNERGIE DE LA VÔTRE.").isNotEmpty(), "calque repéré")
         T.ok(IdiomHints.calques("MY NAME IS JIN.", "MON NOM EST JIN.").isNotEmpty(), "calque repéré")
         T.ok(IdiomHints.calques("I MUST'VE BEEN TIRED.", "JE DEVAIS ÊTRE FATIGUÉ.").isEmpty(), "bonne traduction : rien")

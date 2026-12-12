@@ -2,8 +2,8 @@ package app.manhwa.core
 
 /** Retouches sûres d'une traduction, faites après coup sur chaque ligne (le modèle se trompe de façon régulière sur ces points). */
 object TranslationPost {
-    /** Bégaiement de l'original : « B-BUT », « W-wait », « Th-the », « WH- WHAT » (une ou deux lettres, répétées). */
-    private val sourceStutter = Regex("(?i)(?<![\\p{L}'’-])(\\p{L}{1,2})-\\s?\\1\\p{L}*")
+    /** Bégaiement de l'original : « B-BUT », « W-wait », « Th-the », « WH- WHAT », ou à virgule (« TH, THE », « D, DID » : une ou deux lettres, répétées). */
+    private val sourceStutter = Regex("(?i)(?<![\\p{L}'’-])(\\p{L}{1,2})(?:-\\s?\\1\\p{L}*|,\\s?\\1\\p{L}+)")
     private val sourceStartStutter = Regex("(?i)^[^\\p{L}]*(\\p{L}{1,2})-\\s?\\1")
     /** Bégaiement déjà présent dans la traduction (« M-MAIS », « DÉ-DÉMON »). */
     private val frenchStutter = Regex("(?i)(?<![\\p{L}'’-])(\\p{L}{1,2})-\\1\\p{L}*")
@@ -297,6 +297,13 @@ object TranslationPost {
     private val suiveur = Regex("(?iu)(?<![\\p{L}'’])suive(?:ur|use)(s?)(?![\\p{L}])")
     /** « C'ARRIVE », « C'IRA » : « ce » ne s'élide que devant « être » (« c'est », « c'était ») et « en » ; devant un autre verbe, c'est « ça ». */
     private val caVerbe = Regex("(?iu)(?<![\\p{L}'’])(c)['’](?=(?:arriv\\p{L}*|ira|irait|va|vaut|suffit|suffira|marche|marchera|sert|servira|passe|passera)(?![\\p{L}]))")
+    /** « CHEF DE SECTE DE LA SECTE CÉLESTE DU NORD » (banc du 12/12) : le titre du terme d'usage (« sect leader » = chef de secte) collé au nom de la secte ; on dit « chef de la Secte… ». */
+    private val chefDeSecteDeLaSecte = Regex("(?iu)(?<![\\p{L}])(chef|maître|dirigeant|patriarche)(\\s+)de\\s+(secte|clan|guilde|famille)\\s+(de\\s+la|du)(\\s+)(\\3)(?![\\p{L}])")
+    /** « JE, JIN MOOWON, SUIS PATHÉTIQUE. » (calque de « I, Jin Moowon, am… ») → « MOI, JIN MOOWON, JE SUIS PATHÉTIQUE. » */
+    private val iCommaName = Regex("(?i)(?:^|[.!?…]\\s+)\\W*I,\\s+[^,.!?…]{2,40},")
+    private val jeCommaName = Regex("(^|[.!?…]\\s+|\\.\\.\\.\\s*)(JE|Je|je),\\s+([^,.!?…]{2,40}),\\s+(?=\\p{L})")
+    private val startsVowel = Regex("^(?i)[aeiouyhéèêàâîôû]")
+
     /**
      * « BIEN QUE JE PENSAIS… » (banc du 12/12, calque de « though ») : « bien que » veut le subjonctif ; devant un indicatif sans ambiguïté (imparfait, ou « suis », « est », « a »…),
      * « même si » dit la même chose et se construit avec l'indicatif. Jamais devant un conditionnel (« -rais ») ni un subjonctif (« soit », « ait »).
@@ -323,6 +330,13 @@ object TranslationPost {
         if (followerSrc.containsMatchIn(src)) s = suiveur.replace(s) { m -> sameCase(m.value, "adepte" + m.groupValues[1]) }
         if (coughSrc.containsMatchIn(src)) s = coughFr.replace(s) { m -> when (m.value) { "COUGH" -> "KOF"; "Cough" -> "Kof"; else -> "kof" } }
         s = caVerbe.replace(s) { m -> (if (m.groupValues[1] == "C") "ÇA" else "ça") + " " }
+        s = chefDeSecteDeLaSecte.replace(s) { m -> m.groupValues[1] + m.groupValues[2] + m.groupValues[4] + m.groupValues[5] + m.groupValues[6] }
+        if (iCommaName.containsMatchIn(src)) s = jeCommaName.replace(s) { m ->
+            val je = m.groupValues[2]; val upper = je == "JE"
+            val rest = s.substring(m.range.last + 1)
+            val elide = startsVowel.containsMatchIn(rest)
+            m.groupValues[1] + (if (upper) "MOI" else if (je[0].isUpperCase()) "Moi" else "moi") + ", " + m.groupValues[3] + ", " + (if (upper) (if (elide) "J'" else "JE ") else (if (elide) "j'" else "je "))
+        }
         s = vocative(src, s)
         s = bienQueIndicatif.replace(s) { m -> sameCase(m.groupValues[1], if (m.groupValues[1].endsWith("que", ignoreCase = true)) "même si" else "même s'") }
         return s
