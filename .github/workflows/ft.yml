@@ -36,17 +36,19 @@ jobs:
           USER=$(python3 -c "import json;print(json.load(open('ci/ft/config.json')).get('user','eddy10'))")
           echo "mode $MODE utilisateur $USER"
           if [ "$MODE" = "auth" ]; then exit 0; fi
+          if [ "$MODE" != "fetch" ]; then
           mkdir -p /tmp/ds /tmp/k
           python3 ci/ft/unpack.py ci/ft/train.bin /tmp/ds/train.jsonl
           python3 -c "import json;c=json.load(open('ci/ft/config.json'));json.dump(c.get('params',{}),open('/tmp/ds/params.json','w'))"
           echo "{\"title\": \"mt-ft-data\", \"id\": \"$USER/mt-ft-data\", \"licenses\": [{\"name\": \"other\"}]}" > /tmp/ds/dataset-metadata.json
           if kaggle datasets status $USER/mt-ft-data >/dev/null 2>&1; then kaggle datasets version -p /tmp/ds -m "run ${{ github.run_number }}" -r zip 2>&1 | tail -2; else kaggle datasets create -p /tmp/ds -r zip 2>&1 | tail -2; fi
-          for i in $(seq 1 30); do s=$(kaggle datasets status $USER/mt-ft-data 2>&1); echo "$s"; case "$s" in *ready*) break;; esac; sleep 20; done
+          for i in $(seq 1 30); do s=$(kaggle datasets status $USER/mt-ft-data 2>&1); echo "$s"; case "${s,,}" in *ready*) break;; esac; sleep 20; done
           cp ci/ft/train.py /tmp/k/train.py
           echo "{\"id\": \"$USER/mt-ft\", \"title\": \"mt-ft\", \"code_file\": \"train.py\", \"language\": \"python\", \"kernel_type\": \"script\", \"is_private\": true, \"enable_gpu\": true, \"enable_internet\": true, \"dataset_sources\": [\"$USER/mt-ft-data\"], \"competition_sources\": [], \"kernel_sources\": []}" > /tmp/k/kernel-metadata.json
           kaggle kernels push -p /tmp/k 2>&1 | tee -a /tmp/res/push.txt
           sleep 60
-          for i in $(seq 1 320); do s=$(kaggle kernels status $USER/mt-ft 2>&1); echo "$(date +%H:%M) $s"; case "$s" in *complete*|*error*|*cancel*) break;; esac; sleep 60; done
+          fi
+          for i in $(seq 1 320); do s=$(kaggle kernels status $USER/mt-ft 2>&1); echo "$(date +%H:%M) $s"; case "${s,,}" in *complete*|*error*|*cancel*) break;; esac; sleep 60; done
           echo "$s" > /tmp/res/status.txt
           mkdir -p /tmp/out && kaggle kernels output $USER/mt-ft -p /tmp/out 2>&1 | tail -3
           cp /tmp/out/log.txt /tmp/res/ 2>/dev/null || true; cp /tmp/out/*.log /tmp/res/ 2>/dev/null || true
