@@ -36,6 +36,7 @@ jobs:
           USER=$(python3 -c "import json;print(json.load(open('ci/ft/config.json')).get('user','eddy10'))")
           echo "mode $MODE utilisateur $USER"
           if [ "$MODE" = "auth" ]; then exit 0; fi
+          if [ "$MODE" = "status" ]; then kaggle kernels status $USER/mt-ft 2>&1 | tee /tmp/res/status.txt; kaggle kernels list --mine 2>&1 | head -5 >> /tmp/res/status.txt; exit 0; fi
           if [ "$MODE" != "fetch" ]; then
           mkdir -p /tmp/ds /tmp/k
           python3 ci/ft/unpack.py ci/ft/train.bin /tmp/ds/train.jsonl
