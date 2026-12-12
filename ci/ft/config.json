@@ -1,1 +1,1 @@
-{"mode": "status", "user": "eddy10", "params": {"epochs": 2, "lr": 0.0001, "r": 16, "alpha": 16, "accum": 8, "seq": 4096}}
+{"mode": "train", "user": "eddy10", "params": {"epochs": 2, "lr": 0.0001, "r": 16, "alpha": 16, "accum": 8, "seq": 4096}}
