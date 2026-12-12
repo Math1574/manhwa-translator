@@ -409,7 +409,7 @@ b but | « B-But… » = « M-Mais… » | \bb-but
 w what | « W-What… » = « Q-Quoi… » | \bw-what
 w wait | « W-Wait… » = « A-Attends… » | \bw-wait
 # ===== faux amis et mots piégeux =====
-~realize that/how/what/why/who/where/when/it/this/i/you/he/she/we/they/now/just | se rendre compte (de), comprendre, prendre conscience (jamais « réaliser » pour « comprendre ») | réalis(?!é par)
+~realize that/how/what/why/who/where/when/it/this/i/you/he/she/we/they/now/just/back/then/sooner/earlier/before/until/at/something/anything/nothing | se rendre compte (de), comprendre, prendre conscience (jamais « réaliser » pour « comprendre ») | réalis(?!é par)
 definitely | à coup sûr, sans aucun doute, forcément (jamais « définitivement ») | définitivement
 actually | en fait, à vrai dire (« actuellement » est faux) | actuellement
 eventually | finalement, à la longue (« éventuellement » est faux) | éventuellement

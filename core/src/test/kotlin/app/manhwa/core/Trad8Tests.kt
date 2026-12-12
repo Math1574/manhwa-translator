@@ -128,6 +128,8 @@ fun trad8Tests() {
         T.ok(fr("IN THE NAME OF KEEPING AN EYE OUT FOR ANY MOVEMENTS.").contains("sous prétexte"), fr("IN THE NAME OF KEEPING AN EYE OUT"))
         T.eq("L-LES NEUF CIEUX !!", TranslationPost.stutter("TH, THE NINE SKIE!!", "T-LES NEUF CIEUX !!"), "bégaiement à virgule")
         T.eq("NON, NON, PAS ÇA.", TranslationPost.stutter("NO, NO, NOT THAT.", "NON, NON, PAS ÇA."), "pas de lettre bégayée en français : rien")
+        T.ok(IdiomHints.calques("Why did I not realize back then?", "Pourquoi n'avais-je pas réalisé ça à l'époque ?").isNotEmpty(), "« realize back then » : réaliser est un calque")
+        T.ok(IdiomHints.calques("I will realize my dream.", "Je réaliserai mon rêve.").isEmpty(), "« realize my dream » : réaliser est juste")
         T.ok(IdiomHints.calques("THAT ENERGY OF YOURS.", "CETTE ÉNERGIE DE LA VÔTRE.").isNotEmpty(), "calque repéré")
         T.ok(IdiomHints.calques("MY NAME IS JIN.", "MON NOM EST JIN.").isNotEmpty(), "calque repéré")
         T.ok(IdiomHints.calques("I MUST'VE BEEN TIRED.", "JE DEVAIS ÊTRE FATIGUÉ.").isEmpty(), "bonne traduction : rien")
