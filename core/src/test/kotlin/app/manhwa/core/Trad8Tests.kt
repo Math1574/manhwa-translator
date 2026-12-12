@@ -54,6 +54,10 @@ fun trad8Tests() {
         T.eq("KOF. IL N'Y A PAS DE TEMPS À PERDRE.", TranslationPost.idiomatic("COUGH. THERE IS NO TIME.", "COUGH. IL N'Y A PAS DE TEMPS À PERDRE."))
         T.eq("ET GÉREZ ÇA DÈS QUE ÇA ARRIVE.", TranslationPost.idiomatic("AND DEAL WITH THAT AS SOON AS IT ARRIVES.", "ET GÉREZ ÇA DÈS QUE C'ARRIVE."))
         T.eq("C'EST VRAI. C'ÉTAIT LÀ.", TranslationPost.idiomatic("IT'S TRUE. IT WAS THERE.", "C'EST VRAI. C'ÉTAIT LÀ."), "« c'est » intact")
+        T.eq("MÊME SI JE PENSAIS QUE VOUS L'AMENIEZ CHEZ LE FORGERON.", TranslationPost.idiomatic("THOUGH I THOUGHT YOU WERE TAKING HIM TO THE BLACKSMITH.", "BIEN QUE JE PENSAIS QUE VOUS L'AMENIEZ CHEZ LE FORGERON."))
+        T.eq("Même s'il est tard, viens.", TranslationPost.idiomatic("Even though it's late, come.", "Bien qu'il est tard, viens."))
+        T.eq("Bien qu'il soit tard, viens.", TranslationPost.idiomatic("Even though it's late, come.", "Bien qu'il soit tard, viens."), "subjonctif : intact")
+        T.eq("Bien que je pourrais partir…", TranslationPost.idiomatic("Though I could leave...", "Bien que je pourrais partir…"), "conditionnel : pas touché")
     }
 
     T.test("prompt 8 : apostrophe d'un titre sans article (« LE CHEF DE L'ASSOCIATION ?! » → « CHEF DE L'ASSOCIATION ?! »), jamais une phrase ni un complément") {

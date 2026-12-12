@@ -297,6 +297,14 @@ object TranslationPost {
     private val suiveur = Regex("(?iu)(?<![\\p{L}'’])suive(?:ur|use)(s?)(?![\\p{L}])")
     /** « C'ARRIVE », « C'IRA » : « ce » ne s'élide que devant « être » (« c'est », « c'était ») et « en » ; devant un autre verbe, c'est « ça ». */
     private val caVerbe = Regex("(?iu)(?<![\\p{L}'’])(c)['’](?=(?:arriv\\p{L}*|ira|irait|va|vaut|suffit|suffira|marche|marchera|sert|servira|passe|passera)(?![\\p{L}]))")
+    /**
+     * « BIEN QUE JE PENSAIS… » (banc du 12/12, calque de « though ») : « bien que » veut le subjonctif ; devant un indicatif sans ambiguïté (imparfait, ou « suis », « est », « a »…),
+     * « même si » dit la même chose et se construit avec l'indicatif. Jamais devant un conditionnel (« -rais ») ni un subjonctif (« soit », « ait »).
+     */
+    private val bienQueIndicatif = Regex(
+        "(?iu)(?<![\\p{L}])(bien\\s+que|bien\\s+qu['’])(?=\\s*(?:je|j['’]|tu|il|elle|on|nous|vous|ils|elles)\\s*(?:ne\\s+|n['’]\\s*)?(?:\\p{L}*[^r\\s'’]ais|\\p{L}*[^r\\s'’]ait|\\p{L}*[^r\\s'’]aient|suis|es|est|sommes|êtes|sont|ai|as|a|avons|avez|ont|peux|peut|veux|veut|sais|sait|vais|va|fais|fait)(?![\\p{L}]))"
+    )
+
     /** Titres qui servent à interpeller quelqu'un (« ASSOCIATION LEADER?! », « ELDER… ») : en français, l'apostrophe n'a pas d'article. */
     private val vocativeSrc = Regex(
         "(?i)^[\\s.…\\-–—]*(?!(?:the|my|your|his|her|our|their|a|an|this|that|these|those)\\s)((?:[a-z'’-]+\\s+){0,3}(?:leader|master|elder|senior|captain|chief|commander|general|boss|lord|highness|majesty|patriarch|grandmaster|matriarch|instructor|headmaster|guildmaster|chairman|president|director|deputy|vice\\s+leader))\\s*[,?!.…]"
@@ -316,6 +324,7 @@ object TranslationPost {
         if (coughSrc.containsMatchIn(src)) s = coughFr.replace(s) { m -> when (m.value) { "COUGH" -> "KOF"; "Cough" -> "Kof"; else -> "kof" } }
         s = caVerbe.replace(s) { m -> (if (m.groupValues[1] == "C") "ÇA" else "ça") + " " }
         s = vocative(src, s)
+        s = bienQueIndicatif.replace(s) { m -> sameCase(m.groupValues[1], if (m.groupValues[1].endsWith("que", ignoreCase = true)) "même si" else "même s'") }
         return s
     }
 

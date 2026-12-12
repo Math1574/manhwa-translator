@@ -81,11 +81,14 @@ object FrenchAgreement {
         "sahyung", "sajae", "sasuk", "sajeo", "samae", "father", "mother", "dad", "mom", "papa", "mama", "grandpa", "grandma", "grandfather", "grandmother", "uncle", "auntie",
         "brother", "sister", "son", "leader", "patriarch", "captain", "boss", "chief", "doctor", "physician", "dude", "bro", "buddy", "sir", "madam", "lady", "miss",
     )
-    private val roleRx: List<Pair<String, Regex>> by lazy {
-        roleWords.map { r ->
+    /** Motif de chaque mot d'adresse, dans l'ordre de [roleWords] (une table plutôt que des paires : l'inventaire des motifs vérifiés par ICU la parcourt). */
+    private val roleRx: LinkedHashMap<String, Regex> by lazy {
+        val m = LinkedHashMap<String, Regex>()
+        for (r in roleWords) {
             val q = r.split(' ').joinToString("\\s+") { Regex.escape(it) }
-            r to Regex("(?i)(?:^\\s*(?:\\p{L}-){0,2}$q(?![\\p{L}'’])\\s*[,!?.…~]|[,!?.…]\\s*(?:\\p{L}-)?$q\\s*[!?.…~]*\\s*$|,\\s*$q\\s*[,!?.…~])")
+            m[r] = Regex("(?i)(?:^\\s*(?:\\p{L}-){0,2}$q(?![\\p{L}'’])\\s*[,!?.…~]|[,!?.…]\\s*(?:\\p{L}-)?$q\\s*[!?.…~]*\\s*$|,\\s*$q\\s*[,!?.…~])")
         }
+        m
     }
 
     /** Le mot d'adresse (minuscules, parmi [roleWords]) par lequel la ligne interpelle quelqu'un, ou null. */
